@@ -856,7 +856,12 @@ class Studio:
             except ValueError:
                 pass
         fsutil.replace(tmp, path)
-        taskstore.note_saved(p.get("id"), p.get("head"))      # what a cancelled task kept (form/mcp_tasks.py)
+        taskstore.note_saved(p.get("id"), p.get("head"))
+        try:                                          # files of a revision that is no longer the head leave outputs/
+            from . import outputs as outputs_mod
+            outputs_mod.archive(self, p["id"], int(p["head"]))
+        except Exception:                             # noqa: BLE001 - the project is saved; tidying never fails it
+            pass      # what a cancelled task kept (form/mcp_tasks.py)
 
     def rid(self, p: dict, n: int | None = None) -> str:
         """Recipe id a revision was built with (designs written as code change it per revision)."""
@@ -2324,6 +2329,13 @@ class Studio:
                 for s in job["steps"]:
                     if job.get("cancelled") and s["state"] == "queued":
                         s["state"] = "cancelled"
+                try:                                     # the head's files where the person finds them (form/outputs.py)
+                    from . import outputs as outputs_mod
+                    pub = outputs_mod.sync_pipeline(self, pid)
+                    if pub:
+                        job["outputs"] = {"folder": str(outputs_mod.folder(self, pid)), "files": sorted(pub.values())}
+                except Exception as e:                   # noqa: BLE001 - the keyed outputs stand; the reason is kept
+                    job["outputs_error"] = f"{type(e).__name__}: {e}"[:300]
                 job["state"] = "failed" if any(s["state"] == "failed" for s in job["steps"]) else \
                     ("cancelled" if job.get("cancelled") else
                      "blocked" if any(s["state"] == "blocked" for s in job["steps"]) else "done")
@@ -2485,6 +2497,10 @@ class Studio:
             meta["instances"] = r["instances"]
         if r.get("mesh_texture"):                         # STL/OBJ/GLB carry the textured mesh; STEP is the smooth solid
             meta["mesh_texture"] = r["mesh_texture"]
+        if r.get("parts"):                                # several parts: a STEP and STL per part (parts/), named by part
+            meta["parts"] = r["parts"].get("files") or []
+            if r["parts"].get("skipped"):
+                meta["parts_skipped"] = r["parts"]["skipped"]
         (tmp / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
         fsutil.replace_dir(tmp, out)
 
@@ -2941,6 +2957,13 @@ class Studio:
                 src = self.apath(p, "exports", keys["exports"]) / ex["files"][kind]["name"]
                 shutil.copyfile(src, rel / src.name)
                 files[src.name] = ex["files"][kind]["sha256"]
+            for row in ex.get("parts") or []:             # a design of several parts: each part's STEP and STL too
+                for kind in ("step", "stl"):
+                    src = self.apath(p, "exports", keys["exports"]) / row[kind] if row.get(kind) else None
+                    if src is not None and src.is_file():
+                        (rel / "parts").mkdir(exist_ok=True)
+                        shutil.copyfile(src, rel / "parts" / src.name)
+                        files[f"parts/{src.name}"] = sha_file(rel / "parts" / src.name)
             files.update(self._release_extras(p, rel, ex, keys, model))
             sdir = self.apath(p, "slice", keys["slice"])
             stem = f"{p['id']}_r{rev['n']:02d}"

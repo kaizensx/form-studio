@@ -524,12 +524,17 @@ def listing(st, p: dict, group: str | None = None, include_na: bool = True) -> d
                     "a stale entry names the revision it describes. Nothing here is marked current by hand."}
 
 
-def show(st, p: dict, sid: str) -> dict:
+def show(st, p: dict, sid: str, keep: bool = False) -> dict:
+    """One entry in full. keep=True: a current entry is also written as a document in the design's outputs folder
+    (form/outputs.py: <id>_rNN_study_<id>.json and .md), so a study's summary is a file, not only a reply."""
     s = get(sid)
     ctx = Ctx(st, p)
     e = entry(ctx, s, full=True)
     if not s.node and not s.state_fn and not s.live:
         e["log"] = log(st, p, sid)[-12:]
+    if keep and e.get("state") == "current":
+        from . import outputs
+        e = outputs.attach(st, p["id"], f"study_{outputs.safe(sid)}", e, source=f"Bench entry {sid}")
     return e
 
 
@@ -1201,14 +1206,15 @@ def register_mcp(mcp, get_studio, run) -> None:
             out = {"job": job_digest(job)}
             if job["state"] == "running":
                 return out | {"next": f"get_job(project='{project}', job='{jid}'), then get_study"}
-            return out | {"entry": await run(lambda: show(st, st.load(project), id))}
+            return out | {"entry": await run(lambda: show(st, st.load(project), id, keep=True))}
         return r
 
     async def get_study(project: str, id: str) -> dict:
         """Read one Bench entry: its state, the revision it describes, its headline with evidence, its files and
-        stored numbers, and the log of its runs. Reads only."""
+        stored numbers, and the log of its runs. A current entry is also kept as a document in the design's outputs
+        folder (its paths in "document")."""
         st = get_studio()
-        return await run(lambda: show(st, st.load(project), id))
+        return await run(lambda: show(st, st.load(project), id, keep=True))
 
     for fn, ann in ((list_studies, ro), (run_study, rw), (get_study, ro)):
         mcp.tool(name=fn.__name__, annotations=ann)(fn)

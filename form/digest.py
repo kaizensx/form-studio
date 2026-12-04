@@ -109,6 +109,31 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
         files["gcode"] = str(d / s["slice"]["gcode"])
         if s["slice"].get("threemf"):
             files["3mf"] = str(d / s["slice"]["threemf"])
+    try:                                             # the delivered copies in outputs/ (form/outputs.py), by name
+        from pathlib import Path
+
+        from . import outputs as outputs_mod
+        ol = outputs_mod.listing(st, p)
+        byname = {Path(r["file"]).name: r["path"] for r in ol["files"]}
+        stem = f"{p['id']}_r{head['n']:02d}"
+        rename = {"gcode": f"{stem}.gcode"}
+        if s["slice"] and s["slice"].get("threemf"):
+            rename["3mf"] = f"{stem}_sliced.3mf"
+        for kind, path in list(files.items()):
+            n = rename.get(kind) if kind in rename and s["slice"] else Path(path).name
+            if n in byname:
+                files[kind] = byname[n]
+        if ol["files"]:
+            out["output_files"] = {"folder": ol["folder"], "revision": ol["revision"],
+                                   "files": [r["path"] for r in ol["files"]],
+                                   **({"history": ol["history"]} if ol.get("history") else {}),
+                                   "note": "The head revision's files only; earlier revisions' files are under history/. "
+                                           "Name these paths in your reply."}
+        else:
+            out["output_files"] = {"folder": ol["folder"], "revision": ol["revision"], "files": [],
+                                   "note": f"No files for r{head['n']:02d} yet: run_pipeline(project) writes them."}
+    except Exception:                                # noqa: BLE001 - the digest is a view; the keyed paths stand
+        pass
     if files:
         out["files"] = files
     try:                                             # the proof sheet of this revision, when it has been measured
@@ -203,6 +228,11 @@ def short(d: dict) -> dict:
         out["parameters"] = len(d["parameters"])
     if (d.get("files") or {}).get("step"):
         out["step"] = d["files"]["step"]
+    of = d.get("output_files") or {}
+    if of.get("files"):                              # what the reply names: the head's files, where they are
+        out["output_files"] = {"folder": of["folder"], "files": of["files"][:16]}
+        if len(of["files"]) > 16:
+            out["output_files"]["more"] = f"{len(of['files']) - 16} more in the folder"
     if d.get("next_best_actions"):
         out["next_best_action"] = d["next_best_actions"][0]
     out["more"] = "verbose=True, or get_project, for the parameters, files, revisions and next actions"
@@ -234,6 +264,8 @@ def job_digest(job: dict) -> dict:
                      for s in job.get("steps", [])]}
     if job.get("error"):
         out["error"] = job["error"]
+    if job.get("outputs"):                            # the head's files as this run left them (form/outputs.py)
+        out["output_files"] = job["outputs"]
     for s in job.get("steps", []):                    # a step that ran out of time: the cheaper next calls
         e = s.get("error") or {}
         if e.get("kind") == "timeout":

@@ -381,10 +381,29 @@ def _run(st, src, orig, name, tolerance, layer, purpose, budget_s, on_progress, 
             p = st.create_design(title, text, brief=brief, references=[str(step)], purpose=purpose)
         keep = st.dir(p["id"]) / "reconstruction"
         keep.mkdir(parents=True, exist_ok=True)
-        files = []
+        chosen = None if res.get("recipe_verified") else res.get("step")
+        files, roles = [], {}
         for f in sorted(work.iterdir()):
+            if not f.is_file():
+                continue
+            if f.suffix.lower() in (".step", ".stp") and f.name != chosen:
+                # a solid of a route not taken (Layer 0, a mixed base): kept for comparison under routes/, never
+                # beside the design's files, so nobody hands on the variant that was discarded
+                (keep / "routes").mkdir(exist_ok=True)
+                shutil.copyfile(f, keep / "routes" / f.name)
+                files.append(f"routes/{f.name}")
+                roles[f"routes/{f.name}"] = "route not taken: an intermediate solid, not the design"
+                continue
             shutil.copyfile(f, keep / f.name)
             files.append(f.name)
+            roles[f.name] = ("the solid the design reads (its base)" if f.name == chosen else
+                             "the design's source (verified)" if f.name == res.get("recipe") else
+                             "measurement and report")
+        if any(r.startswith("routes/") for r in roles):
+            (keep / "routes" / "README.txt").write_text(
+                "Solids of reconstruction routes that were not taken. They are not the design.\n"
+                "The design's own files (STEP, STL, 3MF of its current revision) are in ../../outputs/.\n",
+                encoding="utf-8")
         try:                                           # the mesh itself, drawn in blueprint for comparison, in mm
             st.import_reference(p, orig, scale=float(scale))
         except (StudioError, ValueError, OSError):
@@ -395,7 +414,14 @@ def _run(st, src, orig, name, tolerance, layer, purpose, budget_s, on_progress, 
             st.decide(p, "reconstruct", brief + (f" Repairs: {len(summ['repairs'])} (listed in the report)." if summ["repairs"] else ""))
             st.save(p)
         st.activity(p["id"], "reconstruct", brief, by="engine")
-        return {"project": p["id"], "name": p["name"], "summary": summ, "files": files, "folder": str(keep)}
+        from .. import outputs
+        return {"project": p["id"], "name": p["name"], "head": p["head"], "summary": summ, "files": files,
+                "file_roles": roles, "folder": str(keep),
+                "chosen": ("Layer 2 recipe: the design's source; its files are exported from it" if res.get("recipe_verified")
+                           else f"{chosen}: the solid the design reads"),
+                "outputs": {"folder": str(outputs.folder(st, p["id"])),
+                            "note": f"The design's STEP, STL and 3MF are the head revision's (r{int(p['head']):02d}), "
+                                    "written to this folder; files under reconstruction/routes/ are routes not taken."}}
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

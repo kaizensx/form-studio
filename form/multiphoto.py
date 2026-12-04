@@ -883,6 +883,10 @@ def run(st, photos: list, views: list | None = None, reference=None, dimension: 
     p = st.load(p["id"])
     tris = tris_of(st.view(p))
     out.update(project=p["id"], revision=p["head"], brief=b["id"], residual=residual(tris, conv["_vs"]))
+    from . import outputs                           # its STEP, STL and 3MF without being asked
+    ens = outputs.ensure(st, p["id"])
+    if ens:
+        out["files"] = ens["note"]
     lo, hi = tris.reshape(-1, 3).min(0), tris.reshape(-1, 3).max(0)
     out["built_bbox_mm"] = [round(float(x), 3) for x in hi - lo]
     return out

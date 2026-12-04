@@ -28,7 +28,7 @@ import shutil
 import time
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2
 LOOSE_K = 2.0
 ROUTES = [
     {"id": "exact", "label": "Exact solid", "what": "The mesh's triangles as faces: as close as the mesh, nothing to edit",
@@ -203,11 +203,22 @@ def compare(st, src, tolerance: float = 0.02, routes: list | None = None, budget
     best = cands[order[0]] if cands and cands[order[0]].get("ok") else None
     if best:
         best["best"] = True
+    for c in cands:                                     # which file is which: a candidate is not a design
+        if c.get("ok"):
+            c["make"] = (f"reconstruct(project_or_file={str(src)!r}, layer={c['layer_requested']}, "
+                         f"tolerance={c['tolerance_mm']:g}): makes the design from this candidate; it is then the "
+                         "head and its files are written to the design's outputs folder")
+        if c.get("step"):
+            c["step_role"] = "comparison candidate in a cache folder: not a design and not a deliverable"
     res = {"version": VERSION, "mesh": src.name, "tolerance_mm": tol, "budget_s": float(budget_s), "key": k,
            "candidates": cands, "best": best["id"] if best else None, "ranking": [cands[j]["id"] for j in order],
            "rule": "within the tolerance first, then the share driven by Params, then the share on analytic faces, then "
                    "the smaller distance",
-           "seconds": round(time.perf_counter() - t_all, 1), "evidence": "computed", "folder": str(out)}
+           "seconds": round(time.perf_counter() - t_all, 1), "evidence": "computed", "folder": str(out),
+           "files_note": "The STEP files here are candidates kept in a cache for comparison, not deliverables. Make "
+                         "the one chosen with its 'make' call: the design's head is then that candidate and its "
+                         "STEP, STL and 3MF are in the design's outputs folder. Quote the chosen candidate's "
+                         "numbers, never another's."}
     try:
         sheet(cands, tol, out / "sheet.png", f"{src.name}: {len(cands)} reconstructions against the mesh, {tol:g} mm asked. "
               f"Clay: under {tol / 2:g} mm; amber: {tol / 2:g} to {tol:g} mm; red: over {tol:g} mm")

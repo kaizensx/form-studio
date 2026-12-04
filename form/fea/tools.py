@@ -178,6 +178,22 @@ def read_call(st, project: str, study, wait_s: float = 0, field: bool = False, f
     return out
 
 
+def _keep(st, project: str, res):
+    """A finished study's result as a document in the design's outputs folder (form/outputs.py): only a current
+    result (a study still running, stale or failed is not a result to hand on)."""
+    if not isinstance(res, dict) or not res.get("result"):
+        return res
+    state = res.get("state")
+    if (state.get("state") if isinstance(state, dict) else state) != "current":
+        return res
+    from .. import outputs
+    sid = res.get("study")
+    sid = sid.get("id") if isinstance(sid, dict) else sid
+    kind = "strength_" + outputs.safe(sid if isinstance(sid, str) and sid else "study")
+    kept = outputs.attach(st, project, kind, {k: v for k, v in res.items() if k != "field"}, source="strength_study")
+    return kept | ({"field": res["field"]} if "field" in res else {})
+
+
 def register_tools(mcp, studio, run, RO, RW, origin) -> None:
     """Add strength_study and get_strength_study to the MCP server."""
     @mcp.tool(annotations=RW)
@@ -229,7 +245,8 @@ def register_tools(mcp, studio, run, RO, RW, origin) -> None:
         body, changes = body_of(fixtures, loads, thermal, kind, material, materials, modes, mesh, name, reference_C,
                                 load_cases, criterion)
         by = origin(ctx).replace("agent:", "") or "agent"
-        return await run(study_call, st, project, body, study, run_now, force, remove, by, changes)
+        return await run(_keep, st, project, await run(study_call, st, project, body, study, run_now, force, remove, by,
+                                                        changes))
 
     @mcp.tool(annotations=RO)
     async def get_strength_study(project: str, study: str | list[str], wait_s: float = 30, full: bool = False,
@@ -250,4 +267,5 @@ def register_tools(mcp, studio, run, RO, RW, origin) -> None:
         result.governing_case; result.criterion gives the failure criterion used and both factors side by side;
         result.reactions the force each support carries."""
         st = studio()
-        return await run(read_call, st, project, study, max(0.0, min(float(wait_s), 300.0)), field, full, cancel)
+        return await run(_keep, st, project, await run(read_call, st, project, study, max(0.0, min(float(wait_s), 300.0)),
+                                                        field, full, cancel))
