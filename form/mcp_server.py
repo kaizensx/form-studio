@@ -358,6 +358,12 @@ def _refine_asked(st, pid: str, ctx=None, refine: str = "off") -> dict | None:
     return None
 
 
+def _doc(st: Studio, project: str, kind: str, result, **kw):
+    """result kept as a document in the design's outputs folder (form/outputs.py attach); its paths in "document"."""
+    from . import outputs
+    return outputs.attach(st, project, kind, result, **kw)
+
+
 def _made(pid: str | None, tool: str, role: str = "made", group: str | None = None, family: bool = True) -> None:
     """Record a design this tool made, picked, copied or reconstructed in the conversation this server works for
     ($FORM_CONVERSATION, set by Form Studio's chat): it is listed in the conversation's designs and put in front, and
@@ -368,6 +374,9 @@ def _made(pid: str | None, tool: str, role: str = "made", group: str | None = No
         conversations.made(studio().root, pid, role, tool, group=group, family=family)
     except Exception:                               # the design exists either way; linking never fails a tool
         pass
+    if pid and role != "concept":                   # a design made is a design delivered: its files are written
+        from . import outputs                       # without being asked (form/outputs.py)
+        outputs.ensure(studio(), pid, quiet_s=_quiet_s())
 
 
 def _front() -> str | None:
@@ -2114,7 +2123,8 @@ def build() -> MCPServer:
     async def get_project(project: str, full: bool = False) -> dict:
         """Get a project's state: current revision with its parameters and their provenance, output status
         (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate
-        and bench link. A design with many parameters lists the first 24 (those changed from their default or given a
+        and bench link. output_files: the head revision's files in the design's outputs folder (STEP, STL, 3MF, one
+        pair per part, documents such as the parts list or cost), the paths to name in a reply. A design with many parameters lists the first 24 (those changed from their default or given a
         source first); "parameters_more" names the get_result call that reads them all. full=true lists every one."""
         st = studio()
         d = await _run(digest, st, project)
@@ -2160,9 +2170,14 @@ def build() -> MCPServer:
                              "rows": [r for r in proof.get("rows") or [] if r.get("status") != "PASS"]}}
                   if proof else {}),
                "waited_s": round(time.time() - t0, 1)}
+        of = d.get("output_files") or {}
+        if of:                                       # the files the reply names (form/outputs.py)
+            out["output_files"] = of
         out["say"] = ("Done: every check passes and nothing is open." if d["done"] else
                       "Not done. Fix these or state each one in your reply: "
                       + "; ".join(f"{o['kind']}: {o['text']}" for o in d["open"][:12]))
+        if of.get("files"):
+            out["say"] += f" List the files in output_files.files with their paths (folder {of['folder']})."
         return out
 
     @mcp.tool(annotations=RO)
@@ -2209,8 +2224,10 @@ def build() -> MCPServer:
     async def run_pipeline(project: str, force: bool = False, wait_s: float = 45) -> dict:
         """Regenerate whatever is not current: solid -> exports -> checks -> slice. Exports: STEP, STL, OBJ and GLB,
         plus a 3MF (each body with its colour and material) for a 3D model (purpose "model"); a design for printing
-        gets its 3MF from the slice. The paths are in the result's files (get_project lists them too). Cached outputs
-        are reused unless force=True. Returns when done or after wait_s; then poll get_job."""
+        gets its 3MF from the slice. A design of several parts also gets a STEP and STL per part, named by part. The
+        head revision's files are copied to the design's outputs folder (earlier revisions' files move to
+        outputs/history/rNN/): output_files lists them with paths (get_project too). Cached outputs are reused unless
+        force=True. Returns when done or after wait_s; then poll get_job."""
         st = studio()
         jid = st.run(project, None, force, supersede=True)    # now: it also takes the place of a run waiting for quiet
         job = await _wait_job(st, jid, max(1.0, min(wait_s, 300)))
@@ -2433,6 +2450,8 @@ def build() -> MCPServer:
             res = dfm.check(st, p, process or None, options or {}, rev)
             out = dfm.summary(res)
             out["fixes"] = [{k: v for k, v in f.items() if k != "attempts"} for f in res.get("fixes", [])]
+            out["document"] = _doc(st, project, f"dfm_{res.get('process') or process or 'default'}",
+                                   {**out, **({"rev": rev} if rev is not None else {})}).get("document")
             if view and res.get("overlay_file"):
                 out["png"] = dfm.render(st, p, res, view)
             return out
@@ -3066,12 +3085,20 @@ def build() -> MCPServer:
                 raise StudioError(f"Unknown action “{action}”.", "list, add_supplier, remove_supplier, catalogue.")
             b = bm.build(st, p)
             fmt = (format or "json").lower()
+            from . import outputs                     # the parts list as files in the outputs folder, every format
+            extra = {"csv": bm.csv_text(b)}
+            if fmt == "pdf":
+                pdf = bm.pdf(st, p, b)
+                extra["pdf"] = str(pdf)
+            doc = outputs.attach(st, project, "bom", dict(b), extra=extra)["document"]
             if fmt == "csv":
                 f = bm.write_csv(st, p, b)
-                return {"csv": str(f), "text": f.read_text(encoding="utf-8"), "totals": b["totals"]}
+                return {"csv": (doc.get("csv") if isinstance(doc, dict) else None) or str(f),
+                        "text": f.read_text(encoding="utf-8"), "totals": b["totals"], "document": doc}
             if fmt == "pdf":
-                return {"pdf": str(bm.pdf(st, p, b)), "totals": b["totals"]}
-            return b
+                return {"pdf": (doc.get("pdf") if isinstance(doc, dict) else None) or str(pdf), "totals": b["totals"],
+                        "document": doc}
+            return {**b, "document": doc}
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -4511,10 +4538,10 @@ def build() -> MCPServer:
                 given = {"price_per_kg": price_per_kg, "kwh_price": kwh_price, "watts": watts, "machine_rate_per_h": machine_rate_per_h}
                 out = cost.project(st, p, copies, given)
                 out.pop("prefs", None)
-                return out
+                return _doc(st, project, "cost", out)
             from . import costing
             r = costing.estimate(st, p, process or "fdm", quantities, options, shop or None, currency or None, rates)
-            return r if full else costing.brief(r)
+            return _doc(st, project, f"cost_{process or 'fdm'}", r if full else costing.brief(r))
         return await _run(go)
 
     @mcp.tool(annotations=RO)
@@ -4531,7 +4558,7 @@ def build() -> MCPServer:
         def go():
             from . import costing
             r = costing.compare(st, st.load(project), processes, quantities, options, shop or None, currency or None, rates)
-            return r if full else costing.brief(r)
+            return _doc(st, project, "cost_compare", r if full else costing.brief(r))
         return await _run(go)
 
     @mcp.tool()
@@ -4573,9 +4600,15 @@ def build() -> MCPServer:
             from . import plates
             p = st.load(project)
             out = plates.for_project(st, p)
+            extra = {}
             if write_3mf:
                 out["export"] = plates.write_3mf(st, p, st.dir(project) / "artifacts" / "side" / "plates-3mf", max(1, copies))
-            return out
+                from . import outputs                 # the plates' 3MF beside the plan in the outputs folder
+                fs = [Path(f) for f in (out["export"] or {}).get("files") or [] if Path(f).is_file()]
+                pub = outputs.publish(st, p, {f"plates/{f.name}": f for f in fs}, "plates", source="plate_plan 3MF")
+                if pub:
+                    out["export"]["output_files"] = sorted(pub.values())
+            return _doc(st, project, "plate_plan", out, extra=extra)
         return await _run(go)
 
     @mcp.tool()

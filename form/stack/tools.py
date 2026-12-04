@@ -38,6 +38,15 @@ def lean(out):
     return out
 
 
+def _keep(st, project: str, res, name: str = ""):
+    """The stack's result as a document in the design's outputs folder (form/outputs.py): JSON, a readable page and
+    the contributors as CSV, so it can be read and run again without the conversation."""
+    from .. import outputs
+    rows = [c for c in (res or {}).get("contributors") or [] if isinstance(c, dict)] if isinstance(res, dict) else []
+    kind = "tolerance_stack" + (f"_{outputs.safe(name)}" if name else "")
+    return outputs.attach(st, project, kind, res, csv_rows=rows or None, source="tolerance_stack")
+
+
 def read(st, project: str, stack: str = "") -> dict:
     try:
         p = st.load(project)
@@ -86,9 +95,10 @@ def register_tools(mcp, studio, run_async, RO, RW, origin, progress_reporter=Non
         del force                                       # read by the server's retry guard (form/recovery.py)
         st = studio()
         prog = progress_reporter(st, project, ctx) if progress_reporter else None
-        return lean(await run_async(call, st, project, a, b, save, stack, direction=direction, tolerances=tolerances,
-                               dist=dist, spec=spec, t_min=t_min, t_max=t_max, alpha=alpha, samples=samples, seed=seed,
-                               params=params, exclude=exclude, name=name, on_progress=prog))
+        res = lean(await run_async(call, st, project, a, b, save, stack, direction=direction, tolerances=tolerances,
+                                   dist=dist, spec=spec, t_min=t_min, t_max=t_max, alpha=alpha, samples=samples, seed=seed,
+                                   params=params, exclude=exclude, name=name, on_progress=prog))
+        return await run_async(_keep, st, project, res, name or stack or (res or {}).get("saved") or "")
 
     @mcp.tool(annotations=RO)
     async def get_tolerance_stack(project: str, stack: str = "") -> dict:
@@ -96,7 +106,10 @@ def register_tools(mcp, studio, run_async, RO, RW, origin, progress_reporter=Non
         stale with the revision it describes, never). stack=: its stored result (as tolerance_stack returns it).
         Reads only."""
         st = studio()
-        return lean(await run_async(read, st, project, stack))
+        res = lean(await run_async(read, st, project, stack))
+        if stack and isinstance(res, dict) and res.get("state") == "current":
+            res = await run_async(_keep, st, project, res, stack)
+        return res
 
 
 __all__ = ["call", "read", "register_tools"]

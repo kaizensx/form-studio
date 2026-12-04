@@ -129,6 +129,15 @@ def game_asset(st, project: str, action: str = "build", preset: str = "gltf", bu
         materials, source_note = matlib.materials_in_source(st.source_text(p) or "")
     key = H("game", keys["geometry"], pipeline.options_key(opts, materials))
     out = base / key
+    last = base / f"last-{project}.json"
+    if action == "export" and not (out / "report.json").is_file():
+        # export lists the files of the asset built last for this geometry, not a rebuild with default options
+        try:
+            prev = json.loads(last.read_text(encoding="utf-8"))
+            if prev.get("geometry") == keys["geometry"] and (base / prev["key"] / "report.json").is_file():
+                key, out = prev["key"], base / prev["key"]
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
     if action == "validate":
         if not (out / "report.json").is_file():
             raise StudioError("There is no game asset with these options yet.", "Run game_asset with action=build.",
@@ -167,6 +176,20 @@ def game_asset(st, project: str, action: str = "build", preset: str = "gltf", bu
         res["files"] = files
     else:
         res["files"] = {k: v for k, v in files.items() if k.endswith((".glb", ".fbx", ".usd", "report.json"))}
+    try:
+        base.mkdir(parents=True, exist_ok=True)
+        last.write_text(json.dumps({"geometry": keys["geometry"], "key": key}), encoding="utf-8")
+    except OSError:
+        pass
+    try:                                          # the asset's files in the design's outputs folder (form/outputs.py)
+        from .. import outputs
+        sub = f"game/{outputs.safe(rep['preset'].get('id', preset) if isinstance(rep.get('preset'), dict) else preset)}"
+        pub = outputs.publish(st, p, {f"{sub}/{f}": out / f for f in rep.get("files", []) if (out / f).is_file()},
+                              f"game:{sub}", source=f"game_asset {key}")
+        if pub:
+            res["output_files"] = {"folder": str(outputs.folder(st, project) / sub), "files": sorted(pub.values())}
+    except Exception as e:                        # noqa: BLE001 - the asset stands in the cache; the reason is kept
+        res["output_files_error"] = f"{type(e).__name__}: {e}"[:200]
     return res
 
 

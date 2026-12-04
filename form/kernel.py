@@ -1492,9 +1492,67 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
         M = np.asarray(_flat_matrix(model["shape"], orientation))
         glb.write_bytes(appearance.glb_zones(P @ M[:, :3].T + M[:, 3], T, tags, zones, name))
         out["glb"] = str(glb)
+    if not mesh:                                       # a design of several parts: a STEP and STL per part as well
+        # within the time the combined export took (at least 8 s): the export's deadline is never put at risk
+        parts = _export_parts(model, Path(out_dir), name, orientation, tol, ang,
+                              budget_s=min(PART_FILES_S, max(8.0, time.perf_counter() - t)))
+        if parts:
+            out["parts"] = parts
     if mesh:
         out["unavailable"] = {"step": "Not available for a mesh design (OpenSCAD, a mesh lattice, an imported mesh): it is triangles, not a CAD solid."}
     return out
+
+
+PART_FILES_MAX = 40        # a design with more parts than this gets its combined files only (export_part for one)
+PART_FILES_S = 90.0        # seconds the per-part files may take in all; the parts not reached say so
+
+
+def _export_parts(model, out: Path, name: str, orientation="as_modelled", tol=0.01, ang=0.1,
+                  budget_s: float = PART_FILES_S) -> dict | None:
+    """One STEP (design frame) and one STL (laid as the design's print orientation lays it, centred, on z = 0) per
+    part of a design with several parts, in out/parts/, named by part: <name>_<part id>.step|stl. None for a design
+    of one part. {"files": [{id, label, step, stl, copies?}], "skipped": why}; paths are relative to out."""
+    import copy
+    from build123d import export_step
+    rows = _part_rows(model)
+    if len(rows) < 2:
+        return None
+    if len(rows) > PART_FILES_MAX:
+        return {"files": [], "skipped": f"{len(rows)} parts (more than {PART_FILES_MAX}): the combined files hold them; "
+                                        "export_part(project, part) writes one part's files"}
+    d = out / "parts"
+    d.mkdir(parents=True, exist_ok=True)
+    files, seen, left = [], {}, None
+    t0 = time.perf_counter()
+    for i, (pid, label, sol) in enumerate(rows):
+        if time.perf_counter() - t0 > budget_s:
+            left = [r[0] for r in rows[i:]]
+            break
+        safe = re.sub(r"[^A-Za-z0-9_-]+", "_", str(pid))[:60] or f"part{i + 1}"
+        while safe in seen:
+            safe += "_"
+        seen[safe] = 1
+        step, stl = d / f"{name}_{safe}.step", d / f"{name}_{safe}.stl"
+        row = {"id": str(pid), "label": str(label), "step": f"parts/{step.name}", "stl": f"parts/{stl.name}"}
+        try:
+            c = copy.copy(sol)
+            c.label = str(label)
+            export_step(c, str(step))
+        except Exception as e:                         # noqa: BLE001 - the other parts and the combined file stand
+            row["step"] = None
+            row["step_error"] = f"{type(e).__name__}: {e}"[:200]
+        try:
+            used = write_stl(_oriented(sol, orientation), stl, tol, ang,
+                             budget_s=max(3.0, min(35.0, budget_s - (time.perf_counter() - t0))))
+            row["closed"] = bool((used.get("closure") or {}).get("closed", True))
+        except Exception as e:                         # noqa: BLE001
+            row["stl"] = None
+            row["stl_error"] = f"{type(e).__name__}: {e}"[:200]
+        files.append(row)
+    res = {"files": files}
+    if left:
+        res["skipped"] = f"out of time after {len(files)} of {len(rows)} parts; not written: " + ", ".join(left[:20])
+    return res
 
 
 def _instance_groups(model):

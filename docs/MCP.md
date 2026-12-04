@@ -1112,7 +1112,8 @@ recipe the design's own code (verified to build the same solid).
 
 Get a project's state: current revision with its parameters and their provenance, output status
 (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate
-and bench link. A design with many parameters lists the first 24 (those changed from their default or given a
+and bench link. output_files: the head revision's files in the design's outputs folder (STEP, STL, 3MF, one
+pair per part, documents such as the parts list or cost), the paths to name in a reply. A design with many parameters lists the first 24 (those changed from their default or given a
 source first); "parameters_more" names the get_result call that reads them all. full=true lists every one.
 
 | Argument | Type | Required |
@@ -1167,8 +1168,10 @@ design does not have, or a key not listed here, is refused by name. Use "measure
 
 Regenerate whatever is not current: solid -> exports -> checks -> slice. Exports: STEP, STL, OBJ and GLB,
 plus a 3MF (each body with its colour and material) for a 3D model (purpose "model"); a design for printing
-gets its 3MF from the slice. The paths are in the result's files (get_project lists them too). Cached outputs
-are reused unless force=True. Returns when done or after wait_s; then poll get_job.
+gets its 3MF from the slice. A design of several parts also gets a STEP and STL per part, named by part. The
+head revision's files are copied to the design's outputs folder (earlier revisions' files move to
+outputs/history/rNN/): output_files lists them with paths (get_project too). Cached outputs are reused unless
+force=True. Returns when done or after wait_s; then poll get_job.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3556,7 +3559,8 @@ unless force=True. Waits up to wait_s, then returns a job to poll with get_job. 
 *Read-only.*
 
 Read one Bench entry: its state, the revision it describes, its headline with evidence, its files and
-stored numbers, and the log of its runs. Reads only.
+stored numbers, and the log of its runs. A current entry is also kept as a document in the design's outputs
+folder (its paths in "document").
 
 | Argument | Type | Required |
 |---|---|---|

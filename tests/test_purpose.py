@@ -140,7 +140,9 @@ class JustDesigning(unittest.TestCase):
         import zipfile
         f3 = st.apath(p, "exports", s["status"]["exports"]["key"]) / s["exports"]["files"]["3mf"]["name"]
         self.assertIn("3D/3dmodel.model", zipfile.ZipFile(f3).namelist())
-        self.assertEqual(digest(st, p["id"])["files"]["3mf"], str(f3))
+        got = Path(digest(st, p["id"])["files"]["3mf"])      # the delivered copy in outputs/ (form/outputs.py)
+        self.assertEqual((got.parent.name, got.name), ("outputs", f3.name))
+        self.assertEqual(got.read_bytes(), f3.read_bytes())
         from form import usdz
         self.assertEqual("usdz" in s["exports"]["files"], usdz.available())   # the export pipeline writes it, or says why
         g = s["gate"]

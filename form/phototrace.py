@@ -836,6 +836,10 @@ def call(st, photo: str, reference: dict | None = None, part_at=None, tolerance_
         if build:
             p = create(st, r, name, depth, purpose)
             r["project"], r["head"] = p["id"], p["head"]
+            from . import outputs                       # its STEP, STL and 3MF without being asked
+            ens = outputs.ensure(st, p["id"])
+            if ens:
+                r["files"] = ens["note"]
             r["depth_mm"] = {"value": float(depth), "how_known": "assumed", "note": "a photo from above does not show the thickness"}
             r["parameters"] = "every parameter of the design is assumed (estimated from the photo); measure what a fit depends on"
     except PhotoError as e:

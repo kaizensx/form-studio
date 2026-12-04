@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Every design leaves its files where you find them
+
+- Each design now has an outputs folder (`<data>/<design>/outputs/`) that holds the current revision's files and nothing older: STEP, STL, OBJ, GLB and 3MF from every pipeline run, the G-code and sliced 3MF of a print, and the documents tools compute. When the design moves to a new revision (a commit, an edit, going back to an earlier one), the previous revision's files move to `outputs/history/rNN/` at once, so a drawing, a G-code or the STEP of a discarded variant no longer sits beside the current files. The folder keeps copies, not links: saving over a delivered file never changes what Form Studio reuses.
+- A design of several parts gets a STEP and an STL per part as well as the combined file, named by part (`parts/<design>_rNN_<part>.step`). The per-part files take no longer than the combined export took, so a large assembly is never put past its export deadline; one of more than 40 parts keeps its combined files, and export_part still writes any single part.
+- A design an agent makes is exported without being asked: name tags, jars, gears, bins and the other generators, designs from a photo or from several photos, reconstructions, copies and picked concepts start their exports at once. Game assets are copied from the cache into `outputs/game/<preset>/`, and game_asset's export lists the asset built last instead of rebuilding it with default options.
+- The parts list, cost estimates and comparisons, the plate plan (and its plates' 3MF), tolerance stacks, strength studies, Bench study entries and manufacturability reviews are written as files too: a JSON of the result, a readable Markdown page and, where it is a table, a CSV, named `<design>_rNN_<kind>`. A result that describes another revision than the current one is not filed as the current one's.
+- get_project, verify and every build tool's short status list the files with their paths (`output_files`), and the chat asks the agent to name them in its reply.
+- reconstruct keeps the solids of routes it did not take apart, under `reconstruction/routes/` with a note, and says which file is which and which route the design was made from. compare_reconstructions says its STEP files are candidates in a cache, not deliverables, and gives the call that makes the chosen one the design.
+
 ### Windows gives back the heap pages a closed design used
 
 - Leaving a design for Home now also asks Windows to decommit the pages the low-fragmentation heaps keep free (HeapOptimizeResources). On the Windows runners the heaps' bytes in use stayed level over ten trips into a design and back while what they kept committed grew 1.4 to 1.8 MB a trip, most of the private bytes that grew (2.25 and 2.57 MB a trip, over the 2.0 allowed). The memory journey also writes what the heaps that are not compacted keep, and how many of these calls took.

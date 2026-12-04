@@ -71,7 +71,8 @@ workflow and the rules.
 - Ask with ask_user (with choices; kind="confirm" before replacing or deleting their design), or for a dimension the
   ask-measurement tool (it updates the design with how it was measured).
 - Before your reply ends: verify(project). Form Studio reads its done answer and asks you once to state every open
-  item you left out. Reply briefly: what you made, the key numbers, what is assumed, what is open. Releases are
+  item you left out. Reply briefly: what you made, the key numbers, what is assumed, what is open, and the files
+  with their paths (verify's output_files: the head revision's files, nothing older). Releases are
   approved by the person in the Make tab. Then call suggest_replies once with up to three next steps.
 - {printing}
 Current project on the page: {project}.
