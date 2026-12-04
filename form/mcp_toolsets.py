@@ -56,10 +56,9 @@ PACKS: dict[str, tuple[str, tuple[str, ...]]] = {
     "assembly": ("assemblies and mechanisms: placing parts, motion, linkages, sequence, robot files",
                  ("place_part", "motion_study", "linkage_synthesis", "assembly_sequence", "assembly_instructions",
                   "robot_files")),
-    "makers": ("ready-made generators: name tags, lithophanes, Gridfinity, knobs, clips, hooks, stands, boxes, jars, "
-               "gears",
-               ("make_name_tag", "make_lithophane", "make_gridfinity", "make_knob", "make_cable_clip", "make_hook",
-                "make_stand", "make_drawer_divider", "make_hinge_box", "make_threaded_jar", "make_spur_gears")),
+    "makers": ("ready-made generators: name tags, lithophanes, Gridfinity bins, threaded jars, gears (knobs, clips, "
+               "hooks, stands and boxes are designed with create_design)",
+               ("make_name_tag", "make_lithophane", "make_gridfinity", "make_threaded_jar", "make_spur_gears")),
     "export": ("files for other software, projects and recipes in and out",
                ("open_in", "freecad_macro", "freecad_partdesign", "inspect_fcstd", "fusion_script", "export_project",
                 "import_project", "export_conversation", "export_recipe", "design_as_recipe", "recipe_library",

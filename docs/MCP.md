@@ -219,7 +219,7 @@ added by hand lists every tool unless `FORM_TOOLSET` says otherwise.
 | `game` | game assets and Blender subdivision modelling | `game_asset`, `model_mesh` |
 | `texture` | textures, photo renders, turntables, animations, appearance | `texture`, `render_photo`, `turntable`, `animate`, `share_card`, `set_appearance` |
 | `assembly` | assemblies and mechanisms: placing parts, motion, linkages, sequence, robot files | `place_part`, `motion_study`, `linkage_synthesis`, `assembly_sequence`, `assembly_instructions`, `robot_files` |
-| `makers` | ready-made generators: name tags, lithophanes, Gridfinity, knobs, clips, hooks, stands, boxes, jars, gears | `make_name_tag`, `make_lithophane`, `make_gridfinity`, `make_knob`, `make_cable_clip`, `make_hook`, `make_stand`, `make_drawer_divider`, `make_hinge_box`, `make_threaded_jar`, `make_spur_gears` |
+| `makers` | ready-made generators: name tags, lithophanes, Gridfinity bins, threaded jars, gears (knobs, clips, hooks, stands and boxes are designed with create_design) | `make_name_tag`, `make_lithophane`, `make_gridfinity`, `make_threaded_jar`, `make_spur_gears` |
 | `export` | files for other software, projects and recipes in and out | `open_in`, `freecad_macro`, `freecad_partdesign`, `inspect_fcstd`, `fusion_script`, `export_project`, `import_project`, `export_conversation`, `export_recipe`, `design_as_recipe`, `recipe_library`, `open_bench` |
 | `project` | projects, knowledge, releases, setup and backups | `project_knowledge`, `search_projects`, `rename_project`, `duplicate_project`, `delete_project`, `backup`, `brief_presets`, `request_release`, `verify_release`, `setup_status`, `install_software` |
 
@@ -3310,7 +3310,7 @@ print: 3D printing: printers, orientation, slicing, plates, print physics, physi
 game: game assets and Blender subdivision modelling (game_asset, model_mesh)
 texture: textures, photo renders, turntables, animations, appearance (texture, render_photo, turntable, animate, share_card, set_appearance)
 assembly: assemblies and mechanisms: placing parts, motion, linkages, sequence, robot files (place_part, motion_study, linkage_synthesis, assembly_sequence, assembly_instructions, robot_files)
-makers: ready-made generators: name tags, lithophanes, Gridfinity, knobs, clips, hooks, stands, boxes, jars, gears (make_name_tag, make_lithophane, make_gridfinity, make_knob, make_cable_clip, make_hook, make_stand, make_drawer_divider, make_hinge_box, make_threaded_jar, make_spur_gears)
+makers: ready-made generators: name tags, lithophanes, Gridfinity bins, threaded jars, gears (knobs, clips, hooks, stands and boxes are designed with create_design) (make_name_tag, make_lithophane, make_gridfinity, make_threaded_jar, make_spur_gears)
 export: files for other software, projects and recipes in and out (open_in, freecad_macro, freecad_partdesign, inspect_fcstd, fusion_script, export_project, import_project, export_conversation, export_recipe, design_as_recipe, recipe_library, open_bench)
 project: projects, knowledge, releases, setup and backups (project_knowledge, search_projects, rename_project, duplicate_project, delete_project, backup, brief_presets, request_release, verify_release, setup_status, install_software)
 

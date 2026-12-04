@@ -4873,6 +4873,20 @@ def build() -> MCPServer:
         p = mcp_toolsets.pack_of(call)
         if shown is not None and p:
             shown |= set(mcp_toolsets.PACKS[p][1])
+        tool = next(t for t in mcp._tool_manager.list_tools() if t.name == call)
+        props = set(((tool.parameters or {}).get("properties") or {})) - {"ctx"}
+        if args is not None and not isinstance(args, dict):
+            raise ToolError(f"load_tools args must be an object of {call}'s arguments, not {type(args).__name__}.")
+        unknown = [k for k in (args or {}) if k not in props]
+        if unknown:                                   # strict: a key the called tool does not take is refused
+            import difflib
+            parts = []
+            for k in unknown:
+                near = difflib.get_close_matches(str(k), sorted(props), n=1, cutoff=0.5)
+                parts.append(f"{k!r}" + (f" (did you mean {near[0]!r}?)" if near else ""))
+            raise ToolError(f"load_tools args: {call} has no argument{'s' if len(unknown) > 1 else ''} "
+                            f"{', '.join(parts)}; nothing was called.\nHint: {call} takes "
+                            f"{', '.join(sorted(props)) or 'no arguments'}.")
         res = await mcp.call_tool(call, dict(args or {}), ctx)
         if getattr(res, "is_error", False):
             raise ToolError(" ".join(getattr(b, "text", "") for b in res.content) or f"{call} failed.")

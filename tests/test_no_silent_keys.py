@@ -43,6 +43,7 @@ PROBES = {
     "board_schematic.ops": {"action": "edit", "ops": [{"op": "annotate", BOGUS: 1}]},
     "catalogue_parts.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "standard_part.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
+    "load_tools.args": {"pack": "project", "call": "brief_presets", "args": {BOGUS: 1}},
 }
 
 B = "B (strict FEA, cost, sheet)"
