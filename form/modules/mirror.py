@@ -17,6 +17,7 @@ stops keeps what it got and the next attempt asks only for the rest (an HTTP Ran
 from __future__ import annotations
 
 import hashlib
+import http.client
 import os
 import urllib.error
 import urllib.parse
@@ -176,11 +177,14 @@ def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None, 
     url = url_of(entry, tag)
     h = hashlib.sha256()
     got = 0
-    have = part.stat().st_size if resume and part.is_file() else 0
+    # what an earlier attempt left: kept after a dropped connection (below), or on purpose (resume=True); every byte is
+    # still checked against the pinned size and SHA-256, so resuming from it is safe
+    have = part.stat().st_size if part.is_file() else 0
     if have >= entry["size"]:                           # a whole (or longer) part that was never checked: start again
         part.unlink(missing_ok=True)
         have = 0
     ok = False
+    broke = False
     try:
         stream, total, resumed = _open(url, have)
         mode = "wb"
@@ -196,7 +200,15 @@ def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None, 
             while True:
                 if io is not None and io.cancelled():
                     raise MirrorError("cancelled")
-                b = r.read(CHUNK)
+                try:
+                    b = r.read(CHUNK)
+                except (OSError, http.client.HTTPException) as e:   # reset, timeout, IncompleteRead: the transfer broke
+                    broke = True
+                    from .. import net
+                    host = urllib.parse.urlsplit(url).hostname or "the module mirror"
+                    raise MirrorError(f"The download of {entry['name']} stopped part way at {got / 1e6:.1f} MB "
+                                      f"({net.plain_error(e, host)}). Check the connection and press Retry: it goes "
+                                      "on from where it stopped.") from None
                 if not b:
                     break
                 f.write(b)
@@ -223,7 +235,7 @@ def fetch(entry: dict, folder: Path, tag: str, io=None, lk: dict | None = None, 
             part.unlink(missing_ok=True)                 # whole but wrong, or too long: never resumed from
         raise
     finally:
-        if not ok and not resume:
+        if not ok and not resume and not broke:      # a dropped connection keeps what came, for Retry
             part.unlink(missing_ok=True)
     return dest
 

@@ -72,8 +72,9 @@ def mcp_command() -> str:
 
 def _run(cmd: list[str], timeout=30) -> tuple[int, str]:
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, stdin=subprocess.DEVNULL,
-                           cwd=tempfile.gettempdir())   # a tool started from a deleted folder can abort (OpenSCAD does)
+        from .procs import run_bounded            # the timeout holds on Windows too (form/procs.py)
+        r = run_bounded(cmd, encoding="utf-8", errors="replace", timeout=timeout,
+                        cwd=tempfile.gettempdir())   # a tool started from a deleted folder can abort (OpenSCAD does)
         return r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
         return 127, str(e)
@@ -286,6 +287,82 @@ def unregister(iid: str) -> str:
     return f"removed “form” ({' '.join(cmds)})"
 
 
+def _codex_config() -> Path:
+    return Path(os.environ.get("CODEX_HOME", HOME / ".codex")) / "config.toml"
+
+
+def _toml_unregister(path: Path) -> str:
+    """Remove the [mcp_servers.form] table (and its sub-tables) from Codex's config.toml, as text, with a backup:
+    every other line stays as it was."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+    except OSError:
+        return f"Form Studio was not in {path}"
+    head = re.compile(r"^\s*\[\s*mcp_servers\s*\.\s*(\"form\"|form)\s*(\]|\.)")
+    out, skip, hit = [], False, False
+    for ln in lines:
+        if re.match(r"^\s*\[", ln):
+            skip = bool(head.match(ln))
+            hit = hit or skip
+        if not skip:
+            out.append(ln)
+    if not hit:
+        return f"Form Studio was not in {path}"
+    backup = _backup(path)
+    path.write_text("".join(out), encoding="utf-8")
+    return f"removed “form” from {path}" + (f" (backup: {backup.name})" if backup else "")
+
+
+def remove_all(mcp: str | None = None) -> list[str]:
+    """Take Form Studio's tools out of every app whose “form” entry starts this installation (the uninstaller runs it:
+    `FORM.exe cli setup --remove-all`). An entry that starts another Form Studio installation is left as it is, and
+    so is every other server. Returns what was done, one line per app; never raises."""
+    mcp = mcp or mcp_command()
+    out: list[str] = []
+
+    def ours(cmd) -> bool:
+        return bool(cmd) and _same(str(cmd).strip("'\""), mcp)
+
+    def step(label, fn):
+        try:
+            out.append(f"{label}: {fn()}")
+        except Exception as e:                       # noqa: BLE001 (an uninstall goes on)
+            out.append(f"{label}: not changed ({e})")
+    if ours(_claude_command()):
+        if shutil.which("claude"):
+            step("Claude Code", lambda: unregister("agent.claude"))
+        else:
+            step("Claude Code", lambda: _json_unregister(HOME / ".claude.json"))
+    if ours(_codex_command()):
+        if shutil.which("codex"):
+            step("Codex", lambda: unregister("agent.codex"))
+        else:
+            step("Codex", lambda: _toml_unregister(_codex_config()))
+    for c in json_clients():
+        for p in c.paths:
+            if p.exists() and ours(_json_command(p, c.key)):
+                step(c.label, lambda p=p, c=c: _json_unregister(p, c.key))
+    return out or ["No app starts this installation of Form Studio."]
+
+
+def remove_modules(cfg: dict | None = None) -> list[str]:
+    """Delete everything Form Studio downloaded for its modules (each module's own Remove, Settings › Modules): engine
+    environments, models, example sets, the study library it installed and its own copies of programs. Designs,
+    settings and programs installed by their own installers are never touched."""
+    from . import config, installer
+    from .modules import items
+    cfg = cfg or config.load()
+    out = []
+    for sw in installer.REGISTRY:
+        try:
+            if not items.removable_paths(sw.id, cfg):
+                continue
+            out.append(items.remove(sw.id, cfg)["message"])
+        except Exception as e:                       # noqa: BLE001
+            out.append(f"{sw.label}: not removed ({getattr(e, 'message', None) or e})")
+    return out or ["Form Studio had downloaded no modules."]
+
+
 # ---- one-click install links -------------------------------------------------------------------------------------
 
 def cursor_deeplink(name: str = "form", entry: dict | None = None) -> str:
@@ -316,7 +393,7 @@ def _claude_command() -> str | None:
 
 def _codex_command() -> str | None:
     import tomllib
-    path = Path(os.environ.get("CODEX_HOME", HOME / ".codex")) / "config.toml"
+    path = _codex_config()
     try:
         srv = tomllib.loads(path.read_text(encoding="utf-8")).get("mcp_servers", {}).get("form")
     except (OSError, ValueError):
@@ -573,7 +650,18 @@ def main(argv=None) -> int:
     ap.add_argument("--no-wait", action="store_true", help="with --auto: skip what needs you instead of waiting")
     ap.add_argument("--remove", metavar="ID", help="take Form Studio's tools out of one app (agent.cursor, "
                                                     "agent.antigravity, agent.vscode, …); its other servers stay")
+    ap.add_argument("--remove-all", action="store_true", help="take Form Studio's tools out of every app that starts "
+                                                                   "this installation (the uninstaller runs it)")
+    ap.add_argument("--modules", action="store_true", help="with --remove-all: also delete every module Form Studio "
+                                                            "downloaded (designs and settings stay)")
     a = ap.parse_args(argv)
+    if a.remove_all:
+        for line in remove_all():
+            print(line)
+        if a.modules:
+            for line in remove_modules():
+                print(line)
+        return 0
     if a.remove:
         try:
             print(unregister(a.remove if a.remove.startswith("agent.") else "agent." + a.remove))

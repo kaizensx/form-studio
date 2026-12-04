@@ -40,8 +40,9 @@ _lock = threading.Lock()
 
 def _run(argv: list[str], timeout: float = 4) -> str:
     try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace",
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0)
+        from ..procs import run_bounded           # the timeout holds on Windows too (form/procs.py)
+        r = run_bounded(argv, timeout=timeout, encoding="utf-8", errors="replace",
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0)
         return r.stdout if r.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""

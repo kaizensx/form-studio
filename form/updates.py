@@ -40,6 +40,7 @@ API = f"https://api.github.com/repos/{REPO}/releases/latest"
 CHANNELS = ("stable",)                      # one release line; kept as a tuple for older readers
 RELEASES = f"https://github.com/{REPO}/releases"
 CACHE = ".form-updates.json"
+RETRY_S = 15 * 60                     # after a check that got no answer (offline, a captive portal, a rate limit)
 DAY = 24 * 3600
 TIMEOUT = 5.0
 GIT_SOURCE = f"git+https://github.com/{REPO}"
@@ -357,18 +358,21 @@ def _check(cfg: dict | None = None, force: bool = False, data_dir: str | None = 
             cache.unlink()
         except OSError:
             pass
-    if same and not force and now - float(cached.get("checked", 0)) < DAY:
+    # a check that failed (no answer known yet) is tried again after RETRY_S, not after a day
+    ttl = RETRY_S if same and cached.get("failed") else DAY
+    if same and not force and now - float(cached.get("checked", 0)) < ttl:
         return _finish(out, cached.get("latest"), cached.get("checked"))
+    failed = False
     try:
         latest = _fetch(chan)
     except Exception:                       # offline, DNS, HTTP 403 rate limit, timeout, bad JSON: say nothing
-        latest = None
-        if same:                            # keep what we knew; try again tomorrow
+        latest, failed = None, True
+        if same and not cached.get("failed"):   # keep what we knew; the next check asks again
             return _finish(out, cached.get("latest"), cached.get("checked"))
     try:
         data.mkdir(parents=True, exist_ok=True)
-        cache.write_text(json.dumps({"checked": now, "latest": latest, "channel": chan, "current": __version__}),
-                         encoding="utf-8")
+        cache.write_text(json.dumps({"checked": now, "latest": latest, "channel": chan, "current": __version__,
+                                     **({"failed": True} if failed else {})}), encoding="utf-8")
     except OSError:
         pass
     return _finish(out, latest, now)

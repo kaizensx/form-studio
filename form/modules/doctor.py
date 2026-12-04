@@ -29,6 +29,8 @@ import sys
 import time
 from pathlib import Path
 
+from ..procs import run_bounded            # timeouts that hold on Windows too
+
 MANIFEST = "form-manifest.json"
 FILE = "health.json"
 SMOKE_S = 5.0
@@ -155,9 +157,8 @@ def smoke(aid: str, exe: str, timeout: float = SMOKE_S) -> dict:
         return {"state": "skipped", "message": "no command-line check for this program"}
     t0 = time.time()
     try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
-                           encoding="utf-8", errors="replace",
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0)
+        r = run_bounded(argv, timeout=timeout, encoding="utf-8", errors="replace",
+                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0)
     except subprocess.TimeoutExpired:
         return {"state": "slow", "message": f"did not answer in {timeout:.0f} s", "seconds": timeout}
     except OSError as e:
@@ -176,9 +177,8 @@ def _import_check(eid: str, cfg: dict) -> dict:
         return {"state": "skipped", "message": ""}
     t0 = time.time()
     try:
-        r = subprocess.run([str(py), "-c", spec["check"]], capture_output=True, text=True, timeout=IMPORT_S,
-                           env=envs.child_env(), stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace",
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0)
+        r = run_bounded([str(py), "-c", spec["check"]], timeout=IMPORT_S, env=envs.child_env(), encoding="utf-8",
+                        errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0)
     except subprocess.TimeoutExpired:
         return {"state": "slow", "message": f"its import check took over {IMPORT_S:.0f} s"}
     except OSError as e:

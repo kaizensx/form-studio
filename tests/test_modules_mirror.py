@@ -241,3 +241,49 @@ class Fetch(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DroppedConnection(unittest.TestCase):
+    """A transfer cut off part way: the row says so in plain words, and Retry goes on from where it stopped."""
+
+    def setUp(self):
+        import hashlib
+        self.tmp = Path(tempfile.mkdtemp(prefix="form-mirror-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.data = os.urandom(3 * mirror.CHUNK + 123)
+        self.entry = {"name": "big.tar.gz", "size": len(self.data), "sha256": hashlib.sha256(self.data).hexdigest(),
+                      "url": "https://mirror.example/big.tar.gz"}
+
+    def stream(self, start, break_after):
+        import io as _io
+        data, test = self.data, self
+
+        class S(_io.BytesIO):
+            def __init__(self):
+                super().__init__(data[start:])
+                self.n = 0
+
+            def read(self, n=-1):
+                self.n += 1
+                if break_after is not None and self.n > break_after:
+                    raise ConnectionResetError(10054, "An existing connection was forcibly closed by the remote host")
+                return super().read(n)
+        test.offsets.append(start)
+        return S(), len(data) - start, start > 0
+
+    def test_the_part_is_kept_and_resumed(self):
+        self.offsets = []
+        with mock.patch.object(mirror, "_open", lambda url, have: self.stream(have, 1)):
+            with self.assertRaises(mirror.MirrorError) as e:
+                mirror.fetch(self.entry, self.tmp, "t", IO())
+        msg = str(e.exception)
+        self.assertIn("stopped part way", msg)
+        self.assertIn("cut off", msg)                                    # net.plain_error, not the socket text
+        self.assertNotIn("10054", msg)
+        part = self.tmp / "big.tar.gz.part"
+        self.assertEqual(part.stat().st_size, mirror.CHUNK)
+        with mock.patch.object(mirror, "_open", lambda url, have: self.stream(have, None)):
+            got = mirror.fetch(self.entry, self.tmp, "t", IO())
+        self.assertEqual(self.offsets, [0, mirror.CHUNK])               # Retry asked only for the rest
+        self.assertEqual(got.read_bytes(), self.data)
+        self.assertFalse(part.exists())

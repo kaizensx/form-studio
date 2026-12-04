@@ -20,7 +20,11 @@ Rectangle {
         { title: "Set up", sub: "Only what you chose is downloaded" }
     ]
     readonly property var here: steps[step]
-    readonly property var agentIds: ["claude", "claude.signin", "agent.claude", "codex", "gemini", "agent.codex", "agent.gemini", "agent.cursor", "agent.desktop"]
+    // the agent apps step 2 offers to install (Antigravity CLI before Gemini CLI: personal Google accounts and Google AI
+    // Pro plans sign in to Antigravity CLI only), and Form Studio's tools in the agents
+    readonly property var agentApps: ["claude", "codex", "antigravity", "gemini"]
+    readonly property var agentIds: ["claude", "claude.signin", "agent.claude", "codex", "antigravity", "gemini", "agent.codex",
+                                     "agent.gemini", "agent.cursor", "agent.desktop"]
 
     // step 1: the cards' local pick, from the engine until the person changes it
     property var pick: []
@@ -41,7 +45,10 @@ Rectangle {
     readonly property var runIds: wl.capInstall.concat(wl.agentInstall)
     readonly property var runRows: wl.runIds.map(function (id) { return Store.softwareItem(id) }).filter(function (r) { return !!r })
     readonly property int runMb: wl.runRows.reduce(function (a, r) { var m = /([\d.]+)\s*(MB|GB)/i.exec(r.size || ""); return a + (m ? Number(m[1]) * (m[2].toUpperCase() === "GB" ? 1000 : 1) : 0) }, 0)
+    // the run ended and was not cancelled: a cancelled run leaves Install for what is still missing (runIds comes
+    // from the survey again), so a person who stopped to change a choice can start it again
     readonly property bool ran: !!Store.installJob && Store.installJob.kind === "auto" && Store.installJob.state !== "running"
+                                && Store.installJob.state !== "cancelled"
     Connections { target: Store; function onInstallingChanged() { if (!Store.installing) Store.loadCaps() } }
 
     function stepState(i) {          // done | todo | open — for the rail
@@ -56,8 +63,10 @@ Rectangle {
                        return on + " of " + wl.caps.length + " chosen" + (wl.pick.indexOf("print") >= 0 ? " · with 3D printing" : "") }
         if (i === 1) { var n = Store.chatAgents.filter(function (a) { return a.available }).length
                        return n ? n + (n === 1 ? " agent ready" : " agents ready") : "Choose one" }
-        if (wl.ran) { var bad = (Store.installJob.steps || []).filter(function (s) { return s.state === "failed" }).length
-                      return bad ? bad + " did not install" : "Everything is ready" }
+        if (wl.ran) { var st = Store.installJob.steps || []
+                      var bad = st.filter(function (s) { return s.state === "failed" }).length
+                      var left = st.filter(function (s) { return s.state === "skipped" || s.state === "cancelled" }).length
+                      return bad ? bad + " did not install" : left ? left + " not installed" : "Everything is ready" }
         return wl.runIds.length ? wl.runIds.length + (wl.runIds.length === 1 ? " item to install" : " items to install") : "Everything is ready"
     }
     function go(n) { Store.setOnboardStep(n) }
@@ -67,7 +76,7 @@ Rectangle {
             return way === "cli" ? a.kind !== "api" : way === "local" ? a.kind === "api" && a.local : a.kind === "api" && !a.local })
     }
     property string way: ""
-    readonly property var missingApps: sw ? ["claude", "codex", "gemini"].filter(function (id) { var r = Store.softwareItem(id); return r && r.status !== "ok" }) : []
+    readonly property var missingApps: sw ? wl.agentApps.filter(function (id) { var r = Store.softwareItem(id); return r && r.status !== "ok" }) : []
     readonly property string firstWay: ["cli", "api", "local"].filter(function (w) { return wl.agentsOf(w).some(function (a) { return a.available }) })[0] || "cli"
     onFirstWayChanged: if (!wl.wayPicked) wl.way = wl.firstWay
     property bool wayPicked: false

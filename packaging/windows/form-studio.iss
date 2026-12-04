@@ -14,7 +14,9 @@
 ;   window state        HKCU\Software\FORM\FORM (QSettings; form/app/main.py)
 ;   modules             under the data folder
 ; The installer only deletes {app}\_internal (before an upgrade copies the new one, and on uninstall) and the files
-; it installed itself.
+; it installed itself. On uninstall (not on an upgrade) FORM.exe first takes Form Studio's tools out of every agent app
+; that starts this copy (`cli setup --remove-all`, form/setup.py remove_all), and, if the person says yes, deletes the
+; modules it downloaded (`--modules`). The last page says where the data folder is.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -96,3 +98,26 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 ; only the program folder's own bundle; never the data or settings listed at the top
 Type: filesandordirs; Name: "{app}\_internal"
 Type: dirifempty; Name: "{app}"
+
+[Code]
+// Uninstall only (an upgrade never comes here). Agents keep no "form" server that points at the deleted FORM.exe;
+// the modules (several GB) go only on a yes; designs and settings are never deleted.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
+  Params: String;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    Params := 'cli setup --remove-all';
+    if SuppressibleMsgBox('Also delete the modules Form Studio downloaded (engines, models, example sets and its own ' +
+        'copies of programs)? They can take several GB in your data folder. Your designs and settings are kept either way.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+      Params := Params + ' --modules';
+    Exec(ExpandConstant('{app}\{#AppExe}'), Params, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
+  if CurUninstallStep = usPostUninstall then
+    SuppressibleMsgBox('Form Studio was removed. Your designs and settings are in your data folder (by default ' +
+      ExpandConstant('{%USERPROFILE}') + '\FORM). Delete that folder yourself if you no longer need them.',
+      mbInformation, MB_OK, IDOK);
+end;

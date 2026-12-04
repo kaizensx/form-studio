@@ -31,10 +31,10 @@ CATALOGUE = [
      "installs": "Nothing to download: it ships with Form Studio"},
     {"id": "render", "title": "Photoreal renders", "icon": "camera", "level": "optional", "default": False,
      "sub": "Studio-lit pictures of a design in Blender. Never used for measurements.",
-     "installs": "Blender"},
+     "installs": "Blender", "needs": ["blender"]},
     {"id": "exchange", "title": "CAD exchange", "icon": "file_box", "level": "optional", "default": False,
      "sub": "Open designs in FreeCAD, re-check each STEP export, and build OpenSCAD designs.",
-     "installs": "FreeCAD and OpenSCAD"},
+     "installs": "FreeCAD and OpenSCAD", "needs": ["freecad", "openscad"]},
     {"id": "print", "title": "3D printing", "icon": "printer", "level": "optional", "default": False,
      "sub": "Checks against your printer, slicing, print simulation, fit calibration and filament cost.",
      "installs": "One slicing module, for your printer"},
@@ -93,8 +93,12 @@ def _mb(size: str) -> float:
 
 
 def plan(rows: list[dict], caps: list[str]) -> dict:
-    """For each capability: its software, what is missing, and what turning it on would download (a family such as the
-    slicers needs one member: the first recommended one, unless one is already installed)."""
+    """For each capability: its software, what is missing, and what turning it on would download. A capability takes
+    what is required or recommended for it, plus the programs its card names ("needs": Blender for renders, FreeCAD
+    and OpenSCAD for exchange); a family such as the slicers needs one member: the first recommended one, unless one
+    is already installed. Optional modules (the strength module, the learned reconstruction, example sets) are never
+    taken here: the person adds them in Settings › Modules. A non-commercial item is never taken either: its licence
+    is accepted on its own row first. The size counts only what would be downloaded."""
     by_cap: dict[str, list[dict]] = {}
     for r in rows:
         if r.get("capability"):
@@ -102,20 +106,26 @@ def plan(rows: list[dict], caps: list[str]) -> dict:
     out = []
     for c in CATALOGUE:
         sw = by_cap.get(c["id"], [])
+        named = set(c.get("needs") or ())
         missing = [r for r in sw if r["status"] in ("missing", "warn")]
         fams = {r["one_of"] for r in sw if r.get("one_of") and r["status"] == "ok"}
         missing = [r for r in missing if not (r.get("one_of") and r["one_of"] in fams)]
         picked, seen = [], set()
         for r in sorted(missing, key=lambda r: 0 if r["level"] in ("required", "recommended") else 1):
+            if r.get("noncommercial"):
+                continue
             if r.get("one_of"):
                 if r["one_of"] in seen:
                     continue
                 seen.add(r["one_of"])
+            elif r["level"] not in ("required", "recommended") and r["id"] not in named:
+                continue
             picked.append(r)
+        install = [r for r in picked if r.get("installable")]
         out.append({**c, "on": c["id"] in caps, "software": [r["id"] for r in sw],
-                    "ready": not picked, "install": [r["id"] for r in picked if r.get("installable")],
+                    "ready": not picked, "install": [r["id"] for r in install],
                     "manual": [r["id"] for r in picked if not r.get("installable")],
-                    "size_mb": round(sum(_mb(r.get("size", "")) for r in picked))})
+                    "size_mb": round(sum(_mb(r.get("size", "")) for r in install))})
     return {"capabilities": out, "chosen": caps,
             "download_mb": round(sum(x["size_mb"] for x in out if x["on"]))}
 
@@ -225,4 +235,5 @@ def install_ids(cfg: dict, rows: list[dict]) -> list[str]:
         want.update(p["run"])
     except Exception:                         # noqa: BLE001 (the first run must never fail on the plan)
         pass
-    return [r["id"] for r in rows if r["id"] in want]
+    # a non-commercial licence is accepted on its own row (Settings › Modules), never inside a setup run
+    return [r["id"] for r in rows if r["id"] in want and not r.get("noncommercial")]

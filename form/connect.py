@@ -114,9 +114,15 @@ def open_signin(aid: str, cfg: dict | None = None, popen=subprocess.Popen, platf
         return {**out, "opened": False,
                 "message": f"No terminal program was found. Open a terminal and run `{shown}`, then come back."}
     cmd, flags = how
-    kw = {"creationflags": flags} if flags else {}
-    proc = popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                 cwd=str(Path.home()), **kw)
+    if flags & CREATE_NEW_CONSOLE:
+        # Windows: no redirection at all. With stdin/stdout/stderr given, Popen sets STARTF_USESTDHANDLES and cmd.exe
+        # and the CLI read and write NUL instead of their new console: the window shows nothing, the sign-in cannot
+        # ask anything and cmd /k reads end-of-file and closes
+        kw = {"creationflags": flags}
+    else:
+        kw = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL,
+              **({"creationflags": flags} if flags else {})}
+    proc = popen(cmd, cwd=str(Path.home()), **kw)
     _WINDOWS[aid] = {"proc": proc, "opened": time.time()}
     return {**out, "opened": True, "message": f"A terminal window runs `{shown}`. {LOGIN[aid][1]} "
                                               "Then come back here: Form Studio checks again."}

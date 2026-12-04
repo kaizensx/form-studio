@@ -43,6 +43,7 @@ Only the packaged app updates itself this way. A source checkout or a pip/uv ins
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import secrets
@@ -52,6 +53,7 @@ import sys
 import tarfile
 import threading
 import time
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -160,7 +162,13 @@ def download(url: str, dest: Path, sha256: str, io=None) -> Path:
         while True:
             if io is not None and io.cancelled():
                 raise UpdateError("cancelled")
-            b = r.read(CHUNK)
+            try:
+                b = r.read(CHUNK)
+            except (OSError, http.client.HTTPException) as e:   # reset, timeout, IncompleteRead: what came is kept
+                from . import net
+                host = urllib.parse.urlsplit(url).hostname or "the download"
+                raise UpdateError(f"The download of {dest.name} stopped part way ({net.plain_error(e, host)}). Check "
+                                  "the connection and try again: it goes on from where it stopped.") from None
             if not b:
                 break
             f.write(b)
@@ -229,12 +237,16 @@ def signature(target: Path) -> dict:
                          "developer-id": "Signed and notarized." if ok else "Its signature does not verify."}.get(
                              kind, "Signed." if ok else "Its signature does not verify.")}
     if sys.platform.startswith("win"):
-        exes = [target] if target.is_file() else sorted(target.glob("*.exe"))
+        # the program itself (FORM.exe), not whichever .exe sorts first; the path goes in through the environment,
+        # never into the script's text, so an apostrophe in it (C:\Users\O'Brien) cannot end the quoted string
+        exes = [target] if target.is_file() else ([target / "FORM.exe"] if (target / "FORM.exe").is_file()
+                                                  else sorted(target.glob("*.exe")))
         if not exes:
             return {"signed": False, "valid": False, "kind": "", "text": "No program found to check."}
-        r = subprocess.run(["powershell", "-NoProfile", "-Command",
-                            f"(Get-AuthenticodeSignature -FilePath '{exes[0]}').Status"],
+        r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                            "(Get-AuthenticodeSignature -LiteralPath $env:FU_SIGNED_FILE).Status"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60,
+                           env={**os.environ, "FU_SIGNED_FILE": str(exes[0])},
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         st = (r.stdout or "").strip()
         if st == "NotSigned" or not st:

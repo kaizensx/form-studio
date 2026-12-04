@@ -5,6 +5,7 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 import unittest
@@ -202,6 +203,65 @@ class Jobs(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         return installer.Installer(self.cfg)
+
+    def _helper_cmd(self, then: str) -> tuple[str, Path]:
+        """A shell command that leaves a Python program running in the background holding the output pipe (an updater,
+        a daemon), then runs `then`. The helper writes its pid to a file and lives 20 s."""
+        pidf = Path(self.tmp) / "helper.pid"
+        code = f"import os,time; open(r'{pidf}','w').write(str(os.getpid())); time.sleep(20)"
+        return f"({PY} -c \"{code}\" &) ; {then}", pidf
+
+    def _alive(self, pidf: Path) -> bool:
+        t0 = time.time()
+        while not pidf.exists() and time.time() - t0 < 5:
+            time.sleep(0.05)
+        pid = int(pidf.read_text())
+        time.sleep(0.3)
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        self.addCleanup(lambda: os.kill(pid, 9) if self._exists(pid) else None)
+        return True
+
+    @staticmethod
+    def _exists(pid):
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+
+    @unittest.skipIf(sys.platform.startswith("win"), "POSIX shell syntax")
+    def test_a_background_program_does_not_hold_the_step(self):
+        cmd, pidf = self._helper_cmd("echo finished")
+        job = installer.Job(self.cfg, [])
+        t0 = time.time()
+        self.assertEqual(job._exec("x", cmd, self.tmp), (True, "done"))
+        self.assertLess(time.time() - t0, 8)                          # the helper lives 20 s
+        self.assertTrue(self._alive(pidf))                           # it is left running: it may be wanted
+        self.assertIn("finished", [l["text"] for l in job.log])
+
+    @unittest.skipIf(sys.platform.startswith("win"), "POSIX shell syntax")
+    def test_cancel_ends_the_command_and_what_it_left(self):
+        cmd, pidf = self._helper_cmd("sleep 30")
+        job = installer.Job(self.cfg, [])
+        threading.Timer(1.5, job.cancel).start()
+        t0 = time.time()
+        self.assertEqual(job._exec("x", cmd, self.tmp), (False, "cancelled"))
+        self.assertLess(time.time() - t0, 8)
+        self.assertFalse(self._alive(pidf))
+
+    @unittest.skipIf(sys.platform.startswith("win"), "POSIX shell syntax")
+    def test_time_limit_ends_the_command_and_what_it_left(self):
+        cmd, pidf = self._helper_cmd("sleep 30")
+        job = installer.Job(self.cfg, [], timeout_s=1.5)
+        t0 = time.time()
+        ok, msg = job._exec("x", cmd, self.tmp)
+        self.assertFalse(ok)
+        self.assertIn("stopped after", msg)
+        self.assertLess(time.time() - t0, 8)
+        self.assertFalse(self._alive(pidf))
 
     def test_dry_run_never_executes(self):
         marker = Path(self.tmp) / "ran.txt"

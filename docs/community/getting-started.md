@@ -29,7 +29,7 @@ The script installs its package installer if it is missing (after asking), then 
 2. Run the setup. It installs for your user, without admin rights, into `%LOCALAPPDATA%\Programs\Form Studio` and adds a Start menu entry.
 3. While the app is unsigned, SmartScreen asks first: choose **More info**, then **Run anyway**.
 
-Your projects and settings live outside the program folder, so updating or uninstalling keeps them.
+Your projects and settings live outside the program folder, so updating or uninstalling keeps them. Uninstalling from Apps & features also takes Form Studio's tools out of the agent apps you added it to, and asks whether to delete the modules it downloaded. Your data folder (`%USERPROFILE%\FORM` by default) stays until you delete it.
 
 Coming from 1.0.0 or 1.0.1 on Windows? Run `FormStudio-windows-x64-setup.exe` once. Your projects stay in `%USERPROFILE%\FORM`. From 1.0.2 on, updates install from inside the app.
 
