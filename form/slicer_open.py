@@ -502,7 +502,7 @@ def plan(st, p, printer: str | None = None, *, _orient: dict | None = None, _stl
         raise _err("3D printing is off.", "Turn it on in Settings (Set up for › 3D printing).")
     if purpose.is_model(p):
         raise _err("This design is a 3D model, not made for 3D printing.",
-                   "Make it printable first (Prove › Make it for 3D printing), then open it in your slicer.")
+                   "Make it printable first (Check › Make it for 3D printing), then open it in your slicer.")
     keys = st.keys(p)
     ex = st.read(p, "exports", keys["exports"])
     if not ex or "stl" not in (ex.get("files") or {}):
@@ -643,7 +643,7 @@ def run(st, p, printer: str | None = None, open_app: bool = True, copies: int = 
         raise _err("3D printing is off.", "Turn it on in Settings (Set up for › 3D printing).")
     if purpose.is_model(p):
         raise _err("This design is a 3D model, not made for 3D printing.",
-                   "Make it printable first (Prove › Make it for 3D printing), then open it in your slicer.")
+                   "Make it printable first (Check › Make it for 3D printing), then open it in your slicer.")
     orient = None if multi else _orientation(st, p)
     side = st.dir(p["id"]) / "artifacts" / "side"
     work = side / ("slicer-open-" + H("slicer-open-geo", VERSION, keys["exports"], keys.get("checks"), orient and orient["id"]))

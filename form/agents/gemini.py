@@ -143,13 +143,13 @@ class Gemini(Adapter):
             return {"kind": "account", "message": "Gemini's quota for this key is used up, so it cannot answer.",
                     "hint": "A Gemini API key from Google AI Studio has its own small free quota: a Google AI Pro plan does "
                             "not add to it. Add billing to the key's Google Cloud project for more, or use Antigravity "
-                            "CLI with your Google account (AI Pro included): Settings › Agents & models › Connect an agent "
-                            "› Antigravity CLI › Install, then Sign in."}
+                            "CLI with your Google account (AI Pro included): Settings › Agents & models › Chat here: agent "
+                            "apps on this computer › Antigravity CLI › Install, then Sign in."}
         if any(k in s for k in ("not eligible", "not supported for personal", "no longer supported", "personal account")):
             return {"kind": "signin", "message": "Gemini CLI does not serve this Google account.",
                     "hint": "Gemini CLI now needs a Google Cloud or Workspace account, or an API key. With a personal "
                             "Google account or a Google AI Pro plan, use Antigravity CLI: Settings › Agents & models › "
-                            "Connect an agent › Antigravity CLI › Install, then Sign in."}
+                            "Chat here: agent apps on this computer › Antigravity CLI › Install, then Sign in."}
         if all(k in s for k in NOT_SIGNED_IN[:1]) or ("auth method" in s and "gemini" in s):
             return {"kind": "signin", "message": "Gemini CLI is not signed in, so it cannot answer.",
                     "hint": "Press Sign in (here, or in Settings › Agents & models): a terminal window opens "

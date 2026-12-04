@@ -213,11 +213,25 @@ class ConfigError(ValueError):
         self.message, self.hint = message, hint
 
 
+#: the Settings pages by tab, as the sheet names them (SettingsSheet.qml tabNames; a test keeps the two the same)
+TAB_NAMES = {"general": "General", "chat": "Agents & models", "software": "Modules", "printer": "Printing",
+             "costs": "Costs", "apps": "Other apps", "appearance": "Appearance", "backups": "Backups",
+             "updates": "Setup & Updates", "privacy": "Privacy", "advanced": "Advanced", "about": "About"}
+
+
+def where(key: str) -> str:
+    """Where a setting is in the app, for a hint: "Settings › Agents & models › Spending cap per message". Built from
+    SCHEMA so a renamed page or row cannot leave a hint pointing at a place that is gone."""
+    row = SCHEMA[key]
+    return f"Settings › {TAB_NAMES[row['tab']]} › {row['label']}"
+
+
 def target(cfg: dict) -> Path:
     """The studio.toml FORM reads, or the one it would create."""
     p = Path(str(cfg.get("_path", "")))
-    if os.environ.get("FORM_CONFIG"):
-        return Path(os.environ["FORM_CONFIG"]).expanduser()
+    env = config.env_config()
+    if env is not None:
+        return env
     return p if p.exists() else config.USER_CONFIG
 
 

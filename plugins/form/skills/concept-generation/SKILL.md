@@ -21,7 +21,7 @@ text as `design_guide(topic="concepts")`.
 4. **One call:** `propose_concepts(name, concepts=[{title, rationale, source, material}, ...], brief=...)`. Each
    source is a complete design as for `create_design()`, small and honest: the load path and the interface, no
    decoration. Give each the material it would be made in, so its card shows a computed mass. When the request
-   names a material, finish or texture, every concept carries its look as an `appearance()` zone (the mesh texture
+   names a material, finish or texture, every concept carries its look as a zone in the design's `appearance` method (`def appearance(self, v)`) (the mesh texture
    itself comes after the pick).
 5. **Stop.** Reply with one line per concept (letter, title, rationale, size, mass) and ask which one. Call
    `suggest_replies()` with the letters. No more design tools in this turn.

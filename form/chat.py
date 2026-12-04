@@ -21,7 +21,7 @@ import tempfile
 import threading
 import time
 
-from . import formats, secrets
+from . import config_edit, formats, secrets
 import tomllib
 import uuid
 from pathlib import Path
@@ -368,8 +368,8 @@ _UNAVAILABLE = re.compile(r"model_not_found|model[^.]{0,80}\b(is not supported|d
 
 _BUDGET = re.compile(r"error_max_budget_usd|max[_ -]?budget|budget[_ ]exceeded|exceeded (?:the )?(?:usd |spending )?budget", re.I)
 
-#: where the cap lives in the app (form/config_edit.py SCHEMA "chat.budget_usd_per_message")
-BUDGET_SETTING = "Settings › Agents & models › Spending cap per message"
+#: where the cap lives in the app, from form/config_edit.py SCHEMA "chat.budget_usd_per_message"
+BUDGET_SETTING = config_edit.where("chat.budget_usd_per_message")
 
 
 def is_budget_stop(err: str) -> bool:

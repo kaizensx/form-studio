@@ -12,6 +12,12 @@ form setup --check
 
 It lists what Form Studio found on your computer, which slicers and agents it can use, and how to fix each gap. `form doctor` prints the kernel, slicer, printer, purpose and agents it found. `form setup` offers to fix what is missing, showing every command before it runs (`--dry-run` only shows them).
 
+The `form` command is there when you installed Form Studio from a terminal (pip, uv or a source checkout). The downloaded app has no `form` on your PATH: it runs the same commands as `FORM cli <command>`. For `form setup --check`:
+
+- **Windows** (PowerShell; the setup's default folder, or the folder you unpacked the zip into): `& "$env:LOCALAPPDATA\Programs\Form Studio\FORM.exe" cli setup --check | Out-Host`
+- **macOS:** `"/Applications/Form Studio.app/Contents/MacOS/FORM" cli setup --check`
+- **Linux:** `./FORM/FORM cli setup --check` in the folder you unpacked
+
 ## The app will not open
 
 - **macOS:** the first time, right-click **Form Studio.app** and choose **Open**.
@@ -27,7 +33,7 @@ It lists what Form Studio found on your computer, which slicers and agents it ca
 - A local model must be running: Form Studio finds Ollama, LM Studio and llama.cpp from their running servers.
 - A model that cannot call tools is left out of the model menu. If your model is missing, that is usually why.
 - An agent that reached its plan's limit is named, with when it can work again.
-- An outside agent (Claude Code in a terminal, Cursor) cannot see Form Studio: run `form setup` again so it rewrites the MCP entry. On macOS, an entry that points at the old FORM.app path must be added again.
+- An outside agent (Claude Code in a terminal, Cursor) cannot see Form Studio: press **Add** for it again in **Settings › Agents & models › Use Form Studio from your app** (or run `form setup` again), so the MCP entry is rewritten. On macOS, an entry that points at the old FORM.app path must be added again.
 
 ## A design does not build, or a check fails
 
@@ -53,10 +59,10 @@ It lists what Form Studio found on your computer, which slicers and agents it ca
 
 Post in #help: one post per question, with a tag. Include:
 
-- your operating system and your Form Studio version (About, or `form update --check`)
+- your operating system and your Form Studio version (**Settings › About**, or `form update --check`)
 - your agent and model, and what you asked for
 - what you did, what you expected and what happened
-- for setup problems, the output of `form setup --check` (you can remove home folder paths)
+- for setup problems, the output of `form setup --check` (`FORM cli setup --check` in the downloaded app, see above; you can remove home folder paths)
 - a screenshot when it is about something you see
 
 The bot answers a new post with the guides for its tag. A person follows. When it is solved, right-click the answer › **Apps › Mark as solved**.

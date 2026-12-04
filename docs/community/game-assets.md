@@ -2,7 +2,7 @@
 
 Form Studio can make a design ready for a game engine: levels of detail inside triangle budgets, UVs, baked textures and collision, exported for Unreal, Unity, Godot and glTF. The design stays real CAD underneath.
 
-Game assets are **Beta** and new in version 1.1. Every asset passes its technical checks; visual quality is still improving.
+Game assets are **Beta**. Every asset passes its technical checks; visual quality is still improving.
 
 ## What you need
 

@@ -56,6 +56,12 @@ def _fallback_report(e: BaseException) -> None:
 def main() -> int:
     multiprocessing.freeze_support()          # the CAD kernel runs in a spawned worker process
     argv = sys.argv[1:]
+    if argv[:1] == ["cli"]:                  # `FORM cli ...` typed in CMD or PowerShell prints there, not nowhere
+        try:
+            from form.app import startup
+            startup.attach_console()
+        except Exception:                    # noqa: BLE001 - the CLI still runs; its output goes to the null device
+            pass
     if not _gui_start(argv):
         return _run(argv)
     try:

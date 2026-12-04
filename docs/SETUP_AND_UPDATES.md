@@ -135,9 +135,10 @@ says why it was broken. Your own copies are never touched.
   date. It is add-only: `schema` stays 1, a published entry keeps its tag, range and SHA-256, and new tags and new
   fields are only added (readers ignore fields they do not know; `tests/lockindex_v1_reader.py` is the first reader,
   frozen, and reads every index the tests build). A range is never empty, because the first reader takes an empty
-  range as every version; a tag that serves no version says `"<0"`. Today: `modules-1.1.0` serves `>=1.2.0` (the lock
-  1.2.0 ships); `modules-1.0.0` serves none, since 1.0.0 and 1.1.0 ship no module lock and it was the lock of 1.2.0
-  development builds only, before any could read an index. `scripts/modules/publish_index.py` builds it (a dry run
+  range as every version; a tag that serves no version says `"<0"`. The tags from before the
+  relaunch at 1.0.0 stay listed as they were published (`modules-1.0.0` serves `<0`, `modules-1.1.0` serves `>=1.2.0`);
+  the tags made since serve `>=1.0.0`, and each app release ships the lock of one of them (`form/modules/lock.json`,
+  its `tag`). `scripts/modules/publish_index.py` builds it (a dry run
   unless `--yes`), and `publish_mirror.py --yes [--app '>=X.Y.Z']` runs it after each new tag.
 - **What's new** shows the CHANGELOG section of the version that runs; the update notice shows the release's notes.
 - **Security advisories**: for the libraries of the module Pythons installed here, looked up on osv.dev only when you

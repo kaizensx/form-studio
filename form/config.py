@@ -1,7 +1,7 @@
 """Studio configuration.
 
 Where the config file is looked for, first match wins:
-  1. $FORM_CONFIG
+  1. $FORM_CONFIG (a studio.toml; a folder means the studio.toml in it)
   2. studio.toml in a source checkout (next to the `form` package)
   3. ~/.config/form-studio/studio.toml
 
@@ -129,9 +129,20 @@ DEFAULTS = {
 }
 
 
+def env_config() -> Path | None:
+    """The studio.toml $FORM_CONFIG names, or None when it is not set. A folder names the studio.toml inside it, so
+    FORM_CONFIG=<folder> works the same as FORM_CONFIG=<folder>/studio.toml instead of failing on open()."""
+    raw = os.environ.get("FORM_CONFIG")
+    if not raw:
+        return None
+    p = Path(raw).expanduser()
+    return p / "studio.toml" if p.is_dir() else p
+
+
 def _find_config() -> Path | None:
-    if os.environ.get("FORM_CONFIG"):
-        return Path(os.environ["FORM_CONFIG"]).expanduser()
+    env = env_config()
+    if env is not None:
+        return env
     for cand in (ROOT / "studio.toml", USER_CONFIG):
         if cand.exists():
             return cand

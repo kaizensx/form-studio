@@ -6,14 +6,14 @@ Printing is one way out of Form Studio among several, next to STEP for CAD and C
 
 - In the first-start launcher, tick **3D printing**, or later in **Settings › General › Set up for**.
 - From a terminal: `form capabilities on print`.
-- While it is off there is no printer chip, no Fit stage, no slicer install, no print rows in Review, no Printing tab and no print tools for agents. New designs are 3D models.
+- While it is off there is no printer chip, no Fit study, no slicer install, no print rows in Check, no Printing page in Settings and no print tools for agents. New designs are 3D models.
 - If you printed with Form Studio before this became optional, a configured slicer or printer turns it on once at the first start.
 
 ## Every design has a purpose
 
-A design is either **For 3D printing** or **Just a 3D model** (for rendering, CAD exchange, CNC, laser cutting, moulding or visualisation). Choose it on Home, change it in Describe, or from a terminal: `form purpose <project> model`.
+A design is either **For 3D printing** or **Just a 3D model** (for rendering, CAD exchange, CNC, laser cutting, moulding or visualisation). Choose it on Home, change it in the Overview (click the design's name), or from a terminal: `form purpose <project> model`.
 
-A 3D model is checked as a model: size, a valid solid, a closed mesh, the STEP round trip, loads and assembly checks. Overhangs, bridges, plate contact, the build volume, nozzle walls, the fit model and the slice do not run, and Review says so.
+A 3D model is checked as a model: size, a valid solid, a closed mesh, the STEP round trip, loads and assembly checks. Overhangs, bridges, plate contact, the build volume, nozzle walls, the fit model and the slice do not run, and Check says so.
 
 ## Your slicer, your presets
 
@@ -26,13 +26,13 @@ Form Studio does not replace your slicer. It drives the one you already use:
 
 ## Checks for a printed part
 
-With printing on, Review adds the checks that matter on a printer: overhangs, bridges, plate contact, the build volume and nozzle walls, next to the checks every design gets. Each result says whether it was computed, a rule of thumb, a model or a simulation.
+With printing on, Check adds the checks that matter on a printer: overhangs, bridges, plate contact, the build volume and nozzle walls, next to the checks every design gets. Each result says whether it was computed, a rule of thumb, a model or a simulation.
 
 A slice is a simulation, not a print. Form Studio says so wherever it reports one.
 
 ## Fit
 
-The gap between a printed cavity and the object it holds is modelled from three uncertainties: the object's dimension (measured, specified or assumed), your printer's bias and spread for this filament, and the tolerance window you accept. The Fit stage reports:
+The gap between a printed cavity and the object it holds is modelled from three uncertainties: the object's dimension (measured, specified or assumed), your printer's bias and spread for this filament, and the tolerance window you accept. The **Fit** study in Check reports:
 
 - the **chance the gap lands in the window**, with the chance of too tight and too loose
 - a **section** through the interface with the clearance per side
@@ -50,13 +50,13 @@ Measurements from a printed fit coupon calibrate the printer profile and are reu
 
 ## Open in your slicer, ready to print
 
-Review › **Open in slicer** (the slicer you chose for your printer) chooses the settings for this part on this printer and says why, one line each, labelled computed or heuristic: orientation, layer height, walls, top and bottom layers, infill, supports only where overhangs need them, a brim for tall, narrow or warping parts, the seam, the filament and the speed profile.
+Check › **Open in slicer** (the slicer you chose for your printer) chooses the settings for this part on this printer and says why, one line each, labelled computed or heuristic: orientation, layer height, walls, top and bottom layers, infill, supports only where overhangs need them, a brim for tall, narrow or warping parts, the seam, the filament and the speed profile.
 
 It starts from the slicer's preset and overrides only those keys, slices for real so time and grams show first, writes a project 3MF with the plate, the oriented part, the settings and the filament, and opens it in the slicer. `form slicer-open`; MCP `open_in_slicer`.
 
 ## Every printer you have, compared
 
-Review › **Every printer** slices the design for real on each printer set up in each installed slicer, with its own process and filament, and shows time, filament and cost side by side, with the fastest, the least filament and the cheapest marked. `form compare-printers`.
+Check › **Every printer** slices the design for real on each printer set up in each installed slicer, with its own process and filament, and shows time, filament and cost side by side, with the fastest, the least filament and the cheapest marked. `form compare-printers`.
 
 ## Releasing a printed part
 
@@ -71,4 +71,4 @@ The official build of each slicer is installed in continuous integration and a d
 - Print the **fit coupon** once per printer and filament. It is the cheapest way to make fits land.
 - Measure the thing the part must fit, and tell the agent how you measured it.
 - If a slice fails, press **Fix**: the failure and its evidence go to the design's conversation.
-- Talk printers, slicers, presets and filaments in #printing. For a problem, post in #help with the tag **3D printing**, your slicer and its version, your printer and what `form setup --check` printed.
+- Talk printers, slicers, presets and filaments in #printing. For a problem, post in #help with the tag **3D printing**, your slicer and its version, your printer and what `form setup --check` printed (`FORM cli setup --check` in the downloaded app: see **Troubleshooting**).

@@ -20,9 +20,15 @@ Keys are kept in Form Studio's private secrets file and never shown again. Model
 
 ## Connect an outside agent
 
-The quick way: run `form setup`. It finds the agents on your computer and writes the entry for each.
+The quick way, in the app: **Settings › Agents & models › Use Form Studio from your app** lists the apps found on your computer, each with **Add**. From a terminal install, `form setup` does the same.
 
-By hand:
+By hand: the commands below use `form-mcp`, which a terminal install (pip, uv or a source checkout) puts on your PATH. The downloaded app has no `form-mcp`: it is its own server, started as `FORM -m form.mcp_server`. Use the full path to the app's program as the command and `-m form.mcp_server` as its arguments:
+
+- **Windows:** `%LOCALAPPDATA%\Programs\Form Studio\FORM.exe` (the setup's default folder, or the folder you unpacked the zip into)
+- **macOS:** `/Applications/Form Studio.app/Contents/MacOS/FORM`
+- **Linux:** `FORM/FORM` in the folder you unpacked, as a full path
+
+For example, Claude Code with the macOS app: `claude mcp add --scope user form -- "/Applications/Form Studio.app/Contents/MacOS/FORM" -m form.mcp_server`. In a JSON config: `{ "mcpServers": { "form": { "command": "<the path above>", "args": ["-m", "form.mcp_server"] } } }`.
 
 **Claude Code**
 
@@ -30,7 +36,7 @@ By hand:
 claude mcp add --scope user form -- form-mcp
 ```
 
-Twenty-eight design skills (intake, concept generation, brief to contract, failure recovery, self-verification, tolerances, snap fits, industrial design, assemblies and mechanisms, design review and more) install as a plugin:
+Twenty-eight design skills (intake, concept generation, brief to contract, failure recovery, self-verification, tolerances, snap fits, industrial design, assemblies and mechanisms, design review and more) install as a plugin. The plugin starts its server as `form-mcp`, so it needs a terminal install of Form Studio; with the downloaded app only, add the server as above and the plugin's own `form` server does not start (`/mcp` shows it as failed); its skills still work with the server you added:
 
 ```bash
 claude plugin marketplace add kaizensx/form-studio
@@ -51,7 +57,7 @@ codex mcp add form -- form-mcp
 
 Restart Claude Desktop after adding it. `form mcp` is the same server as `form-mcp`.
 
-If you added Form Studio to an agent by the old Mac app's path (FORM.app), add it again: the app is now called Form Studio.app, and `form setup` writes the new entry.
+If you added Form Studio to an agent by the old Mac app's path (FORM.app), add it again: the app is now called Form Studio.app, and **Add** in Settings (or `form setup`) writes the new entry.
 
 ## What an agent does, step by step
 

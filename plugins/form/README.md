@@ -4,7 +4,7 @@ Skills that carry Form Studio's design and print-engineering practice, and the `
 
 ## Install
 
-Form Studio itself must be installed first, so that `form-mcp` is on your PATH (see the repository README).
+Form Studio itself must be installed first from a terminal (pip, uv or a source checkout), so that `form-mcp` is on your PATH (see the repository README). The downloaded app has no `form-mcp` on PATH: with the app only, the plugin's `form` server does not start. Add the app as the server instead (Settings › Agents & models › Use Form Studio from your app › Add, which runs it as `FORM -m form.mcp_server`) and use the plugin for its skills.
 
 ```
 claude plugin marketplace add kaizensx/form-studio

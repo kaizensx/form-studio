@@ -2,11 +2,11 @@
 
 Bring an STL, OBJ or 3MF and Form Studio rebuilds it as CAD, then measures how close the result is to the mesh. This guide explains the two routes (the automatic **Make editable** and a rebuild by your agent), how to read the report, and what it cannot do yet.
 
-Mesh to CAD is new in version 1.1. Analytic and freeform faces and the feature tree are Beta.
+Analytic and freeform faces and the feature tree are Beta.
 
 ## Start
 
-- **In the app:** import the mesh (drop it on Home or attach it to a conversation), then press **Make editable** next to it in Describe › Reference parts.
+- **In the app:** import the mesh (drop it on Home or attach it to a conversation), then press **Make editable** next to it in the Overview (click the design's name) › Reference parts.
 - **From a terminal:** `form reconstruct FILE [--name N] [--tolerance MM] [--layer 0|1|2]`
 - **From an agent:** the MCP tool `reconstruct`.
 
@@ -44,7 +44,7 @@ When the first route verifies with most of the surface editable, it is the resul
 
 ## The other route: your agent rebuilds it
 
-For a part that should read like it was designed from scratch (named features, parameters for the dimensions that matter, edges only where the part has edges), let the agent rebuild it. **Rebuild as editable CAD** in Describe › Reference parts starts it. The mesh stays in the design as a blueprint reference and is never used as the design itself.
+For a part that should read like it was designed from scratch (named features, parameters for the dimensions that matter, edges only where the part has edges), let the agent rebuild it. **Rebuild as editable CAD** in the Overview › Reference parts starts it. The mesh stays in the design as a blueprint reference and is never used as the design itself.
 
 1. **Read the mesh.** `analyze_reference` cuts sections in the three principal planes and returns them as pictures with dimensions and as vector outlines. It lists holes and bosses, pockets and slots, plates, walls and ribs, steps, ramps, draft, fillets, chamfers, symmetry and wall thicknesses, each with its sizes.
 2. **Understand how parts move.** For several meshes, `analyze_assembly` reports mating surfaces, the smallest clearance per pair, how far each part can slide or turn against the fixed one, and names the joints. Parts are rigid; springs and gravity are not simulated.
