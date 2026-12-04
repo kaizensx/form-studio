@@ -720,6 +720,10 @@ class Journeys(unittest.TestCase):
         self.journey("install_failed.py", env_extra={"FORM_INSTALL_FAKE": "1", "FORM_INSTALL_FAKE_FAIL": "parts",
                                                      "FORM_SETUP_PRETEND_MISSING": "parts", "FORM_NO_AUTO_SETUP": ""})
 
+    def test_install_cancel(self):          # Cancel in the launcher, then Install again for what is still missing
+        self.journey("install_cancel.py", env_extra={"FORM_INSTALL_FAKE": "30", "FORM_SETUP_PRETEND_MISSING": "parts",
+                                                     "FORM_NO_AUTO_SETUP": ""})
+
     def test_settings_install(self):        # Install from a row: starts on the first press, the page stays, one log under the row
         # KiCad and OpenSCAD install with the system's package manager (Homebrew, winget, Flathub), which a CI runner or
         # the Linux container may not have: without it their rows offer only the download page, and there is no

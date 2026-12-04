@@ -46,6 +46,10 @@ def run(ui):
     ui.shot("first-run-step3-setup")
     ids = ui.api("/capabilities")["install"]
     ui.check(not any(i.startswith("slicer.") for i in ids), f"no slicer is installed for someone who did not choose printing: {ids}")
+    rows = {r["id"]: r for r in ui.js("Store.software.software")}
+    ui.check(not any(rows.get(i, {}).get("noncommercial") for i in ids), f"no non-commercial module in the run: {ids}")
+    ui.check(not set(ids) & {"recon.learned", "recon.cadfit", "fea", "exemplars.cadevolve", "exemplars.library",
+                             "exemplars.library.study"}, f"no optional module nobody chose: {ids}")
     ui.eq(ui.store.get("onboardStep"), 2, "the step reached is remembered")
     ui.wait_until(lambda: ui.api("/setup/state")["onboarding"]["step"] == 2, 5, "the engine to save the step")
     ui.click_text("Back")
