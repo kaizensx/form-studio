@@ -24,7 +24,9 @@ def run(ui):
     srv = FakeProvider(models=[{"id": "tool-model:8b"}, {"id": "other-model:3b"}], script=[
         {"text": "Looking at what Form Studio has.", "tools": [("form_overview", {})]},
         {"tools": [("suggest_replies", {"options": ["Make a hook", "Show the recipes"]})]},
-        {"text": "Form Studio has built-in recipes for docks, hooks and more.",
+        # a whole answer: a few words written only after the buttons are a stub, and the chat would ask again
+        {"text": "Form Studio has built-in recipes for docks, hooks and more, and designs anything else as code: tell "
+                 "me what the part is for and its main sizes, and I will build it and check it.",
          "usage": {"prompt_tokens": 2400, "completion_tokens": 120}},
         {"status": 404, "error": "model 'tool-model:8b' not found"},
         {"text": "Answered by the other model."}])

@@ -84,14 +84,15 @@ class ChatGate(unittest.TestCase):
                "open": [{"kind": "proof", "text": "UNPROVEN: M6 thread", "do": "x"},
                         {"kind": "export", "text": "the exports of r02 are stale", "do": "y"}]}
         self.c._note_verdicts(job, {"ok": True, "name": "mcp__form__get_project"}, json.dumps(res))
-        self.assertEqual(self.c.unreported(job), {"p": ["proof: UNPROVEN: M6 thread",
-                                                        "export: the exports of r02 are stale"]})
+        self.assertEqual(self.c.unreported(job), {"p": ["Not proven: M6 thread",
+                                                        "The exports of r02 are stale"]})
         job.said_since["p"] += "\nThe thread is unproven."
-        self.assertEqual(self.c.unreported(job), {"p": ["export: the exports of r02 are stale"]})
-        self.assertTrue(self.c._gate(job))
-        self.assertIn("these items are still open", job.message)
-        self.assertIn("- export: the exports of r02 are stale", job.message)
+        self.assertEqual(self.c.unreported(job), {"p": ["The exports of r02 are stale"]})
+        self.assertFalse(self.c._gate(job))                     # a conversation turn: appended, no continuation
+        said = [e["text"] for e in job.events if e["t"] == "text"]
+        self.assertEqual(said, ["**Still open** (Form Studio's checks):\n- The exports of r02 are stale"])
         self.assertFalse(self.c._gate(job))                                   # once, never a loop
+        self.assertEqual(len([e for e in job.events if e["t"] == "text"]), 1)
 
     def test_a_done_answer_clears_and_nested_answers_count(self):
         job = chat.ChatJob("m", "p", None)

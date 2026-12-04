@@ -529,7 +529,7 @@ class Conversations:
                 if meta.get("title_auto") and meta["messages"] == 1:
                     meta["title"] = title_from(ev.get("text", ""))
                 meta["preview"] = re.sub(r"\s+", " ", ev.get("text", ""))[:140]
-            elif t == "text":
+            elif t == "text" and not ev.get("stub"):    # a line about the reply buttons is never the preview
                 meta["preview"] = re.sub(r"\s+", " ", ev.get("text", ""))[:140]
             elif t == "ask":
                 meta["preview"] = "Question: " + re.sub(r"\s+", " ", ev.get("question", ""))[:128]
@@ -617,7 +617,7 @@ class Conversations:
         """Every message of a conversation as text: what the person wrote first, then the replies."""
         evs = self.events(cid)
         return ([str(e.get("text", "")) for e in evs if e.get("t") == "user"]
-                + [str(e.get("text", "")) for e in evs if e.get("t") == "text"])
+                + [str(e.get("text", "")) for e in evs if e.get("t") == "text" and not e.get("stub")])
 
     @staticmethod
     def _snippet(hay: str, word: str, span: int = 60) -> str:

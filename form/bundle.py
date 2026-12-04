@@ -322,8 +322,11 @@ def conversation_markdown(root, cid: str) -> str:
             lines += [f"## You · {when}", "", str(ev.get("text", "")).strip(), ""]
             if ev.get("attachments"):
                 lines += ["Attached: " + ", ".join(str(a.get("name", a)) if isinstance(a, dict) else str(a) for a in ev["attachments"]), ""]
+        elif t == "text" and ev.get("stub"):          # a line about the reply buttons only (form/reply.py)
+            pass
         elif t == "text":
-            lines += [f"## {m.get('agent') or 'Agent'} · {when}", "", str(ev.get("text", "")).strip(), ""]
+            who = "Form Studio" if ev.get("by") == "form" else (m.get('agent') or 'Agent')
+            lines += [f"## {who} · {when}", "", str(ev.get("text", "")).strip(), ""]
         elif t == "tool":
             tools += 1
         elif t == "act":

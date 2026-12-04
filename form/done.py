@@ -20,6 +20,7 @@ the design is done. Plain data: no kernel.
 from __future__ import annotations
 
 import json
+import re
 
 KINDS = ("fail", "unchecked", "proof", "skipped", "fallback", "export", "timed_out", "critique", "lost")
 
@@ -101,6 +102,29 @@ def of(st, pid: str, d: dict | None = None) -> dict:
 def line(o: dict) -> str:
     """One open item as a line the gate sends."""
     return f"- {o['kind']}: {o['text']} ({o['do']})"
+
+
+_EVIDENCE = re.compile(r"\s*\[[^\]]*\]\s*$")
+
+
+def say(o: dict | str) -> str:
+    """One open item in words, for the person: what it is, its measured value against its limit, and that it is open
+    ("Fails: Thinnest wall 0.40 mm (min 1.20 mm)"), never a check id or a kind ("FAIL c1", "unchecked: ..."). A
+    string is a FAIL row (verdict blocking line)."""
+    if isinstance(o, str):
+        o = {"kind": "fail", "text": o}
+    kind, text = o.get("kind", ""), _EVIDENCE.sub("", str(o.get("text") or "")).strip()
+    if kind == "fail":
+        label, _, value = text.partition(":")
+        label, value = label.strip(), value.strip()
+        return "Fails: " + label + ((", " if value.startswith("measured") else " ") + value if value else "")
+    if text.upper().startswith("UNPROVEN:"):
+        text = "not proven: " + text.split(":", 1)[1].strip()
+    if kind == "unchecked" and text.startswith("no checks have run"):
+        text = "checks have not run" + text[len("no checks have run"):] + " yet"
+    if kind == "timed_out" and not text.lower().startswith(("did not", "the ")):
+        text = text.replace(" timed out", " did not finish (timed out)")
+    return text[:1].upper() + text[1:]
 
 
 def acknowledged(item: dict, reply: str) -> bool:

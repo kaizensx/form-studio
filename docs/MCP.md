@@ -3341,7 +3341,8 @@ List concepts. Open concept groups ({groups: [...]}, newest first), or one group
 
 Offer up to 3 short follow-up messages the person might send next (each under 80 characters, written
 as the person would say it, e.g. "Make the walls 2 mm"). Form Studio's chat shows them as buttons under
-your reply. Call it at most once, at the end of a reply, and only with useful next steps.
+your reply. Optional: the buttons never replace the answer. Write the whole answer first (what you made, the
+key numbers, the files, what is open), then call this at most once, last, and write nothing after it.
 
 | Argument | Type | Required |
 |---|---|---|

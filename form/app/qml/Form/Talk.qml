@@ -252,6 +252,7 @@ Rectangle {
             }
             else if (ev.t === "wait") out.push({ t: "wait", k: "w" + i, text: ev.text || "Waiting for the network… resumes on its own", detail: ev.detail || "" })
             else if (ev.t === "user") { closeTurn(false); lead = null; out.push({ t: "user", k: "u" + i, text: ev.text, attachments: ev.attachments || [], local: !!ev.local, n: ev.n === undefined ? -1 : ev.n }) }
+            else if (ev.t === "text" && ev.stub) continue      // a line about the reply buttons only (form/reply.py): never the reply
             else if (ev.t === "text") { var tb = { t: "text", k: "t" + i, text: ev.text, n: ev.n === undefined ? -1 : ev.n, cites: [] }; said.push(tb); put(tb) }
             else if (ev.t === "act" && ev.change && String(ev.by).toLowerCase() === "you") {
                 // changes made by hand since the last reply: one note that names them, and the newest revision's card

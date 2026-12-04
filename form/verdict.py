@@ -44,8 +44,17 @@ def _row(c) -> tuple[str | None, str]:
         return (m.group(1), m.group(2)) if m else (None, c)
     if isinstance(c, dict):
         st = str(c.get("verdict") or c.get("status") or "").upper() or None
-        label = c.get("label") or c.get("claim") or c.get("id") or "check"
+        # a row in words: a proof row's requirement, what was measured and what was wanted ("walls at least 2 mm:
+        # measured 1.5 mm thinnest of 10 samples (wanted at least 2 mm)"), never its id alone ("c1": the reply gate
+        # named rows so); a check with a limit says it beside its value ("Thinnest wall: 0.40 mm (min 1.20 mm)")
+        label = (c.get("label") or c.get("claim") or c.get("requirement") or c.get("text") or c.get("id")
+                 or "check")
         value = c.get("value")
+        if value in (None, "") and c.get("measured") not in (None, ""):
+            value = f"measured {c['measured']}"
+        lim = c.get("limit") or ((c.get("why") or c.get("tolerance")) if c.get("requirement") else None)
+        if value not in (None, "") and lim and st in ("FAIL", "WARN"):
+            value = f"{value} ({lim})"
         ev = c.get("evidence")
         return st, f"{label}: {value}" + (f" [{ev}]" if ev else "") if value not in (None, "") else str(label)
     return None, ""
@@ -116,17 +125,31 @@ def _walk(o, project, out: list, depth: int) -> None:
     if not isinstance(o, dict):
         return
     pid = o.get("project") if isinstance(o.get("project"), str) else project
+    rev = _rev(o)
     if "verdict" in o and isinstance(o.get("blocking"), list):
-        out.append({"project": pid, "verdict": str(o["verdict"]), "rows": [str(x) for x in o["blocking"]]})
+        out.append({"project": pid, "verdict": str(o["verdict"]), "rows": [str(x) for x in o["blocking"]], "head": rev})
     elif isinstance(o.get("checks"), list) or isinstance(o.get("proof"), dict):
         led = lead(o)
         if led["verdict"] != "UNCHECKED":
-            out.append({"project": pid, "verdict": led["verdict"], "rows": led["blocking"]})
+            out.append({"project": pid, "verdict": led["verdict"], "rows": led["blocking"], "head": rev})
     for k, x in o.items():
         if k in ("checks", "blocking", "proof"):
             continue
         if isinstance(x, (dict, list)):
             _walk(x, pid, out, depth + 1)
+
+
+def _rev(o: dict) -> int | None:
+    """The revision a report is about ("head": 3, "rev": 3 or "r03"), or None when it does not say."""
+    for k in ("head", "rev", "revision"):
+        v = o.get(k)
+        if isinstance(v, bool):
+            continue
+        if isinstance(v, int):
+            return v
+        if isinstance(v, str) and re.fullmatch(r"r?0*\d+", v.strip()):
+            return int(v.strip().lstrip("r"))
+    return None
 
 
 _FAILWORD = re.compile(r"\bfail(?:s|ed|ing|ure|ures)?\b|\bdoes(?:n't| not) pass\b|\bnot pass(?:ing)?\b|n[ãa]o passa|falha",

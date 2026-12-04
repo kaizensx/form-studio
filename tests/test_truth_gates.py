@@ -78,29 +78,61 @@ class ChatBase(unittest.TestCase):
 
 
 class EndOfRunGate(ChatBase):
-    def test_reply_that_ends_on_an_unreported_fail_gets_one_continuation(self):
-        j = wait(self.chat.send("failcheck make the shower holder"))
+    def test_a_stub_reply_gets_one_continuation_that_asks_for_the_answer(self):
+        j = wait(self.chat.send("failcheck make the shower holder"))     # "Designed." after the work: no answer
         self.assertEqual(j.state, "done", j.error)
         self.assertEqual(len(self.fake.runs), 2)                       # the reply, then exactly one continuation
         evs = self.items(j)
         gates = [e for e in evs if e["t"] == "gate"]
         self.assertEqual(len(gates), 1)
-        self.assertEqual(gates[0]["fails"], {"wall-test": ["Thinnest wall: 0.00 mm [computed]"]})
-        self.assertTrue(self.fake.runs[1].message.startswith("Form Studio check before this reply ends"))
-        self.assertIn("FAIL Thinnest wall: 0.00 mm", self.fake.runs[1].message)
+        self.assertEqual(gates[0]["kind"], "answer")
+        msg = self.fake.runs[1].message
+        self.assertTrue(msg.startswith("Form Studio check before this reply ends"))
+        self.assertIn("did not give the person the answer", msg)
+        self.assertIn("- wall-test (design): Fails: Thinnest wall 0.00 mm", msg)           # the open item in words, never "FAIL c1"
         self.assertEqual(self.fake.runs[1].session, self.fake.runs[0].session or j.session)  # same agent session
         texts = [e["text"] for e in evs if e["t"] == "text"]
         self.assertEqual(texts[0], "Designed.")
         self.assertIn("FAILS at 0.00 mm", texts[-1])                     # the reply ends reporting it
         self.assertEqual(self.chat.unreported(j), {})
+        self.assertFalse(any("Still open" in t for t in texts))          # stated by the agent: nothing appended
         self.assertEqual(sum(1 for e in evs if e["t"] == "end"), 2)
+
+    def test_an_answer_that_leaves_a_fail_out_gets_it_appended_not_replaced(self):
+        j = wait(self.chat.send("failcheck answer"))
+        self.assertEqual(j.state, "done", j.error)
+        self.assertEqual(len(self.fake.runs), 1)                       # no continuation: the answer stands
+        evs = self.items(j)
+        texts = [e for e in evs if e["t"] == "text"]
+        self.assertEqual(len(texts), 2)
+        self.assertTrue(texts[0]["text"].startswith("Made the shower holder: a 60 mm clamp"))
+        self.assertEqual(texts[1]["by"], "form")
+        self.assertEqual(texts[1]["text"], "**Still open** (Form Studio's checks):\n- Fails: Thinnest wall 0.00 mm")
+        self.assertLess(evs.index(texts[1]), next(i for i, e in enumerate(evs) if e["t"] == "end"))   # before the end
+        self.assertFalse(any(e["t"] == "gate" for e in evs))
+        self.assertEqual(self.chat.unreported(j), {})
+
+    def test_a_line_about_the_buttons_is_never_the_reply(self):
+        j = wait(self.chat.send("failcheck buttons"))
+        self.assertEqual(j.state, "done", j.error)
+        self.assertEqual(len(self.fake.runs), 2)
+        evs = self.items(j)
+        stub = [e for e in evs if e["t"] == "text" and e.get("stub")]
+        self.assertEqual([e["text"] for e in stub], ["I've added buttons below."])
+        shown = [e["text"] for e in evs if e["t"] == "text" and not e.get("stub")]
+        self.assertEqual(len(shown), 1)
+        self.assertIn("FAILS at 0.00 mm", shown[0])
 
     def test_an_agent_that_ignores_the_gate_gets_no_second_one(self):
         j = wait(self.chat.send("failcheck stubborn"))
         self.assertEqual(j.state, "done", j.error)
         self.assertEqual(len(self.fake.runs), 2)                       # capped: one continuation, never a loop
-        self.assertEqual(sum(1 for e in self.items(j) if e["t"] == "gate"), 1)
-        self.assertEqual(self.chat.unreported(j), {"wall-stubborn": ["Thinnest wall: 0.00 mm [computed]"]})
+        evs = self.items(j)
+        self.assertEqual(sum(1 for e in evs if e["t"] == "gate"), 1)
+        texts = [e["text"] for e in evs if e["t"] == "text"]
+        self.assertEqual(texts[-1], "**Still open** (Form Studio's checks):\n- Fails: Thinnest wall 0.00 mm")
+        self.assertEqual(sum(1 for t in texts if "Still open" in t), 1)  # once per message
+        self.assertEqual(self.chat.unreported(j), {})
 
     def test_a_reply_that_reports_the_fail_ends_normally(self):
         j = wait(self.chat.send("failcheck ack"))
@@ -145,14 +177,14 @@ class Verdicts(unittest.TestCase):
         proof = {"project": "r", "proof": {"rows": [{"claim": "Thread engages", "verdict": "FAIL", "value": "0 mm³"}]}}
         self.assertEqual(verdict.fails(json.dumps(proof))[0]["rows"], ["Thread engages: 0 mm³"])
         nested = {"head": 3, "project": {"project": "s", "verdict": "PASS", "blocking": [], "checks": lines[:1]}}
-        self.assertEqual(verdict.fails(json.dumps(nested)), [{"project": "s", "verdict": "PASS", "rows": []}])
+        self.assertEqual(verdict.fails(json.dumps(nested)), [{"project": "s", "verdict": "PASS", "rows": [], "head": None}])
         self.assertEqual(verdict.fails("Rendered.\n" + json.dumps({"project": "t", "checks": lines}))[0]["project"], "t")
 
     def test_a_later_passing_report_clears_the_fail(self):
         c = chat.Chat({"chat": {}}, Path(tempfile.mkdtemp()), "x", adapters={})
         job = chat.ChatJob("m", "p", None)
         c._note_verdicts(job, {"ok": True}, json.dumps({"project": "p", "checks": ["FAIL  Wall: 0.00 mm  [computed]"]}))
-        self.assertEqual(c.unreported(job), {"p": ["Wall: 0.00 mm  [computed]"]})
+        self.assertEqual(c.unreported(job), {"p": ["Fails: Wall 0.00 mm"]})
         c._note_verdicts(job, {"ok": True}, json.dumps({"project": "p", "checks": ["PASS  Wall: 2.00 mm  [computed]"]}))
         self.assertEqual(c.unreported(job), {})
 

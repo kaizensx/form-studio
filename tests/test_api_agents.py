@@ -145,6 +145,11 @@ class Detection(Env):
         self.assertEqual((spec["name"], spec["eager_input_streaming"]), ("render", True))
 
 
+# a whole answer (form/reply.py: a line of a few words written only after the buttons is a stub, asked for again)
+RECIPES_ANSWER = ("There are built-in recipes for hooks, knobs, gears, hinge boxes, threaded jars and name tags, and "
+                  "anything else I design as code: tell me what it is for and its main sizes.")
+
+
 class Loop(Env):
     """The whole loop: a message, tool calls through Form Studio's real MCP server, follow-ups, the saved history."""
 
@@ -152,7 +157,7 @@ class Loop(Env):
         srv = self.serve(models=[{"id": "local-model"}], script=[
             {"text": "Looking at what exists.", "tools": [("form_overview", {})]},
             {"tools": [("suggest_replies", {"options": ["Make a hook", "Show recipes"]})]},
-            {"text": "There are built-in recipes.", "usage": {"prompt_tokens": 1200, "completion_tokens": 80}},
+            {"text": RECIPES_ANSWER, "usage": {"prompt_tokens": 1200, "completion_tokens": 80}},
             {"text": "Still here."}])
         c = self.chat_with("ollama", srv.url)
         job = wait(c.send("What can you make?", ask=False), 300)
@@ -167,7 +172,7 @@ class Loop(Env):
         self.assertTrue(res["ok"])
         self.assertEqual(next(e for e in items if e["t"] == "suggest")["options"], ["Make a hook", "Show recipes"])
         texts = [e["text"] for e in items if e["t"] == "text"]
-        self.assertEqual(texts, ["Looking at what exists.", "There are built-in recipes."])
+        self.assertEqual(texts, ["Looking at what exists.", RECIPES_ANSWER])
         end = next(e for e in items if e["t"] == "end")
         self.assertEqual((end["model"], end["agent"], end["steps"]), ("local-model", "ollama", 2))
         self.assertEqual(end["usage"]["input_tokens"], 10 + 10 + 1200)

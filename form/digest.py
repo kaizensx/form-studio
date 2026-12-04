@@ -10,6 +10,13 @@ def _fmt(v: float) -> str:
     return f"{v:g}"
 
 
+def check_line(c: dict) -> str:
+    """One check as get_project lists it: "FAIL  Thinnest wall: 0.40 mm (min 1.20 mm)  [computed]". The limit, when
+    the check has one, is said beside the value, so a failing row reads in words without its detail."""
+    lim = f" ({c['limit']})" if c.get("limit") and c.get("status") in ("FAIL", "WARN") else ""
+    return f"{c['status']}  {c['label']}: {c['value']}{lim}  [{c['evidence']}]"
+
+
 def digest(st, pid: str, bench: str | None = None) -> dict:
     s = st.state(pid)
     p = s["project"]
@@ -59,11 +66,11 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
     if s["status"]["slice"].get("unavailable"):
         out["slicer_unavailable"] = s["status"]["slice"]["unavailable"]
     if s["checks"]:
-        out["checks"] = [f"{c['status']}  {c['label']}: {c['value']}  [{c['evidence']}]" for c in s["checks"]["checks"]]
+        out["checks"] = [check_line(c) for c in s["checks"]["checks"]]
     else:                                            # the full checks did not fit: the light verdict, said as such
         lv = st.light_verdict(p) if hasattr(st, "light_verdict") else None
         if lv:
-            out["checks"] = [f"{c['status']}  {c['label']}: {c['value']}  [{c['evidence']}]" for c in lv["checks"]]
+            out["checks"] = [check_line(c) for c in lv["checks"]]
             out["light_verdict"] = (f"The full {lv['deferred']} did not finish; this verdict is the light check "
                                     "(per-part validity, an interference sample).")
     if s["fit"]:

@@ -2148,7 +2148,7 @@ def build() -> MCPServer:
             jid = None
         if jid:
             await _wait_job(st, jid, max(0.0, wait_s - (time.time() - t0)))
-        from . import contract
+        from . import contract, done as done_mod
         left = max(1.0, wait_s - (time.time() - t0))
         await _run(contract.prove_soon, st, await _run(st.load, project), left)
         d = await _run(digest, st, project)
@@ -2161,8 +2161,8 @@ def build() -> MCPServer:
                   if proof else {}),
                "waited_s": round(time.time() - t0, 1)}
         out["say"] = ("Done: every check passes and nothing is open." if d["done"] else
-                      "Not done. Fix these or state each one in your reply: "
-                      + "; ".join(f"{o['kind']}: {o['text']}" for o in d["open"][:12]))
+                      "Not done. Fix these or state each one in your reply, in these words: "
+                      + "; ".join(done_mod.say(o) for o in d["open"][:12]))
         return out
 
     @mcp.tool(annotations=RO)
@@ -4958,10 +4958,13 @@ def build() -> MCPServer:
     async def suggest_replies(options: list[str]) -> dict:
         """Offer up to 3 short follow-up messages the person might send next (each under 80 characters, written
         as the person would say it, e.g. "Make the walls 2 mm"). Form Studio's chat shows them as buttons under
-        your reply. Call it at most once, at the end of a reply, and only with useful next steps."""
+        your reply. Optional: the buttons never replace the answer. Write the whole answer first (what you made, the
+        key numbers, the files, what is open), then call this at most once, last, and write nothing after it."""
         from . import ask as ask_mod
         opts = ask_mod.clean_suggestions(options)
-        return {"shown": opts, "note": "Shown as buttons under your reply when this runs in Form Studio's chat."}
+        return {"shown": opts, "note": "Shown as buttons under your reply when this runs in Form Studio's chat. They do "
+                "not answer anything: if your reply has not yet said what you made, the key numbers and what is open, "
+                "write that now. Do not write a line about the buttons."}
 
     @mcp.tool(annotations=RO)
     async def get_result(id: str, path: str = "", offset: int = 0, limit: int = 20000) -> dict:
