@@ -26,6 +26,17 @@ class Knobs(unittest.TestCase):
         self.assertEqual(len(pts), len({tuple(sorted(p.items())) for p in pts}))
 
 
+class Density(unittest.TestCase):
+    def test_the_design_material_first_then_the_filament_preset_never_an_assumed_one(self):
+        d, src = lighten._density({"material": "PETG"}, {"available": True, "summary": {"density": 1.24}})
+        self.assertAlmostEqual(d, 1.27, delta=0.02)
+        self.assertIn("design's material", src)
+        self.assertEqual(lighten._density({}, {"available": True, "summary": {"density": 1.1}}), (1.1, "the filament preset"))
+        d, src = lighten._density({}, {"available": False})
+        self.assertIsNone(d)
+        self.assertIn("set_appearance", src)
+
+
 class Overrides(unittest.TestCase):
     def test_infill_and_walls_rewrite_the_process_preset(self):
         st = Studio.__new__(Studio)
@@ -58,7 +69,12 @@ class OnTheKernel(unittest.TestCase):
         self.assertTrue(geo, r["rejected"])
         passed = {c["id"] for c in r["baseline"]["checks"] if c["status"] == "PASS"}
         for c in r["candidates"]:
-            self.assertLess(c["mass_g"], r["baseline"]["mass_g"] + 1e-9)
+            self.assertLess(c["volume_cm3"], r["baseline"]["volume_cm3"] + 1e-9)
+            if r["baseline"]["density"] is None:                     # no material: no mass, and the search says so
+                self.assertIsNone(c["mass_g"])
+                self.assertIn("set_appearance", r["baseline"]["ask"])
+            else:
+                self.assertLess(c["mass_g"], r["baseline"]["mass_g"] + 1e-9)
             self.assertTrue(all(x["after"] == "PASS" for x in c["checks"] if x["id"] in passed))
         # the volume comes from the real solid: building the candidate again gives the same number
         c = geo[0]

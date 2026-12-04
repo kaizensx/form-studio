@@ -1542,7 +1542,7 @@ def op_evaluate(recipe_id, base, candidates, need_wall=False, tol=0.2):
             P, T = _mesh_arrays(m)
             row0 = _orientation_table(P, T)[0]
             size = [b - a for a, b in zip(*s["bbox"])]
-            met = {"volume_cm3": s["volume_mm3"] / 1000, "solid_mass_g": s["volume_mm3"] * 1.24e-3,
+            met = {"volume_cm3": s["volume_mm3"] / 1000,           # mass: volume x the material the caller reads
                    "width": size[0], "depth": size[1], "height": size[2],
                    "overhang_mm2": row0["steep_mm2"], "contact_mm2": row0["contact_mm2"]}
             for d in s["derived"]:

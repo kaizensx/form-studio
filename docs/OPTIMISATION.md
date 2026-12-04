@@ -40,7 +40,7 @@ the design's lengths that are not interfaces (at most four) and names them in th
 
 | Metric | From | Evidence |
 |---|---|---|
-| `mass_g` | B-rep volume × the density of the study's material (else the design's) | computed; the density's source is stated, and it is labelled assumed (1.24 g/cm³) when no material is set |
+| `mass_g` | B-rep volume × the density of the study's material (else the design's) | computed; the density's source is stated. With no material set, a search naming `mass_g`, `solid_mass_g` or `cost` is refused (set_appearance first, or search on `volume_cm3`): a mass at an assumed density is not the design's |
 | `volume_cm3`, `width`, `depth`, `height`, `min_wall_mm`, `derived.<key>`, `statics.<key>` | the kernel, per candidate | computed (B-rep) |
 | `overhang_mm2`, `contact_mm2` | the best orientation of each candidate | computed; a proxy for print support, not a slice |
 | `fea.safety_factor`, `fea.peak_von_mises_MPa`, `fea.max_displacement_mm` | the static study, solved on each candidate | simulated (FEA), each point with its own stated error |

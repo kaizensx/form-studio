@@ -27,9 +27,11 @@ import re
 THIN = re.compile(r"(wall|thick|shell|floor|skin|rib|web|plate|_t$|^t_|_t_)", re.I)
 POCKET = re.compile(r"(pocket|lighten|cutout|window|hollow|relief)", re.I)
 FRACTIONS = (0.25, 0.5, 0.75, 1.0)
-DENSITY_ASSUMED = 1.24          # g/cm³, the same as the optimizer's solid_mass_g, when the slicer states none
+NO_DENSITY = ("no material with a density is set, so no mass is computed (candidates are ranked by volume); set the "
+              "design's material with set_appearance(material=...) to see grams")
 NOTE = ("Every candidate was built by the kernel, and the ones shown went through the real checks; slicer grams are each "
-        "slice's simulation. Computed mass is the solid's volume × the filament density. Search is a ladder toward the "
+        "slice's simulation. Computed mass is the solid's volume × the density of the design's material (else the "
+        "filament preset's); with neither, no mass is computed. Search is a ladder toward the "
         "lighter end of each parameter's range, not a proof of the lightest possible design.")
 
 
@@ -89,9 +91,22 @@ def _checks(st, p, keys) -> list:
     return ch["checks"] if ch else []
 
 
-def _density(s: dict) -> tuple:
+def _density(p: dict, s: dict) -> tuple:
+    """(g/cm³ or None, where it is from): the design's material (as the optimizer's solid_mass_g), else the slicer's
+    filament preset. Neither: None, and no mass is computed: a mass at an assumed density is not this design's."""
+    from . import material_library as ml
+    from . import materials
+    key = materials.resolved(p).get("material")
+    if key:
+        try:
+            d = ml.density(key)
+            return float(d["value"]) / 1000.0, f"the design's material ({key}): {d.get('source')}, {d.get('evidence')}"
+        except KeyError:
+            pass
     d = (s.get("summary") or {}).get("density") if s.get("available") else None
-    return (float(d), "the filament preset") if d else (DENSITY_ASSUMED, "assumed (PLA)")
+    if d:
+        return float(d), "the filament preset"
+    return None, NO_DENSITY
 
 
 def _slice_meta(st, p, keys) -> dict | None:
@@ -143,11 +158,11 @@ def build(st, p, changes: dict | None = None, overrides: dict | None = None, rev
             raise
     geo = st.read(q, "geometry", keys["geometry"]) or {}
     s = st.slicer_info(p=q)
-    dens, dsrc = _density(s)
+    dens, dsrc = _density(q, s)
     sm = _slice_meta(st, q, keys) if "slice" in want else None
     out.update(values=rev["values"], keys=keys, checks=_checks(st, q, keys),
                volume_cm3=round(geo.get("volume_mm3", 0) / 1000, 3) if geo else None,
-               mass_g=round(geo["volume_mm3"] / 1000 * dens, 2) if geo else None, density=dens, density_source=dsrc,
+               mass_g=round(geo["volume_mm3"] / 1000 * dens, 2) if geo and dens else None, density=dens, density_source=dsrc,
                slice_g=sm.get("filament_g") if sm else None, slice_time_s=sm.get("time_s") if sm else None,
                sliced="slice" in want, print_overrides=q.get("print_overrides") or {}, process=(s.get("presets") or {}).get("process", {}).get("name", ""))
     return out
@@ -276,7 +291,7 @@ def search(st, p, builds: int = 4, ladder_max: int = 24, settings: bool = True, 
     geo = [c for c in cands if c["kind"] == "geometry"]
     sets = [c for c in cands if c["kind"] == "settings"]
     if geo and sets:
-        g, sv = min(geo, key=lambda c: (c["slice_g"] if c["slice_g"] is not None else 1e18, c["mass_g"])), min(sets, key=lambda c: c["slice_g"])
+        g, sv = min(geo, key=lambda c: (c["slice_g"] if c["slice_g"] is not None else 1e18, c["volume_cm3"] or 0)), min(sets, key=lambda c: c["slice_g"])
         c = build(st, p, g["changes"], sv["settings"])
         rows_, broken = _compare(base["checks"], c["checks"])
         if not broken and c["slice_g"] is not None:
@@ -287,13 +302,18 @@ def search(st, p, builds: int = 4, ladder_max: int = 24, settings: bool = True, 
     for i, c in enumerate(cands):
         c["id"] = f"c{i + 1}"
         c["saves_mass_g"] = round(base["mass_g"] - c["mass_g"], 2) if base["mass_g"] is not None and c["mass_g"] is not None else None
+        c["saves_volume_cm3"] = (round(base["volume_cm3"] - c["volume_cm3"], 3)
+                                 if base["volume_cm3"] is not None and c["volume_cm3"] is not None else None)
         c["saves_slice_g"] = round(base["slice_g"] - c["slice_g"], 2) if base["slice_g"] is not None and c["slice_g"] is not None else None
-    cands.sort(key=lambda c: -(c["saves_slice_g"] if c["saves_slice_g"] is not None else (c["saves_mass_g"] or 0)))
+    cands.sort(key=lambda c: -(c["saves_slice_g"] if c["saves_slice_g"] is not None
+                               else c["saves_mass_g"] if c["saves_mass_g"] is not None else (c["saves_volume_cm3"] or 0)))
     out = {"project": p["id"], "rev": p["head"],
             "baseline": {"mass_g": base["mass_g"], "volume_cm3": base["volume_cm3"], "slice_g": base["slice_g"],
                          "slice_time_s": base["slice_time_s"], "sliced": base["sliced"], "slice_error": base["slice_error"],
                          "checks": [{"id": c["id"], "label": c["label"], "status": c["status"], "value": c["value"]} for c in base["checks"]],
                          "passed": len(passed), "density": base["density"], "density_source": base["density_source"],
+                         **({} if base["density"] else {"ask": "Which material is it made of? set_appearance(material=...) "
+                                                               "gives each candidate its mass."}),
                          "settings": {k: summ.get(k) for k in ("infill", "walls")} if s.get("available") else {}},
             "knobs": [{k: x[k] for k in ("key", "label", "unit", "from", "to")} for x in ks],
             "built": tried, "candidates": cands, "rejected": rejected[:8],

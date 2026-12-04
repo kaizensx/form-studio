@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Mass by the design's material everywhere
+
+- Make it lighter and inverse design no longer weigh a part at PLA's 1.24 g/cm³ when no material is set. Inverse design uses the study's or the design's material and refuses a search on `mass_g`, `solid_mass_g` or `cost` without one (set_appearance first, or search on `volume_cm3`). Make it lighter uses the design's material, else the slicer's filament preset; with neither it ranks candidates by volume, shows no grams and asks for the material. The kernel's batch evaluation no longer returns a fixed-density mass at all.
+
 ### Strength, cost and sheet metal say what they used
 
 - Strength studies read every key they are given, or refuse it by name: a misspelt support type (`"typ": "roller"`) was solved as a fixed support, a `"unit": "bar"` on a pressure was read as MPa, a `"moment"` on a force was dropped, and a material's `"yield"` or `"E"` (not `yield_MPa`, `E_GPa`) left the library's number in place; `yield_MPa = -5` was accepted. Now each is refused with the accepted keys and the closest name. A given `uts_MPa` is the strength when no yield strength is given (a factor against breaking, said so).

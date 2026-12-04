@@ -46,7 +46,7 @@ Column {
     // ── now ──
     Row { width: parent.width; spacing: 10
         Repeater {
-            model: [{ k: "Computed mass", v: ls.r ? ls.g(ls.r.baseline.mass_g) : "–", d: ls.r ? "volume × " + F.fmt(ls.r.baseline.density, 2) + " g/cm³ (" + ls.r.baseline.density_source + ")" : "from the solid" },
+            model: [{ k: "Computed mass", v: ls.r ? ls.g(ls.r.baseline.mass_g) : "–", d: ls.r ? (ls.r.baseline.density === null ? "set the material to see grams" : "volume × " + F.fmt(ls.r.baseline.density, 2) + " g/cm³ (" + ls.r.baseline.density_source + ")") : "from the solid" },
                     { k: "Slicer filament", v: ls.r ? (ls.r.baseline.slice_g === null ? "not sliced" : ls.g(ls.r.baseline.slice_g)) : "–", d: ls.r && ls.r.baseline.settings && ls.r.baseline.settings.infill ? "infill " + ls.r.baseline.settings.infill + (ls.r.baseline.settings.walls ? " · " + ls.r.baseline.settings.walls + " walls" : "") : "the slicer's simulation" },
                     { k: "Checks passing", v: ls.r ? ls.r.baseline.passed + " of " + ls.r.baseline.checks.length : "–", d: "each must still pass" }]
             Rectangle { required property var modelData; width: (ls.width - 20) / 3; height: 88; radius: 14; color: Theme.glass
@@ -88,8 +88,9 @@ Column {
                             Tag { text: cr.modelData.kind === "geometry" ? "geometry" : cr.modelData.kind === "settings" ? "print settings" : "both"; kind: cr.modelData.kind === "geometry" ? "computed" : "simulated" }
                             Txt { text: ls.describe(cr.modelData); font.weight: Theme.wSemi; wrapMode: Text.NoWrap; elide: Text.ElideRight; width: cc.width - 230 } }
                         Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; mono: true; color: Theme.pass; font.weight: Theme.wSemi
-                            text: "−" + F.fmt(cr.modelData.saves_slice_g !== null ? cr.modelData.saves_slice_g : cr.modelData.saves_mass_g, 1) + " g"
-                                  + (cr.modelData.saves_slice_g !== null ? " filament" : " mass") } }
+                            text: cr.modelData.saves_slice_g !== null ? "−" + F.fmt(cr.modelData.saves_slice_g, 1) + " g filament"
+                                  : cr.modelData.saves_mass_g !== null ? "−" + F.fmt(cr.modelData.saves_mass_g, 1) + " g mass"
+                                  : "−" + F.fmt(cr.modelData.saves_volume_cm3, 2) + " cm³" } }
                     // before → after, both measures
                     Row { spacing: 22
                         Column { spacing: 1

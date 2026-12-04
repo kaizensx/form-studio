@@ -167,10 +167,22 @@ class Requests(unittest.TestCase):
     def setUpClass(cls):
         cls.st = Studio(config.load())
         cls.pid = cls.st.create_design("Request plate", PLATE, "", purpose="model")["id"]
+        from form import materials
+        materials.set_appearance(cls.st, cls.pid, material="PLA")
 
     @classmethod
     def tearDownClass(cls):
         cls.st.kernel.shutdown()
+
+    def test_a_mass_needs_the_design_material(self):
+        st = self.st
+        bare = st.create_design("Bare plate", PLATE, "", purpose="model")["id"]
+        for body in ({"minimize": ["mass_g"]}, {"minimize": ["solid_mass_g"]}, {"minimize": ["cost"], "rates": {"per_kg": 25}}):
+            with self.assertRaises(StudioError, msg=str(body)) as cm:
+                design.clean(st, st.load(bare), body)
+            self.assertIn("material", str(cm.exception))
+            self.assertIn("set_appearance", cm.exception.hint)
+        self.assertEqual(design.clean(st, st.load(bare), {"minimize": ["volume_cm3"]})["objectives"][0]["metric"], "volume_cm3")
 
     def test_a_request_is_checked_against_the_design(self):
         st, p = self.st, self.st.load(self.pid)
@@ -200,7 +212,8 @@ class Requests(unittest.TestCase):
         self.assertLessEqual(rec["budget"]["evaluations"], 14)
         self.assertEqual(rec["budget"]["builds_failed"], 0)
         self.assertIsNone(rec["budget"]["strength_solves_limit"])
-        self.assertIn("assumed", rec["density"]["source"])                            # no material: said, not hidden
+        self.assertIn("PLA", rec["density"]["source"])                                # the design's material, said
+        self.assertAlmostEqual(rec["density"]["g_cm3"], 1.24, delta=0.02)
         self.assertEqual(len(rec["front"]), 1)                                        # one objective: one best
         best = rec["points"][rec["front"][0]]
         self.assertGreaterEqual(best["metrics"]["volume_cm3"], 4)
