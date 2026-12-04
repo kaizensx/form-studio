@@ -107,6 +107,23 @@ def diff(a, b):
 ui_outside_last = [""]
 
 
+def setup_state(ui) -> dict:
+    """The strength setup's state, said when a study is not saved (what kept Save from working)."""
+    try:
+        setup = ui.item("strengthSetup")
+
+        def plain(v):
+            return v.toVariant() if hasattr(v, "toVariant") else v
+        st = {k: plain(setup.property(k)) for k in ("ready", "saving", "needMaterial", "material", "needPoisson",
+                                                       "poissonOk", "modulusOk", "needHeld", "needLoads", "said", "kind")}
+        st["held_n"] = len(plain(setup.property("held")) or [])
+        st["loads_n"] = len(plain(setup.property("loads")) or [])
+        st["save_enabled"] = plain(ui.item("strengthSave").property("enabled"))
+        return st
+    except Exception as e:                       # noqa: BLE001 - a diagnosis never fails the journey itself
+        return {"unread": f"{type(e).__name__}: {e}"[:200]}
+
+
 def press(ui, where, what, do, timeout=5.0, expect=None):
     """Do one action and wait for something visible to change. Returns the changes (empty: it did nothing)."""
     before = sig(ui)
@@ -307,12 +324,7 @@ def do_strength_setup(ui, name, pid):
                 ui.fill("strengthPoissonFrom", "journey test value")
                 ui.settle(150)
         picture(ui, f"strength-setup-{eid}-{name.replace(' ', '-')}")         # the setup in its card, and the part
-        setup = ui.item("strengthSetup")
-        state = {k: setup.property(k) for k in ("ready", "saving", "needMaterial", "material", "needPoisson", "poissonOk",
-                                                 "modulusOk", "needHeld", "needLoads", "said", "kind")}
-        state["held_n"], state["loads_n"] = len(setup.property("held") or []), len(setup.property("loads") or [])
-        save = ui.item("strengthSave")
-        state["save_enabled"] = save.property("enabled")
+        state = setup_state(ui)
         ch = press(ui, f"{name} · setup", "Save the study", lambda: ui.click("strengthSave"), timeout=10)
         defs = ui.api("/projects/" + pid)["project"].get("strength") or {}
         ok = any((d.get("layers") is not None) == (eid == "print.strength") for d in defs.values())
