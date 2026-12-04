@@ -1,0 +1,92 @@
+name: Live publish
+
+# Form Studio Live (docs/plans/2026-12-04-live-channel.md §8; live/README.md). A pull request that changes live/**
+# is checked: every line builds with the app's own checks, each remedy's samples and the surface manifests of the
+# versions it targets. On main, the publish job builds the changed lines and signs the index: it runs in the
+# Environment "live-publish", whose required reviewer is the owner, and it does nothing until the owner has set that
+# Environment's secret LIVE_SIGNING_KEY. Weekly, the unchanged index is signed again with a new expiry (45 days).
+# The commits it makes touch only live/**, which the app's build workflows ignore, and are authored by kaizensx.
+on:
+  pull_request:
+    paths: ["live/**", "form/live/**", "scripts/live/**", ".github/workflows/live-publish.yml"]
+  push:
+    branches: [main]
+    # the sources only: the files this workflow writes (built.json, packs, the index) never start it again
+    paths: ["live/lines/**", "!live/lines/*/built.json", "live/revoked.json", "live/surfaces/**"]
+  schedule:
+    - cron: "13 7 * * 1"                 # Monday: renew the expiry
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: live-publish
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Every line builds (a copy; nothing is written here)
+        run: |
+          cp -r live "$RUNNER_TEMP/live"
+          for d in live/lines/*/; do
+            line=$(basename "$d")
+            python scripts/live/build.py --line "$line" --root "$RUNNER_TEMP/live"
+          done
+      - name: The Live tests
+        env:
+          FORM_STATS_ENDPOINT: "off"
+          FORM_NO_STATS_THREAD: "1"
+        run: python -m unittest tests.test_live_verify tests.test_live_fetch tests.test_live_remedy tests.test_live_build tests.test_live_overlay
+
+  publish:
+    needs: [check]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: live-publish          # required reviewer: the owner approves every run
+    permissions:
+      contents: read                   # the push uses the owner's token (scripts/ci/as_owner.sh)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build, sign and commit
+        env:
+          LIVE_SIGNING_KEY: ${{ secrets.LIVE_SIGNING_KEY }}
+          OWNER_TOKEN: ${{ secrets.FORM_OPS_TOKEN }}
+          BOT_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ -z "$LIVE_SIGNING_KEY" ]; then
+            echo "::notice::LIVE_SIGNING_KEY is not set in the live-publish Environment: nothing is published."
+            exit 0
+          fi
+          source scripts/ci/as_owner.sh
+          for d in live/lines/*/; do
+            python scripts/live/build.py --line "$(basename "$d")"
+          done
+          git add live
+          if git diff --cached --quiet && [ "$EVENT" = "push" ]; then
+            echo "No pack changed: the index stays as it is."
+            exit 0
+          fi
+          python scripts/live/sign.py
+          git add live
+          owner_git_identity
+          git commit -m "Live: index $(python -c 'import json;print(json.loads(json.load(open("live/v1/index.json"))["body"])["serial"])')"
+          owner_only git_push "$GITHUB_REPOSITORY" HEAD:main

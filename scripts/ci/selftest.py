@@ -409,6 +409,28 @@ class DependabotLand(unittest.TestCase):
             self.assertIn("owner_git_identity", y, name)
 
 
+class LivePublish(unittest.TestCase):
+    """scripts/live: every line of live/ builds (a copy), and the index is signed and verified with a test key."""
+
+    def test_build_and_sign_a_copy(self):
+        import subprocess
+        root = HERE.parents[1]
+        with tempfile.TemporaryDirectory() as td:
+            shutil.copytree(root / "live", Path(td) / "live")
+            env = {**os.environ, "PYTHONPATH": str(root)}
+            for line in sorted(p.name for p in (root / "live" / "lines").iterdir() if p.is_dir()):
+                r = subprocess.run([sys.executable, str(root / "scripts/live/build.py"), "--line", line, "--root",
+                                    str(Path(td) / "live")], capture_output=True, text=True, env=env, timeout=120)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            sys.path.insert(0, str(root))
+            from form.live import publish
+            seed = os.urandom(32)
+            env["LIVE_SIGNING_KEY"] = seed.hex()
+            r = subprocess.run([sys.executable, str(root / "scripts/live/sign.py"), "--root", str(Path(td) / "live"),
+                                "--pubkey", publish.public_key(seed)], capture_output=True, text=True, env=env, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
 if __name__ == "__main__":
     import pathlib as _pl                # a Mac's system python3 (3.9) runs this again with 3.12
     _root = _pl.Path(__file__).resolve().parents[2]
