@@ -74,6 +74,7 @@ FINAL_TOL = 1e-3      # the saved file's solid against Form Studio's (symmetric 
 NOT_STRICT = ("strict=False (MCP) or --not-strict (CLI: form export fcstd <project> --not-strict) writes the file "
               "as before strict became the default: steps with no native form go in as frozen solids (a Boolean "
               "whose tool is a baked solid), and the report names each one")
+STATE_KEYS = ("file", "values")      # one entry of states=[...]: a .FCStd name and {parameter: value}
 MARK = "FreeCAD PartDesign export written by Form Studio"   # the first comment line of every export script
 TOPONAMING = ("FreeCAD's topological naming is still fragile: fillets, chamfers and thicknesses name edges and faces "
               "of the solid before them (Edge12, Face3). They were found by geometry on FreeCAD's own recomputed "
@@ -1003,7 +1004,19 @@ def _export(st, p: dict, out, edit, timeout, strict, states, hold: contextlib.Ex
     that is kept, which replays what the check kept and carries any solid it needs inside itself, so it rebuilds
     the file(s) with nothing but FreeCAD (the steps folder is only for checking)."""
     from . import cad_bridges, edits
+    from .strict import strict_keys
     from .studio import StudioError
+    # what only the design knows is checked first, before FreeCAD is looked for or anything is built: a parameter the
+    # design does not have is refused by name, never dropped
+    vals = st.rev(p)["values"]
+    given = [("edit", edit or {})]
+    for i, sv in enumerate(states or []):
+        given.append((f"states[{i}].values", strict_keys(sv, STATE_KEYS, f"freecad_partdesign states[{i}]").get("values") or {}))
+    for where, d in given:
+        unknown = [k for k in d if k not in vals]
+        if unknown:
+            raise StudioError(f"freecad_partdesign {where}: no parameter {', '.join(repr(u) for u in unknown)}; "
+                              "nothing was exported.", "Parameters: " + ", ".join(vals) + ".", params=unknown)
     exe = cad_bridges.freecad(st.cfg)
     if not exe:
         from . import use
@@ -1083,16 +1096,7 @@ def _export(st, p: dict, out, edit, timeout, strict, states, hold: contextlib.Ex
                     d[k] = f"{steps_dir.name}/{d[k]}"
     plan["final_brep"] = f"{steps_dir.name}/{plan['final_brep']}"
     if edit:
-        unknown = [k for k in edit if k not in vals]
-        if unknown:
-            raise StudioError(f"No parameter {', '.join(unknown)}.", "Parameters: " + ", ".join(vals) + ".")
         plan["edit"] = {k: float(x) for k, x in edit.items()}
-    for sv in states or []:
-        unknown = [k for k in (sv.get("values") or {}) if k not in vals]
-        if unknown:
-            raise StudioError(f"A state names {', '.join(unknown) or 'no .FCStd file'}.",
-                              'states: [{"file": "edited.FCStd", "values": {"key": value}}]; parameters: '
-                              + ", ".join(vals) + ".")
     plan["strict"] = bool(strict)
     plan["final_tol"] = FINAL_TOL                       # the script itself fails (exit 1) past this, too
 

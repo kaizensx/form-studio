@@ -54,6 +54,9 @@ PROBES = {
     "catalogue_parts.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "standard_part.spec": {"action": "describe", "spec": {"family": "iso4762", "size": "M3", BOGUS: 1}},
     "load_tools.args": {"pack": "project", "call": "brief_presets", "args": {BOGUS: 1}},
+    "apply_lighter.changes": {"project": FIXTURE, "changes": {BOGUS: 1.0}},
+    "freecad_partdesign.edit": {"project": FIXTURE, "edit": {BOGUS: 1.0}},
+    "mass_properties.pose": {"project": FIXTURE, "pose": {BOGUS: 1.0}},
 }
 
 B = "B (strict FEA, cost, sheet)"
@@ -76,12 +79,8 @@ MARKS = {
     "update_design": OPEN, "edit_design": OPEN, "build_candidates": OPEN, "create_project": OPEN,
     "preview_change": OPEN, "commit_change.values": OPEN, "render": OPEN, "animate": OPEN, "add_feature.picks": OPEN,
     "add_feature.sketch": OPEN, "edit_sketch": OPEN, "place_part": OPEN, "redefine_feature": OPEN,
-    "constrain_sketch": OPEN, "repair_sketch": OPEN, "apply_lighter": OPEN, "explore_alternatives": OPEN,
-    "record_physical_result": OPEN, "analyze_reference": OPEN, "freecad_partdesign": OPEN, "mass_properties": OPEN,
-    "analyze_selection": OPEN, "annotate": OPEN, "save_variant": OPEN, "ask_measurement": OPEN,
-    "propose_concepts": OPEN, "model_mesh": OPEN, "game_asset.budgets": OPEN, "calculate": OPEN,
-    "project_knowledge": OPEN, "make_lithophane": OPEN, "lattice_properties": OPEN, "lattice_fill": OPEN,
-    "photo_profile": OPEN, "photos_to_cad": OPEN, "scan_check": OPEN,
+    "constrain_sketch": OPEN, "repair_sketch": OPEN, "explore_alternatives": OPEN,
+    "save_variant": OPEN,
 }
 
 

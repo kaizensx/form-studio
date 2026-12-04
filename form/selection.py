@@ -30,6 +30,10 @@ import uuid
 import numpy as np
 
 KINDS = ("point", "edge", "face", "region")
+# the keys an item of each kind is read with (clean_items); a region's mode is "brush" (default) or "lasso"
+ITEM_KEYS = {"point": ("kind", "part", "at"), "edge": ("kind", "part", "at"), "face": ("kind", "part", "at"),
+             "region": ("kind", "part", "points", "radius", "mode")}
+REGION_MODES = ("brush", "lasso")
 MAX_ITEMS = 24
 MAX_REGION_POINTS = 1500
 OVERHANG_DEG = 45.0            # a surface facing down more steeply than this from vertical needs support

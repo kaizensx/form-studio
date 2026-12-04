@@ -83,7 +83,8 @@ def _rot(P, deg):
 def _trace_view(path: str, view: str, ref, part_at=None) -> dict:
     """One photo as a view: outline, holes and polygon in the photo's own millimetres (or pixels, without a
     reference), upright as photographed."""
-    if ref in (None, "none", False) or (isinstance(ref, dict) and str(ref.get("kind")).lower() == "none"):
+    # a reference without a kind is a card (phototrace's default), never "no reference"
+    if ref in (None, "none", False) or (isinstance(ref, dict) and str(ref.get("kind") or "card").lower() == "none"):
         r = PT.trace(path, {"kind": "scale", "px_per_mm": 1.0}, part_at)
         scaled = False
     else:
@@ -215,6 +216,9 @@ def _cluster(vals: list, tol: float) -> list:
     return [float(np.mean(g)) for g in out]
 
 
+DIMENSION_KEYS = ("axis", "mm", "tolerance_mm")        # dimension={...}: a length the person measured
+
+
 def read(photos: list, views: list | None = None, reference=None, dimension: dict | None = None,
          part_at: list | None = None) -> dict:
     """The photos as one object: per-view traces, combined sizes with sigma, and a tocad model. Never builds."""
@@ -237,6 +241,8 @@ def read(photos: list, views: list | None = None, reference=None, dimension: dic
     if len(refs) != len(photos):
         raise MultiPhotoError("reference as a list needs one entry per photo.", 'Use {"kind": "none"} for a photo without one.')
     if dimension is not None:
+        from .strict import strict_keys
+        strict_keys(dimension, DIMENSION_KEYS, "photos_to_cad dimension")
         try:
             dim = {"axis": str(dimension["axis"]).lower(), "mm": float(dimension["mm"]),
                    "sigma_mm": float(dimension.get("tolerance_mm", 0.1))}

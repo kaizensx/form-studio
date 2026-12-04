@@ -82,6 +82,9 @@ def open_group_of(st, conversation: str | None) -> str | None:
     return None
 
 
+CONCEPT_KEYS = ("title", "rationale", "source", "language", "values", "material")   # one entry of concepts=[...]
+
+
 def create(st, name: str, concepts: list, brief: str = "", group: str | None = None, purpose: str | None = None,
            by: str = "agent", conversation: str | None = None) -> dict:
     """Build 2-4 concepts as real projects (with group=an open group's id: add 1-4 more, at most 6 in a group).
@@ -90,6 +93,9 @@ def create(st, name: str, concepts: list, brief: str = "", group: str | None = N
     conversation: the conversation proposing them. When it already has an open group with room, they join that group
     (one picker that fills in, never a second one); without room the new group supersedes the old one."""
     from . import start
+    from .strict import strict_keys
+    for i, c in enumerate(concepts if isinstance(concepts, list) else []):
+        strict_keys(c, CONCEPT_KEYS, f"propose_concepts concepts[{i}]")       # a key no concept reads: refused
     done = picked_in_this_request(st, conversation)
     if done:                                           # the person picked; this run continues it: no second board
         raise StudioError(f"The person already picked “{done['name']}” from the concepts; this request continues it.",

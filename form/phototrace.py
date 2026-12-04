@@ -468,6 +468,20 @@ def _shape_scores(P: np.ndarray) -> dict:
             "long": L, "short": S}
 
 
+# the keys _reference reads for each kind of reference ("ruler" and "px_per_mm" are names of a scale)
+_SCALE_KEYS = ("kind", "points", "length_mm", "tolerance_mm", "point_px", "px_per_mm", "relative_uncertainty")
+REFERENCE_KEYS = {"card": ("kind", "at"), "coin": ("kind", "coin", "diameter_mm", "tolerance_mm", "at"),
+                  "scale": _SCALE_KEYS, "ruler": _SCALE_KEYS, "px_per_mm": _SCALE_KEYS}
+
+
+def check_reference(ref, where: str = "reference") -> dict:
+    """A reference's kind and keys as _reference reads them; StudioError naming an unknown kind or key."""
+    from .strict import strict_choice, strict_keys
+    strict_keys(ref, sorted({k for ks in REFERENCE_KEYS.values() for k in ks}), where)
+    kind = strict_choice(str((ref or {}).get("kind") or "card").lower(), tuple(REFERENCE_KEYS), f"{where}.kind")
+    return strict_keys(ref, REFERENCE_KEYS[kind], f"{where} ({kind})")
+
+
 def _reference(loops: list, ref: dict, shrink: float):
     """(index of the reference's loop or None, a function pixel points -> mm, scale record)."""
     kind = str(ref.get("kind") or "card").lower()
@@ -691,7 +705,7 @@ def trace(path, reference: dict | None = None, part_at=None, tolerance_mm: float
     # different fraction of a dark part's edge and a pale card's edge, which shifts each outline by a part of a pixel
     objects = [_retrace(d, P, t) for P in outer]
     outer = [o[0] for o in objects]
-    ref = dict(reference or {"kind": "card"})
+    ref = check_reference(reference or {"kind": "card"})
     ri, to_mm, scale = _reference(outer, ref, shrink)
     cands = [(abs(_area(P)), i) for i, P in enumerate(outer) if i != ri]
     if part_at is not None:

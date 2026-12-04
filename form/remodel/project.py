@@ -51,13 +51,13 @@ def analyze_reference(st, p: dict, reference: str, tolerance: float = 0.05, leve
     """Analyse one imported mesh. Returns the brief (JSON) plus "images": [{"axis", "path"}] and "saved": the full
     analysis JSON (outlines included)."""
     from ..studio import StudioError
+    from ..strict import strict_keys
     from . import analyze as an
+    lv = strict_keys(levels, tuple(an.AXES), "analyze_reference levels")      # an axis it does not know: refused
+    lv = {str(k): [float(x) for x in v] for k, v in lv.items()}
     rec, path = _ref(st, p, reference)
     if not (0.005 <= float(tolerance) <= 1.0):
         raise StudioError("The tolerance must be between 0.005 and 1 mm.")
-    lv = {str(k): [float(x) for x in v] for k, v in (levels or {}).items()}
-    if any(k not in ("x", "y", "z") for k in lv):
-        raise StudioError("levels: give section levels per axis, for example {\"z\": [1.5, 4], \"y\": [-40, 0]}.")
     key = f"{(rec.get('sha256') or 'x')[:16]}-t{tolerance:g}-v{VERSION}" + (f"-{_h(json.dumps(lv, sort_keys=True))}" if lv else "")
     stem = Path(rec["file"]).stem
     d = _cache(st, p)
