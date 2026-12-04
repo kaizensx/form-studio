@@ -98,6 +98,19 @@ datas += [(str(ROOT / "form" / "exemplars" / "LICENSE-CADEvolve"), "form/exempla
 # Form Studio's own licence (AGPL-3.0-or-later) and its design exception, at the bundle root: Settings › About ›
 # Licences reads them there (Bridge.licence("FORM"))
 datas += [(str(ROOT / n), ".") for n in ("LICENSE", "LICENSE-EXCEPTION.md", "NOTICE")]
+# The build stamp (form.release_build): release true only when GitHub Actions builds the tag vX.Y.Z of this very version
+# (.github/workflows/app.yml). Only such a bundle sends statistics (form/telemetry.py); a bundle built on a developer's
+# computer (scripts/deploy_mac.sh) or from a push to main never does. Written outside the source tree, so no stale
+# copy is ever collected.
+import json as _json
+import os as _os
+import tempfile as _tempfile
+_stamp_dir = Path(_tempfile.mkdtemp(prefix="form-build-stamp-"))
+_release = (_os.environ.get("GITHUB_ACTIONS") == "true" and _os.environ.get("GITHUB_REF_TYPE") == "tag"
+            and _os.environ.get("GITHUB_REF_NAME") == f"v{VERSION}"
+            and re.fullmatch(r"\d+\.\d+\.\d+", VERSION) is not None)
+(_stamp_dir / "build.json").write_text(_json.dumps({"release": _release, "version": VERSION}), encoding="utf-8")
+datas += [(str(_stamp_dir / "build.json"), "form")]
 # native speed-ups (Rust, built by scripts/build_native.py into .fast/lib): each module that has one looks for it at
 # ../.fast/lib beside its own folder, so they go to the same place in the bundle; without them the Python runs
 binaries += [(str(p), ".fast/lib") for p in sorted((ROOT / ".fast" / "lib").glob("fa_*"))

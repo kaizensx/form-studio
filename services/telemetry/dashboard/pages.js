@@ -388,8 +388,9 @@ async function healthPage(ctx) {
           dl.some((d) => c.days?.[d]) ? h("span", { class: "spark-cell", title: `${sum(dl.map((d) => c.days?.[d] ?? 0))} in the last ${dl.length} days` }, sparkSvg(dl.map((d) => c.days?.[d] ?? 0))) : "—"]))
           : empty("No data yet", "Appears when the app sends problem reports (opt-in, plan row E11).") })),
     section("Speed", "Where time goes", null,
-      card({ title: "Slowest tools", meta: "p90", csv: () => [["tool", "calls", "failed", "p50 ms", "p90 ms"], ...tools.map(([k, t]) => [k, t.n, t.fail, t.p50, t.p90])],
-        body: tools.length ? bars(tools.map(([k, t]) => ({ label: k, value: t.p90, valueText: ms(t.p90), sub: `p50 ${ms(t.p50)} · ${num(t.n)} calls · ${num(t.fail)} failed` }))) : empty("No data yet", OPTIN) }),
+      card({ title: "Slowest tools", meta: "p90", desc: "Failed: an unexpected error. Refused: the input was refused with what to change (counted apart after 1.1.0; up to 1.1.0, failed counted both).",
+        csv: () => [["tool", "calls", "failed", "refused", "p50 ms", "p90 ms"], ...tools.map(([k, t]) => [k, t.n, t.fail, t.refused ?? 0, t.p50, t.p90])],
+        body: tools.length ? bars(tools.map(([k, t]) => ({ label: k, value: t.p90, valueText: ms(t.p90), sub: `p50 ${ms(t.p50)} · ${num(t.n)} calls · ${num(t.fail)} failed` + (t.refused ? ` · ${num(t.refused)} refused` : "") }))) : empty("No data yet", OPTIN) }),
       card({ title: "Error classes", csv: csvMap(["error", "count"], errs), body: has(errs) ? bars(rowsOf(errs, 12, (k) => k)) : empty("No data yet", OPTIN) }),
       card({ title: "Error classes by version", desc: "The newest versions side by side: a class that grows or first shows on a release is where to look.",
         csv: () => [["error", ...errVers], ...errRows.map(([e]) => [e, ...errVers.map((v) => st.errors_by_version[v]?.[e] ?? 0)])],
@@ -426,6 +427,9 @@ function sparkSvg(vals) {
   return svg;
 }
 
+// test and development copies the service left out when reading (stats.excluded: installs that named a test's own agent)
+const excludedNote = (st) => (st.excluded?.installs ? ` Left out: ${st.excluded.installs} test or development ${st.excluded.installs === 1 ? "install" : "installs"} (${st.excluded.rows} install-days), kept stored but not counted.` : "");
+
 // ---- Usage ----
 async function usagePage(ctx) {
   const st = await ctx.stats();
@@ -445,7 +449,7 @@ async function usagePage(ctx) {
   const stKeys = has(screenTime) ? ordered(Object.assign({}, ...Object.values(screenTime)), L.visit) : [];
   return [
     h("div", { class: "head" }, h("div", { class: "eyebrow", text: "Usage" }), h("h1", { text: "What people do with it" }),
-      h("p", { text: "From installs that share statistics: fixed lists and buckets, never content." })),
+      h("p", { text: "From installs that share statistics: fixed lists and buckets, never content." + excludedNote(st) })),
     section("The app", "Screens, features and settings", null,
       simple("Screens and panels", u.screens, E12),
       card({ title: "Time per screen", csv: csvBuckets(screenTime), body: stKeys.length ? stackBars(entries(screenTime).map(([k, by]) => ({ label: pretty(k), parts: stKeys.map((b, i) => ({ key: b, v: by[b] ?? 0, cls: seriesClass(i, b) })) })), { keys: stKeys, keyLabel: (k) => k }) : empty("No data yet", E12) }),

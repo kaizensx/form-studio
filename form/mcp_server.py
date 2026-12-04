@@ -480,13 +480,24 @@ def _proof(st: Studio, pid: str) -> dict | None:
     return {"summary": contract.summary(sheet), "green": sheet["green"], "rows": contract.table(sheet)}
 
 
+def _job(st: Studio, jid: str) -> dict:
+    """A job's record. A job that is no longer known (dropped from memory and its file gone or unwritable) is a refusal
+    that says so, never a KeyError."""
+    try:
+        return st.jobs[jid]
+    except KeyError:
+        raise StudioError(f"Job {jid} is no longer known: it finished and was cleared, or its record could not be "
+                          "kept.", "run_pipeline(project=...) runs the exports and checks again; finished outputs are "
+                          "reused.", status=404) from None
+
+
 async def _wait_job(st: Studio, jid: str, wait_s: float) -> dict:
     t0 = time.time()
     while time.time() - t0 < wait_s:
-        if st.jobs[jid]["state"] != "running":
+        if _job(st, jid).get("state") != "running":
             break
         await anyio.sleep(0.25)
-    return st.jobs[jid]
+    return _job(st, jid)
 
 
 QUICK_PIPELINE_S = 20.0     # a pipeline predicted to take at most this long is waited for after a commit
@@ -514,7 +525,10 @@ async def _pipeline_after(st: Studio, pid: str, wait: bool = False) -> dict:
     quick = est <= QUICK_PIPELINE_S
     jid = st.run(pid, supersede=True, quiet_s=0.0 if (quick or wait) else _quiet_s())
     w = min(300.0, est * 2 + 5) if wait else (min(QUICK_PIPELINE_S + 2, est * 2 + 2) if quick else 0.0)
-    out = job_digest(await _wait_job(st, jid, w))
+    try:
+        out = job_digest(await _wait_job(st, jid, w))
+    except StudioError as e:                          # the design is saved either way: say the run is gone, never fail
+        return {"job": jid, "state": "unknown", "next": f"{e} {e.hint}".strip()}
     if out["state"] == "running":
         out["estimate_s"] = round(est)
         out["next"] = (f"Exports and checks run in the background (about {est:.0f} s for this design here): "
@@ -1838,10 +1852,11 @@ def build() -> MCPServer:
             raise ToolError("Unknown job. Jobs are kept on disk under the data folder; check the id from the call that started it.")
         asked, seen = job, set()
         while (job in st.jobs and st.jobs[job].get("superseded_by") and job not in seen      # a newer commit's run
-               and st.jobs[job].get("kind", "pipeline") == "pipeline"):  # a photo or study keeps its own result
+               and st.jobs[job].get("kind", "pipeline") == "pipeline"   # a photo or study keeps its own result
+               and st.jobs[job]["superseded_by"] in st.jobs):            # a newer run already cleared: stay here
             seen.add(job)
             job = st.jobs[job]["superseded_by"]
-        rec = st.jobs[job]
+        rec = _job(st, job)
         if rec.get("quiet_until") and wait_s > 0:
             rec["quiet_until"] = time.time()               # someone is waiting for it: start now
         out = job_digest(await _wait_job(st, job, max(0.0, min(wait_s, 300))))

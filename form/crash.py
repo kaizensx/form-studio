@@ -83,7 +83,13 @@ def _own_path(path: str) -> str:
     """The module name of a file inside Form Studio's package, or "" (a library, the standard library, a design's code
     or anything else). A design's source lives in the data folder, never in the package."""
     try:
-        p = Path(path).resolve()
+        p = Path(path)
+        if not p.is_absolute():
+            # a packaged app's code objects carry the file relative to the bundle ("form/app/main.py": PyInstaller
+            # strips the build path), so it is read against the folder that holds the package, never this process's
+            # working folder; without this every frame of a packaged app was dropped
+            p = OWN.parent / p
+        p = p.resolve()
         rel = p.relative_to(OWN)
     except (ValueError, OSError, RuntimeError):
         return ""

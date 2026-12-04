@@ -7,7 +7,7 @@ JSON that would be sent next (pending()).
 
     {"schema": 1, "install_id": "<32 hex, random, renewable>", "days": [
       {"day": "2026-12-01", "app": "1.0.0", "os": "macos", "arch": "arm64", "renderer": "gpu",
-       "tools":    {"create_design": {"n": 12, "fail": 1, "p50": 8400, "p90": 21000, "p99": 30500}},
+       "tools":    {"create_design": {"n": 12, "fail": 1, "refused": 2, "p50": 8400, "p90": 21000, "p99": 30500}},
        "errors":   {"KernelTimeout": 1},
        "sizes":    {"solids": {"2-5": 9}, "faces": {"100-999": 7}},
        "by_size":  {"faces": {"100-999": {"n": 7, "fail": 0, "p50": 6100, "p90": 9000}}, "solids": {...}},
@@ -20,7 +20,9 @@ and problem counts per signature (CRASH_FIELDS, form/crash.py); a batch carries,
 record ("crash_samples": kind, where, error class, Form Studio's own frames as module:function:line, how many other
 frames were dropped). Each kind of data goes only when the yes covered it ([stats] kinds, DATA_KINDS).
 
-Durations are milliseconds. Sizes are buckets, never counts. The install id is random (secrets.token_hex), kept in
+A tool's "fail" counts real failures (an unexpected exception); "refused" counts calls answered with a refusal that
+names what to change (usage_log.refusal: a StudioError, a RecipeError, a deliberate ToolError). Up to 1.1.0 "fail"
+counted both and "refused" was not sent. Durations are milliseconds. Sizes are buckets, never counts. The install id is random (secrets.token_hex), kept in
 <data>/.metrics/stats-id, never the update rollout id, and made anew by "Delete my data".
 
 Where it goes: [stats] endpoint (a Cloudflare Worker, services/telemetry/, storage in the EU). Until the endpoint is
@@ -39,6 +41,11 @@ retried in the background; pressing it still sends the one delete request).
 Tests and CI: start() runs one daily thread per process and none in a test or CI process (form.test_run, which also
 sets FORM_NO_STATS_THREAD=1 and FORM_STATS_ENDPOINT=off there), and guard() refuses any address but this computer's
 in such a process, so no test reaches the statistics service.
+
+Only a release build sends (send_refusal): the daily count and the batches leave only a packaged app built from a
+release tag (form.release_build). A checkout, a worktree, a test, CI or a bundle a developer built locally never posts
+to the service, and the lines such a copy writes in the local log (usage_log "b") are never summarised by a release
+build sharing the same data folder.
 """
 from __future__ import annotations
 
@@ -261,10 +268,12 @@ def _pct(ms: list[int], p: float) -> int:
 
 def _timing(rows: list[dict], full: bool = True) -> dict:
     ms = [int(r.get("ms") or 0) for r in rows if r.get("ms")]
-    out = {"n": len(rows), "fail": sum(1 for r in rows if not r.get("ok", True)),
+    refused = sum(1 for r in rows if not r.get("ok", True) and r.get("refused") is True)
+    out = {"n": len(rows), "fail": sum(1 for r in rows if not r.get("ok", True)) - refused,
            "p50": _pct(ms, 0.5), "p90": _pct(ms, 0.9)}
     if full:
         out["p99"] = _pct(ms, 0.99)
+        out["refused"] = refused
     return out
 
 
@@ -296,9 +305,16 @@ def renderer() -> str:
 def summarise(lines: list[dict], day: str, env: dict | None = None) -> list[dict]:
     """One entry per app version that ran that day. Only identifiers that pass usage_log.token and counts go in."""
     env = env or {"os": os_name(), "arch": arch(), "renderer": renderer()}
+    from . import build_kind
+    # Lines a checkout, a test or a developer's own bundle wrote (usage_log "b") share the data folder with the release
+    # app on the same computer: a release build never summarises them. A non-release process summarises every line
+    # (Settings › Privacy shows what would go; it cannot send anyway, send_refusal).
+    own_lines = build_kind() != "release"
     by_app: dict[str, list] = {}
     for r in lines:
         if not isinstance(r, dict) or r.get("kind") not in usage_log.KINDS:
+            continue
+        if r.get("b") and not own_lines:              # written by a checkout, a test or a developer's bundle
             continue
         app = app_version(r.get("app"))
         if not app:                                   # no X.Y.Z: the Worker would refuse the day, so it is left out
@@ -600,8 +616,44 @@ def guard(url: str) -> None:
         raise PermissionError("a test run never reaches the statistics service")
 
 
+# Which copies may send (POST the daily count or a batch) to the statistics service: only a packaged release build
+# (form.release_build). Never a test or CI process (form.test_run, CI, GITHUB_ACTIONS, FORM_TESTING), never a checkout
+# (`uv run`, a worktree, `python -m form.mcp_server`), never a bundle built on a developer's computer or from a push to
+# main. An address on this computer is always allowed (a test's own listener, a local Worker), and SEND_ANY_BUILD=1
+# lets a checkout outside tests and CI reach another address (the Worker's own end-to-end checks against a staging
+# Worker). A request to delete data ("Delete my data") is never refused by this: it only removes rows.
+SEND_ANY_BUILD = "FORM_STATS_ANY_BUILD"
+
+
+def _truthy(v) -> bool:
+    return str(v or "").strip().lower() in ("1", "true", "yes")
+
+
+def send_refusal(url: str = "") -> str:
+    """Why this process may not send statistics to url, or "" when it may."""
+    if local_url(url):
+        return ""
+    from . import build_kind
+    kind = build_kind()
+    if kind == "test" or any(_truthy(os.environ.get(k)) for k in ("CI", "GITHUB_ACTIONS", "FORM_TESTING")):
+        return "a test or CI run"
+    if kind == "release":
+        return ""
+    if _truthy(os.environ.get(SEND_ANY_BUILD)):
+        return ""
+    return "not a release build"
+
+
+def may_send(url: str = "") -> bool:
+    return not send_refusal(url)
+
+
 def _request(method: str, url: str, body: dict | None = None, cfg=None):
     guard(url)
+    if method != "DELETE":
+        why = send_refusal(url)
+        if why:
+            raise PermissionError(f"statistics are sent only by a release build of Form Studio ({why})")
     data = json.dumps(body, separators=(",", ":")).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Content-Type": "application/json", "User-Agent": f"FormStudio/{__version__}"})
@@ -841,7 +893,12 @@ def status(cfg) -> dict:
             "metrics_off": not usage_log.enabled(), "tuning": tuning.status(cfg), "count": ping.status(cfg),
             "count_notice": ping.enabled(cfg) and not ping.noticed(cfg),
             "rejected": len([r for r in st.get("rejected") or [] if isinstance(r, dict)]),
-            "schedule": _schedule_status(cfg)}
+            "schedule": _schedule_status(cfg), "build": _build_kind(), "sends": may_send(endpoint(cfg))}
+
+
+def _build_kind() -> str:
+    from . import build_kind
+    return build_kind()
 
 
 def _schedule_status(cfg) -> dict:

@@ -20,6 +20,10 @@ older than KEEP_DAYS are removed when a new day starts. This is the file format 
     brief   the kind of brief (staged.ROUTES: prismatic, revolve, skin+features, mechanism), when known
     route   the construction route (router.ROUTES: kernel, subd_cage, sculpt_recon, procedural), when known
     op      a refine operator's name (form/refine), for refine_keep and refine_undo
+    refused true when a tool's failure was a refusal naming what to change (a StudioError, a RecipeError or a
+            deliberate ToolError: the input was refused, Form Studio did not break); counted apart from real failures
+    b       "dev" or "test" when the line was written by a copy that is not a release build (a checkout, a worktree, a
+            test or CI run, a bundle built locally): a release build sharing the data folder never summarises it
 
 Design outcomes (form/usage_signal.py) add, each checked against its fixed list or pattern in usage_signal:
     d       a design's local key (salted hash, 12 hex; groups a day's lines by design here, never sent)
@@ -137,6 +141,12 @@ def clean(kind: str, name: str = "", ms=0, ok: bool = True, error: str = "", sol
             "app": app if re.fullmatch(r"[0-9A-Za-z.+-]{1,32}", str(app or "")) else "",
             "kind": kind, "name": token(name), "ms": max(0, min(int(_count(ms) or 0), 86_400_000)),
             "ok": bool(ok), "error": token(error) if not ok or error else ""}
+    if not ok and extra.pop("refused", False) is True:
+        line["refused"] = True
+    extra.pop("refused", None)
+    b = _build()
+    if b != "release":
+        line["b"] = b
     for k, v in (("solids", solids), ("faces", faces)):
         n = _count(v)
         if n is not None:
@@ -147,6 +157,11 @@ def clean(kind: str, name: str = "", ms=0, ok: bool = True, error: str = "", sol
     if extra:
         line.update(_extra(extra))
     return line
+
+
+def _build() -> str:
+    from . import build_kind
+    return build_kind()
 
 
 def record(kind: str, name: str = "", ms=0, ok: bool = True, error: str = "", solids=None, faces=None,
@@ -191,6 +206,18 @@ def error_class(e: BaseException | None) -> str:
     return token(type(e).__name__)
 
 
+# Failures that are answers: the call was refused with what to change (an engine refusal, a design's own check, a tool's
+# deliberate refusal). They are counted as refused, apart from real failures (an unexpected exception: a bug).
+REFUSALS = ("StudioError", "RecipeError", "ToolError")
+
+
+def refusal(e: BaseException | None) -> bool:
+    """True when e is a refusal (REFUSALS, or a subclass of one), not a failure of Form Studio itself."""
+    if e is None:
+        return False
+    return any(c.__name__ in REFUSALS for c in type(e).__mro__)
+
+
 @contextmanager
 def timed(kind: str, name: str, data_dir=None, **fields):
     """with timed("tool", "create_design"): ...  records how long the block took and whether it raised."""
@@ -201,7 +228,7 @@ def timed(kind: str, name: str, data_dir=None, **fields):
         yield box
     except BaseException as e:
         record(kind, name, (time.perf_counter() - t0) * 1000, ok=False, error=error_class(e), data_dir=data_dir,
-               **{**fields, **box})
+               **{**fields, **box, "refused": refusal(e)})
         raise
     else:
         record(kind, name, (time.perf_counter() - t0) * 1000, ok=True, data_dir=data_dir, **{**fields, **box})

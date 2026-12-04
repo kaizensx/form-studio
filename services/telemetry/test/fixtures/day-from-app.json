@@ -10,26 +10,30 @@
    "fail": 0,
    "p50": 340,
    "p90": 340,
-   "p99": 340
+   "p99": 340,
+   "refused": 0
   },
   "create_design": {
-   "n": 2,
+   "n": 3,
    "fail": 1,
    "p50": 1200,
    "p90": 1200,
-   "p99": 1200
+   "p99": 1200,
+   "refused": 1
   },
   "export:step": {
    "n": 1,
    "fail": 0,
    "p50": 0,
    "p90": 0,
-   "p99": 0
+   "p99": 0,
+   "refused": 0
   }
  },
  "errors": {
   "KernelTimeout": 1,
-  "StdFail_NotDone": 1
+  "StdFail_NotDone": 1,
+  "StudioError": 1
  },
  "sizes": {
   "solids": {

@@ -212,6 +212,11 @@ dropped, noted on your computer with the reason, and the other days are sent; it
 Form Studio's own tests and its CI never contact the service: a test or CI run starts no daily thread, has no service
 address, and refuses any address but its own computer's.
 
+Only the released app sends: the anonymous count and the shared statistics leave only a Form Studio downloaded from a
+release. A copy run from the source code, a test, CI, or an app a developer built on their own computer never sends
+either, and a released app never sends what such a copy logged in the same data folder. A test's own stand-in agent is
+never counted.
+
 ## How often
 
 How often each kind is sent (the anonymous count; design use, app use and problems when you share) is set by the

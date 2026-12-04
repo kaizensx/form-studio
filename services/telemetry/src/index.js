@@ -115,12 +115,13 @@ function counts(v, where, keyRe = IDENT) {
   }
 }
 
-function timings(v, where, keyRe, fields) {
+function timings(v, where, keyRe, fields, optional = []) {
   for (const [k, t] of Object.entries(obj(v, where))) {
     if (!keyRe.test(k)) throw new Invalid(`${where} has a key that is not an identifier`);
     obj(t, `${where}.${k}`);
-    keysOnly(t, fields, `${where}.${k}`);
+    keysOnly(t, [...fields, ...optional], `${where}.${k}`);
     for (const f of fields) if (!isCount(t[f])) throw new Invalid(`${where}.${k}.${f} is not a count`);
+    for (const f of optional) if (f in t && !isCount(t[f])) throw new Invalid(`${where}.${k}.${f} is not a count`);
   }
 }
 
@@ -143,7 +144,8 @@ export function validateDay(d, today = utcDay()) {
   if (!DAY.test(d.day) || d.day > today || d.day < addDays(today, -MAX_AGE_DAYS)) throw new Invalid("day is not a recent finished day");
   if (typeof d.app !== "string" || !APP.test(d.app)) throw new Invalid("app is not a version");
   if (!OS.includes(d.os) || !ARCH.includes(d.arch) || !RENDERER.includes(d.renderer)) throw new Invalid("os, arch or renderer is not known");
-  timings(d.tools, "tools", TOOL, ["n", "fail", "p50", "p90", "p99"]);
+  // refused (after 1.1.0): calls answered with a refusal naming what to change; "fail" then counts real failures only
+  timings(d.tools, "tools", TOOL, ["n", "fail", "p50", "p90", "p99"], ["refused"]);
   counts(d.errors, "errors", ERROR);
   obj(d.sizes, "sizes");
   keysOnly(d.sizes, ["solids", "faces"], "sizes");
@@ -184,9 +186,12 @@ const pair = (a, b) => (k) => {
   const p = k.split("|");
   return p.length === 2 && a(p[0]) && b(p[1]);
 };
+// agents only tests and journeys use (form/usage_signal.py SYNTHETIC_AGENTS): a day that names one is refused, and
+// rows stored before this check are left out when read (realRows)
+export const SYNTHETIC_AGENTS = ["fake", "test", "uitest", "mock", "dummy"];
 const AGENT_KEY = (k) => {
   const p = k.split("|");
-  return p.length === 4 && PART_KINDS.includes(p[0]) && AGENT.test(p[1]) && MODEL.test(p[2]) && EFFORTS.includes(p[3]);
+  return p.length === 4 && PART_KINDS.includes(p[0]) && AGENT.test(p[1]) && !SYNTHETIC_AGENTS.includes(p[1]) && MODEL.test(p[2]) && EFFORTS.includes(p[3]);
 };
 const PICK = (k) => k === "switch" || /^concept_[1-9]_of_[1-9]$/.test(k);
 
@@ -552,7 +557,28 @@ const CORS = {
 
 async function rowsSince(env, since) {
   const { results } = await env.DB.prepare("SELECT install_id, day, app, data FROM days WHERE day >= ?1").bind(since).all();
-  return (results || []).map((r) => ({ install_id: r.install_id, day: r.day, app: r.app, d: JSON.parse(r.data) }));
+  return realRows((results || []).map((r) => ({ install_id: r.install_id, day: r.day, app: r.app, d: JSON.parse(r.data) })));
+}
+
+/** The installs whose rows show they were a test or a development copy: one that ever named a test's own agent
+ * (SYNTHETIC_AGENTS). Up to 1.1.0 such copies could send; their rows stay stored (production data is never deleted
+ * here) and are left out of everything read: the dashboard, the tuning pack, the growth and quality pages. */
+export function syntheticInstalls(rows) {
+  const out = new Set();
+  for (const { install_id, d } of rows) {
+    for (const k of Object.keys(d?.agents ?? {})) {
+      if (SYNTHETIC_AGENTS.includes(k.split("|")[1])) out.add(install_id);
+    }
+  }
+  return out;
+}
+
+/** rows without the synthetic installs' rows; the array carries how many installs and rows were left out. */
+export function realRows(rows) {
+  const bad = syntheticInstalls(rows);
+  const kept = bad.size ? rows.filter((r) => !bad.has(r.install_id)) : rows;
+  kept.excluded = { installs: bad.size, rows: rows.length - kept.length };
+  return kept;
 }
 
 function weighted(rows, f) {
@@ -605,6 +631,7 @@ export function aggregate(rows) {
   const timing = (list) => ({
     n: list.reduce((a, t) => a + t.n, 0),
     fail: list.reduce((a, t) => a + t.fail, 0),
+    refused: list.reduce((a, t) => a + (t.refused ?? 0), 0),
     p50: weighted(list, "p50"),
     p90: weighted(list, "p90"),
   });
@@ -635,7 +662,9 @@ async function stats(request, env, url) {
   if (!authorised(request, env)) return refused();
   const days = Math.max(1, Math.min(366, Number(url.searchParams.get("days")) || 30));
   const since = addDays(utcDay(), -days);
-  const out = aggregate(await rowsSince(env, since));
+  const rows = await rowsSince(env, since);
+  const out = aggregate(rows);
+  out.excluded = rows.excluded ?? { installs: 0, rows: 0 };
   const { results: samples } = await env.DB.prepare("SELECT * FROM crash_samples").all();
   out.crashes = crashTable(out.crash_counts, samples || []);
   delete out.crash_counts;

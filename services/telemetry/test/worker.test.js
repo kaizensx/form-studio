@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import worker, { APP_FIELDS, CRASH_FIELDS, FEEDBACK_FIELDS, FIELDS, INGESTS_PER_DAY, MAX_BODY, MIN_INSTALLS, buildTuning, daily, shareCap, signPack, validateDay } from "../src/index.js";
+import worker, { APP_FIELDS, CRASH_FIELDS, FEEDBACK_FIELDS, FIELDS, INGESTS_PER_DAY, MAX_BODY, MIN_INSTALLS, SYNTHETIC_AGENTS, buildTuning, daily, realRows, shareCap, signPack, syntheticInstalls, validateDay } from "../src/index.js";
 import { makeD1 } from "./d1.js";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -540,5 +540,58 @@ describe("the anonymous count's first day (funnel: first launches)", () => {
     expect(env.DB.raw.prepare("SELECT n, first FROM pings").all().map((r) => ({ ...r }))).toEqual([{ n: 3, first: 1 }]);
     const g = await (await call("GET", "/v1/stats/growth", undefined, auth)).json();
     expect(g.funnel.first_launches).toBe(1);
+  });
+});
+
+describe("test and development copies, refusals (after 1.1.0)", () => {
+  const owner = { authorization: "Bearer owner-token-for-tests" };
+
+  it("refuses a day that names a test's own agent", async () => {
+    for (const agent of SYNTHETIC_AGENTS) {
+      const d = { ...entry(), agents: { [`bracket|${agent}|claude-opus-5-5|high`]: { runs: 15, passed: 0, accepted: 0 } } };
+      const r = await call("POST", "/v1/ingest", batch(ID, [d]));
+      expect(r.status, agent).toBe(400);
+      expect((await r.json()).at).toBe("days[0]");
+    }
+    expect(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM days").get().n).toBe(0);
+  });
+
+  it("leaves out, when read, every row of an install stored before that check, and says how many", async () => {
+    await call("POST", "/v1/ingest", batch(ID));                       // a real install
+    const fake = { ...entry(), agents: { "bracket|fake|default|default": { runs: 15, passed: 0, accepted: 0 },
+                                         "bracket|codex|default|default": { runs: 3, passed: 0, accepted: 0 } } };
+    const other = { ...entry(2) };
+    // rows as an older Worker stored them (no check then): written straight into the table
+    for (const d of [fake, other]) {
+      env.DB.raw.prepare("INSERT INTO days (install_id, day, app, os, arch, renderer, data, received) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(ID2, d.day, d.app, d.os, d.arch, d.renderer, JSON.stringify(d), d.day);
+    }
+    const rows = [{ install_id: ID, day: entry().day, app: "1.0.0", d: entry() }, { install_id: ID2, day: fake.day, app: "1.0.0", d: fake },
+                  { install_id: ID2, day: other.day, app: "1.0.0", d: other }];
+    expect([...syntheticInstalls(rows)]).toEqual([ID2]);
+    const kept = realRows(rows);
+    expect(kept.map((r) => r.install_id)).toEqual([ID]);
+    expect(kept.excluded).toEqual({ installs: 1, rows: 2 });
+    const s = await (await call("GET", "/v1/stats", undefined, owner)).json();
+    expect(s.installs).toBe(1);
+    expect(s.excluded).toEqual({ installs: 1, rows: 2 });
+    expect(Object.keys(s.signal.agents).some((k) => k.includes("|fake|"))).toBe(false);
+    expect(Object.keys(s.signal.agents).some((k) => k.includes("|codex|"))).toBe(false);
+    // nothing stored was deleted
+    expect(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM days WHERE install_id = ?").get(ID2).n).toBe(2);
+  });
+
+  it("takes refusals apart from failures, and a day from before them", async () => {
+    const d = entry();
+    expect(d.tools.create_design.refused).toBe(1);
+    expect((await call("POST", "/v1/ingest", batch(ID, [d]))).status).toBe(200);
+    const s = await (await call("GET", "/v1/stats", undefined, owner)).json();
+    expect(s.tools.create_design.fail).toBe(1);
+    expect(s.tools.create_design.refused).toBe(1);
+    const old = entry(2);
+    for (const t of Object.values(old.tools)) delete t.refused;
+    expect(() => validateDay(old)).not.toThrow();
+    const bad = entry(3);
+    bad.tools.create_design.refused = "two";
+    expect(() => validateDay(bad)).toThrow();
   });
 });

@@ -12,6 +12,11 @@
 
 ### Statistics
 
+- Only a released Form Studio sends statistics or the daily count. A copy run from the source, a worktree, a test, CI or an app built on a developer's computer never does (the app is stamped as a release only when it is built from its release tag), and a released app never sends lines such a copy wrote in the same data folder. A test's own stand-in agent ("fake") is never logged, and the statistics service refuses it; rows test copies sent before stay stored but are left out of the dashboard, the tuning pack and the growth pages, and the Usage page says how many.
+- A tool call the engine refused with what to change (a preflight error, a complex brief without a plan, a design's own error) is counted as refused, apart from a real failure. Until now both counted as failed; the dashboard shows failed and refused side by side.
+- Problem reports from the packaged app keep Form Studio's own frames. Every frame was dropped there (the bundle names its files relative to itself), so a problem such as the interface AttributeError in 1.0.1 arrived with no stack.
+- Asking about a pipeline job that was already cleared no longer fails with a KeyError: get_job stays on the last job it knows, and create_design returns its design with a note to run the pipeline again.
+
 - The statistics dashboard names Settings pages as 1.1 does (Settings › Agents, Modules, Updates & network…), counting the page ids of earlier versions with the page that holds them now, and the Health page sets error classes side by side for the newest versions. A new Statistics snapshot workflow, run by hand, files the numbers for a bug pass in the private operations repository; its log prints nothing but "written".
 
 ### Tests

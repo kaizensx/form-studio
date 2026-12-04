@@ -66,6 +66,9 @@ MODEL_PATTERN = (
     r")$")
 MODEL_RE = re.compile(MODEL_PATTERN)
 AGENT_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+# Agents that only tests and journeys use (form/app/uitest.py's "fake" adapter): never logged, never sent; the Worker
+# refuses them too (services/telemetry/src/index.js SYNTHETIC_AGENTS)
+SYNTHETIC_AGENTS = ("fake", "test", "uitest", "mock", "dummy")
 TOPIC_RE = re.compile(r"^[a-z][a-z0-9_-]{0,47}$")
 KEY_RE = re.compile(r"^[0-9a-f]{12}$")
 PERSON = ("you", "user", "cli", "app", "person")
@@ -479,6 +482,7 @@ def clean_model(agent, model, effort) -> dict:
     list. Anything else is dropped."""
     a = str(agent or "").strip().lower()
     a = "custom" if a.startswith("custom-") or a == "custom" else a
+    a = "" if a in SYNTHETIC_AGENTS else a
     ef = str(effort or "").lower() or "default"
     return {"agent": a if AGENT_RE.match(a) else "", "model": model_id(model),
             "effort": ef if ef in EFFORTS else "default"}
@@ -486,6 +490,8 @@ def clean_model(agent, model, effort) -> dict:
 
 @_quiet
 def on_chat(pid: str | None, agent, model, effort, cost_usd=None, tokens=None, st=None) -> None:
+    if str(agent or "").strip().lower() in SYNTHETIC_AGENTS:   # a test's own agent: not a run anyone made
+        return
     data = _data(st)
     mf = clean_model(agent, model, effort)
     k, part = "", "other"
