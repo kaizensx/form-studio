@@ -820,6 +820,13 @@ def _headline(rep, tol):
     else:
         what = f"0% editable (an exact copy of the mesh as a solid, no dimensions), {h:.4g} mm from the mesh"
     what += f"; {res['brep_pct']:g}% of the surface is real CAD faces"
+    frozen = float(res.get("frozen_area_pct") or 0.0)
+    if n and frozen > 25.0:
+        # most of the surface is the mesh itself: say that first, so "editable" is not read as "made of features"
+        what = (f"{frozen:g}% of the surface is still the mesh (frozen facets), not features; " + what)
+        res["remodel_hint"] = ("For real features over the whole surface, rebuild it by hand: analyze_reference gives "
+                               "the section_stack (loft rows, the top surface, the rim) for a tapered or sculpted "
+                               "body, then compare_to_reference.")
     nz = (rep.get("input") or {}).get("noise") or {}
     if nz.get("noisy"):
         res["scan_noise_mm"] = nz["noise_mm"]

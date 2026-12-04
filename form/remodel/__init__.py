@@ -25,4 +25,4 @@ Evidence class: computed (measured on the mesh as given; the mesh's own chord er
 """
 from __future__ import annotations
 
-VERSION = 2          # part of every cached analysis's name: change what is measured, change this
+VERSION = 3          # part of every cached analysis's name: change what is measured, change this

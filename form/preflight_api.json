@@ -4858,6 +4858,19 @@
 "pos": 2
 }
 },
+"loft_wires": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"wires",
+"ruled",
+"max_degree",
+"breaks"
+],
+"pos": 4
+}
+},
 "made_by": {
 "kind": "function",
 "sig": {
@@ -5466,6 +5479,18 @@
 "pos": 6
 }
 },
+"section_wire": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"row",
+"on",
+"lift"
+],
+"pos": 3
+}
+},
 "shaft_limits": {
 "kind": "function",
 "sig": {
@@ -5620,6 +5645,9 @@
 "pos": 7
 }
 },
+"stackloft": {
+"kind": "module"
+},
 "structure": {
 "kind": "module"
 },
@@ -5689,6 +5717,18 @@
 "pos": 6
 }
 },
+"surface_height": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"top",
+"u",
+"v"
+],
+"pos": 3
+}
+},
 "surface_point": {
 "kind": "function",
 "sig": {
@@ -5730,6 +5770,17 @@
 "both"
 ],
 "pos": 3
+}
+},
+"top_cutter": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"top",
+"size"
+],
+"pos": 2
 }
 },
 "two_view_cutter": {
