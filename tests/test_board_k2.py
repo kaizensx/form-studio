@@ -666,6 +666,7 @@ class OnFiles(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         os.environ["FORM_DATA"] = TMP
+        cls.old_cli = os.environ.get("FORM_KICAD_CLI")      # put back after: a later test may use the person's KiCad
         os.environ["FORM_KICAD_CLI"] = str(Path(TMP) / "no-such-kicad-cli")
         from form import config
         from form.studio import Studio
@@ -673,7 +674,10 @@ class OnFiles(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        os.environ.pop("FORM_KICAD_CLI", None)
+        if cls.old_cli is None:
+            os.environ.pop("FORM_KICAD_CLI", None)
+        else:
+            os.environ["FORM_KICAD_CLI"] = cls.old_cli
         cls.st.kernel.stop()
 
     def test_route_writes_beside_and_says_who_checked(self):

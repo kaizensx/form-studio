@@ -167,9 +167,12 @@ Form Studio's own short list, not the Board module's full matrix.
 **Editing.** Operations in order, all or nothing: `place` (the library symbol is copied into the file, as the format
 expects; `extends` is resolved), `net` (a label on each pin), `connect` (a wire; refused when it would run over another
 pin), `wire`, `label`, `power`, `junction`, `no_connect`, `set`, `remove`, `annotate`. Symbols come from the
-`.kicad_sym` libraries on the person's computer: the Board module's standard folders where it is installed, `[cad]
-kicad_symbols`, or `libraries=[...]`. A symbol is found by its block in the file, so a large library costs only the
-symbol asked for. Nothing is downloaded.
+`.kicad_sym` libraries on the person's computer: `[cad] kicad_symbols` (or `$FORM_KICAD_SYMBOLS`), then the libraries
+beside the KiCad the board flow runs (the copy `form install kicad` put in the modules folder, else the person's
+own: `KiCad.app/Contents/SharedSupport` on macOS, `share/kicad` beside `bin/kicad-cli` on Windows and Linux), then
+KiCad's own `KICAD<n>_SYMBOL_DIR` and the folders its installers use, or `libraries=[...]`. Footprints are found the
+same way. A symbol is found by its block in the file, so a large library costs only the symbol asked for. Nothing is
+downloaded.
 
 **To a board.** `to_board` makes a new `.kicad_pcb` from the netlist: each part's footprint is read from the
 person's `.pretty` folders and its pads are given their nets. A part whose footprint is not named or not found is

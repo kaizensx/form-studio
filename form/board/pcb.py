@@ -527,26 +527,80 @@ def add_keepout(doc: Pcb, polygon: list, layers=("F.Cu", "B.Cu"), tracks: bool =
                      [S("polygon"), [S("pts"), *[[S("xy"), sym(float(x)), sym(float(y))] for x, y in polygon]]]])
 
 
-# ---- the person's KiCad footprint libraries ----------------------------------------------------------------------------
-def library_dirs(cfg: dict | None, kind: str) -> list[Path]:
-    """Where KiCad's standard libraries are on this computer (kind: "symbols" or "footprints"): [cad].kicad_<kind>,
-    $FORM_KICAD_<KIND>, KiCad's own KICAD<n>_<KIND>_DIR, and the folders KiCad's installers use. Only folders that
-    exist are returned; nothing is downloaded."""
+# ---- KiCad's standard libraries ---------------------------------------------------------------------------------------
+def share_dirs(exe: str | Path | None, kind: str) -> list[Path]:
+    """Where a KiCad installation keeps its standard libraries (kind: "symbols" or "footprints"), from the path of its
+    kicad-cli. Every KiCad layout keeps them next to the program:
+
+        macOS      KiCad.app/Contents/MacOS/kicad-cli        KiCad.app/Contents/SharedSupport/<kind>
+        Windows    <root>/bin/kicad-cli.exe                  <root>/share/kicad/<kind>
+        Linux      <prefix>/bin/kicad-cli (/usr, /usr/local,  <prefix>/share/kicad/<kind>
+                   a Flatpak's files/, an AppImage's usr/)
+
+    Both the path as given and, when it is a link (Homebrew's or a package manager's), the file it points to are
+    tried. Only the folders are named here; the caller keeps the ones that exist."""
+    if not exe:
+        return []
+    out: list[Path] = []
+    paths = [Path(exe)]
+    try:
+        r = Path(exe).resolve()
+        if r != Path(exe):
+            paths.append(r)
+    except OSError:
+        pass
+    for x in paths:
+        parts = x.parts
+        if "Contents" in parts and any(q.endswith(".app") for q in parts):
+            i = max(n for n, q in enumerate(parts) if q.endswith(".app"))
+            out.append(Path(*parts[:i + 1]) / "Contents" / "SharedSupport" / kind)
+        prefix = x.parent.parent                           # <root>/bin/kicad-cli
+        out.append(prefix / "share" / "kicad" / kind)
+    return list(dict.fromkeys(out))
+
+
+def _install_places(kind: str) -> list[str]:
+    """The folders KiCad's own installers use for the standard libraries, newest first."""
     import glob
     import os
     import sys
-    env = "SYMBOL" if kind == "symbols" else "FOOTPRINT"
-    cand = [((cfg or {}).get("cad") or {}).get(f"kicad_{kind}", ""), os.environ.get(f"FORM_KICAD_{kind.upper()}", "")]
-    cand += [os.environ.get(f"KICAD{n}_{env}_DIR", "") for n in (10, 9, 8, 7, 6)]
     if sys.platform == "darwin":
-        for app in ["/Applications/KiCad/KiCad.app"] + sorted(glob.glob("/Applications/KiCad*/KiCad.app")):
-            cand.append(f"{app}/Contents/SharedSupport/{kind}")
-    elif sys.platform.startswith("win"):
-        pf = os.environ.get("ProgramFiles", r"C:\Program Files")
-        cand += [str(Path(r) / "share" / "kicad" / kind) for r in sorted(glob.glob(str(Path(pf) / "KiCad" / "*")), reverse=True)]
-    else:
-        cand += [f"/usr/share/kicad/{kind}", f"/usr/local/share/kicad/{kind}",
-                 f"/var/lib/flatpak/app/org.kicad.KiCad/current/active/files/share/kicad/{kind}"]
+        apps = ["/Applications/KiCad/KiCad.app"] + sorted(glob.glob("/Applications/KiCad*/KiCad.app"), reverse=True) + \
+            sorted(glob.glob("/Applications/KiCad*.app"), reverse=True) + \
+            sorted(glob.glob(str(Path.home() / "Applications" / "KiCad*" / "KiCad.app")), reverse=True)
+        return [f"{a}/Contents/SharedSupport/{kind}" for a in apps]
+    if sys.platform.startswith("win"):
+        roots = []
+        for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramW6432", ""),
+                     str(Path(os.environ.get("LOCALAPPDATA", "")) / "Programs") if os.environ.get("LOCALAPPDATA") else ""):
+            if base:
+                roots += sorted(glob.glob(str(Path(base) / "KiCad" / "*")), reverse=True)
+        return [str(Path(r) / "share" / "kicad" / kind) for r in roots]
+    home = Path.home()
+    return [f"/usr/share/kicad/{kind}", f"/usr/local/share/kicad/{kind}",
+            f"/var/lib/flatpak/app/org.kicad.KiCad/current/active/files/share/kicad/{kind}",
+            str(home / f".local/share/flatpak/app/org.kicad.KiCad/current/active/files/share/kicad/{kind}"),
+            f"/snap/kicad/current/usr/share/kicad/{kind}"]
+
+
+def library_dirs(cfg: dict | None, kind: str) -> list[Path]:
+    """Where KiCad's standard libraries are on this computer (kind: "symbols" or "footprints"), in this order:
+    [cad].kicad_<kind>; $FORM_KICAD_<KIND>; the libraries of the KiCad the board flow runs (Form Studio's own copy in
+    its modules folder when it is installed, else the person's kicad-cli: form/board/kicad_cli.find); KiCad's own
+    KICAD<n>_<KIND>_DIR; the person's own KiCad when Form Studio's copy is the one in use; and the folders KiCad's
+    installers use on macOS, Windows and Linux. Only folders that exist are returned; nothing is downloaded."""
+    import os
+    env = "SYMBOL" if kind == "symbols" else "FOOTPRINT"
+    cand: list = [((cfg or {}).get("cad") or {}).get(f"kicad_{kind}", ""), os.environ.get(f"FORM_KICAD_{kind.upper()}", "")]
+    try:
+        from . import kicad_cli
+        from ..modules import apps
+        cand += [str(d) for d in share_dirs(kicad_cli.find(cfg), kind)]
+        cand += [str(d) for d in share_dirs(apps.own_copy("kicad", cfg, kicad_cli.find), kind)]
+    except Exception:                                   # noqa: BLE001 - a finder that cannot run: the usual places remain
+        pass
+    cand += [os.environ.get(f"KICAD{n}_{env}_DIR", "") for n in (10, 9, 8, 7, 6)]
+    cand += _install_places(kind)
     out = []
     for c in cand:
         for part in str(c).split(os.pathsep) if c else []:
