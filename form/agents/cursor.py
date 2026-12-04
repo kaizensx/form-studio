@@ -105,8 +105,15 @@ class Cursor(Adapter):
     def executable(self, cfg):
         from .base import find_cli
         c = cfg.get("chat", {})
-        return find_cli(c.get("cursor_cli") or "cursor-agent", self.win_dirs) or (None if c.get("cursor_cli") else find_cli("agent")
-                                                                      if _is_cursor_agent(find_cli("agent")) else None)
+        if c.get("cursor_cli"):
+            return find_cli(c["cursor_cli"], self.win_dirs)
+        # Cursor's Windows installer puts agent.cmd in %LOCALAPPDATA%\cursor-agent (no cursor-agent.cmd there): look for
+        # it in the same folders, and take an `agent` from PATH only when it is Cursor's
+        found = find_cli("cursor-agent", self.win_dirs)
+        if found:
+            return found
+        agent = find_cli("agent", self.win_dirs)
+        return agent if _is_cursor_agent(agent) else None
 
     def signin(self, cfg, exe):
         if os.environ.get("CURSOR_API_KEY"):

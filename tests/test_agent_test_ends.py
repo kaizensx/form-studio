@@ -87,6 +87,17 @@ class WindowsSearch(unittest.TestCase):
             exe = self.put(*parts)
             self.assertEqual(self.find(ad.cli, ad.win_dirs), exe, aid)
 
+    def test_cursors_windows_installer_puts_agent_cmd(self):
+        # Cursor's native installer (irm 'https://cursor.com/install?win32=true' | iex) writes
+        # %LOCALAPPDATA%\cursor-agent\agent.cmd and no cursor-agent.cmd (forum.cursor.com, 2026)
+        from form.agents.cursor import _is_cursor_agent
+        exe = self.put(self.env["LOCALAPPDATA"], "cursor-agent", "agent.cmd")
+        ad = ADAPTERS["cursor"]
+        self.assertIsNone(self.find("cursor-agent", ad.win_dirs))
+        got = self.find("agent", ad.win_dirs)
+        self.assertEqual(got, exe)
+        self.assertTrue(_is_cursor_agent(got))
+
     def test_nothing_found_is_none_and_a_set_path_is_not_searched_for(self):
         self.assertIsNone(self.find("qwen", ADAPTERS["qwen"].win_dirs))
         self.put(self.env["APPDATA"], "npm", "qwen.cmd")
