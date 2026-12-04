@@ -243,7 +243,8 @@ def _fake_adapter(script: Path, data: Path):
             return [{"id": "default", "label": "Default", "note": ""}, {"id": "small", "label": "Small", "note": ""}]
 
         def command(self, run, exe):
-            return [exe, str(script), str(data), run.session or "-", run.model, run.message]
+            run.stdin = run.message        # on stdin, as the real CLIs get it: Windows refuses a long command line
+            return [exe, str(script), str(data), run.session or "-", run.model, "-"]
 
         def explain(self, error):          # the stand-in speaks Claude Code's stream: its failures read the same way
             from ..agents.claude import Claude

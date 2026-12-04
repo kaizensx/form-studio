@@ -16,6 +16,7 @@ that leave the design (New, Home, another design) are pressed and the design ope
 import json
 import os
 
+from form.app.uitest import UIError
 from _lib import open_project, printing_on, tool, toasts_gone, wait_job
 from frame_fit import picture
 from assembly_chain import SOURCE as CHAIN
@@ -223,7 +224,13 @@ def do_strength_setup(ui, name, pid):
             continue
         press(ui, f"{name} · setup", "Pick a held face", lambda: ui.click("strengthPickHeld"))
         n0 = len(ui.find_all(name="strengthHeld"))
-        spots = ui.js(SPOTS)
+        # the part answers picks once it is drawn and settled in the view; on a slow runner (Linux, 12-03) the first
+        # look found no face, so it is looked for until two faces are found, as a person waits to see the part
+        try:
+            spots = ui.wait_until(lambda: (lambda s: s if len(s) >= 2 else None)(ui.js(SPOTS) or []), 10,
+                                  "two faces of the part on screen")
+        except UIError:
+            spots = ui.js(SPOTS) or []
         if len(spots) < 2:
             FAIL.append(f"{name}: no two faces of the part found on screen")
             continue

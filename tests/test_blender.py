@@ -142,6 +142,28 @@ class Running(unittest.TestCase):
         self.assertIn("did not finish within 2 s", str(cm.exception))
         self.assertIn("warming up", cm.exception.log)
 
+    @unittest.skipIf(os.name == "nt", "the stand-in Blender is a POSIX shell script")
+    def test_timeout_stops_what_blender_started(self):
+        # A launcher script (snap, a distro wrapper) that does not exec: its child holds the output pipe. Killing the
+        # script alone left the render waiting for that child, far past the time limit.
+        child = self.tmp / "child.pid"
+        app = self.tmp / "wrapped-blender"
+        app.write_text(f"#!/bin/sh\nsleep 60 & echo $! > '{child}'\necho started\nsleep 60\n", encoding="utf-8")
+        app.chmod(0o755)
+        t0 = time.time()
+        with self.assertRaises(bl.BlenderFailed):
+            bl.run_job(str(app), self.job, self.tmp / "job.json", timeout=1.5)
+        self.assertLess(time.time() - t0, 15)
+        pid = int(child.read_text(encoding="utf-8"))
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+        else:
+            self.fail("the child Blender started still runs")
+
     def test_failure_reports_the_log_tail(self):
         app = fake_blender(self.tmp, "print('Error: no such operator', flush=True)\n"
                                      "print('FORM_RESULT ' + json.dumps({'ok': False, 'error': 'boom'}))\nsys.exit(3)\n")

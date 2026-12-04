@@ -191,7 +191,10 @@ class Sending(Env):
         usage_log.record("tool", data_dir=self.data, t=t, name=name, ms=1500, solids=3, faces=420)
 
     def test_hourly_sends_today_so_far_with_only_the_hourly_kinds(self):
-        now = time.time()
+        # noon (UTC, the days' clock) of today: the test steps two hours on, and from 22:00 on that was tomorrow,
+        # where yesterday's "today" is a finished day to send (macOS runner at 23:17 UTC, 12-03)
+        t = time.time()
+        now = t - t % 86400 + 12 * 3600
         self.share(usage_log.day_of(now - 2 * 86400))
         self.log(now - 86400)
         self.log(now - 5)

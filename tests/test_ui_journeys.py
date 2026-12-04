@@ -91,7 +91,7 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
     # when it ends; FORM_UI_KEEP=1 keeps it and says where
     keep = os.environ.get("FORM_UI_KEEP") == "1"
     with (contextlib.nullcontext(tempfile.mkdtemp(prefix="form-ui-")) if keep
-          else tempfile.TemporaryDirectory(prefix="form-ui-")) as tmp:
+          else tempfile.TemporaryDirectory(prefix="form-ui-", ignore_cleanup_errors=True)) as tmp:
         data = Path(tmp) / "data"
         data.mkdir()
         (Path(tmp) / "tmp").mkdir()
@@ -131,9 +131,49 @@ def run_journey(script: str, size: str = "1440x900", env_extra: dict | None = No
         if keep:
             out += f"\nKept the journey's folder: {tmp}"
         else:
-            fsutil.rmtree(data, 20)          # retried: on Windows a folder frees a moment after the last process in it ends
-            fsutil.rmtree(Path(tmp) / "tmp", 20)
+            held = []
+            for folder in (data, Path(tmp) / "tmp"):
+                try:
+                    fsutil.rmtree(folder, 20)    # retried: on Windows a folder frees a moment after the last process in it ends
+                except OSError as e:
+                    held.append(f"{folder}: {e}")
+            if held:
+                # a process the app started outlived it and keeps working in the journey's folder: a failure of its
+                # own, said with the journey's output and what holds the folder (it raised before, and the output of
+                # a 40-minute journey was lost: every_action on Windows, 12-03)
+                rc = rc or 1
+                out = (_compact(out)[-4000:] + "\nThe journey's folder was still in use 20 s after the app ended:\n  "
+                       + "\n  ".join(held) + _holders(tmp))
         return rc, _compact(out)[-6000:]
+
+
+def _holders(folder) -> str:
+    """The processes whose working folder, open files or command line are inside `folder` (psutil, when installed)."""
+    try:
+        import psutil
+    except ImportError:
+        return "\n  (install psutil to see which process holds it)"
+    root, lines = os.path.normcase(os.path.realpath(folder)), []
+    for p in psutil.process_iter(["pid", "name", "cmdline"]):
+        try:
+            where = []
+            try:
+                if os.path.normcase(os.path.realpath(p.cwd())).startswith(root):
+                    where.append("working folder")
+            except (psutil.Error, OSError):
+                pass
+            try:
+                if any(os.path.normcase(os.path.realpath(f.path)).startswith(root) for f in p.open_files()):
+                    where.append("open files")
+            except (psutil.Error, OSError):
+                pass
+            if any(root in os.path.normcase(a) for a in (p.info.get("cmdline") or [])):
+                where.append("command line")
+            if where:
+                lines.append(f"pid {p.pid} {p.info.get('name')} ({', '.join(where)}): {' '.join(p.info.get('cmdline') or [])[:300]}")
+        except psutil.Error:
+            continue
+    return ("\n  held by:\n    " + "\n    ".join(lines)) if lines else "\n  no process found holding it"
 
 
 @unittest.skipIf(_why_not(), _why_not())

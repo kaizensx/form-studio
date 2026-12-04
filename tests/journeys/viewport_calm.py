@@ -262,6 +262,9 @@ def _reveal(ui, start, what):
         gone = head + gone
     first = next(i for i, x in enumerate(sm.samples) if x["x"] and x["x"][1])
     clay = [x["clay"] for x in sm.samples[first:]]
+    # the plate in the last frame before the build-up began (a new design: empty); where frames are slow the first
+    # frame of the build-up already shows its first feature whole
+    S["plate_before"] = sm.samples[first - 1]["clay"] if first > 0 else None
     peak = 0
     for i, c in enumerate(clay):
         ui.check(c >= 0.7 * peak - 6, f"the part only grows {what}: clay pixels {peak} → {c} at sample {i}")
@@ -284,7 +287,11 @@ def journey_build_grows_in_order(ui):
     want = [f for f in feats if f in drawn] + [f for f in drawn if f not in feats]
     ui.check(len(want) >= 2, f"the design has several features: {want}")
     ui.eq(order, want, "features are revealed in build order")
-    ui.check(clay[-1] > 40 and clay[-1] >= 1.5 * max(1, clay[0]), f"the part grew from little to whole: {clay[0]} → {clay[-1]}")
+    # from the empty plate, not from the build-up's first sampled frame: on a runner drawing in software that frame
+    # already held the body, most of this part (208 of 305 clay pixels, Linux 12-03), and the order is held above
+    start = S["plate_before"] if S.get("plate_before") is not None else clay[0]
+    ui.check(clay[-1] > 40 and clay[-1] >= 1.5 * max(1, start),
+             f"the part grew from little to whole: {start} on the plate before, {clay[0]} in the first frame, {clay[-1]} at the end")
     ui.shot("viewport-calm-built")
 
 

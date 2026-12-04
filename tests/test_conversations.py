@@ -36,7 +36,8 @@ class Fake(Adapter):
 
     def command(self, run: Run, exe: str):
         self.runs.append(run)
-        return [exe, str(FAKE), str(self.data), run.session or "-", run.model, run.message]
+        run.stdin = run.message          # on stdin, as the real CLIs get it: Windows refuses a long command line
+        return [exe, str(FAKE), str(self.data), run.session or "-", run.model, "-"]
 
     def run_env(self, run: Run):             # the stand-in plays the MCP server too: it links the designs it makes
         c = (run.mcp.get("env") or {}).get("FORM_CONVERSATION")

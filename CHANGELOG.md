@@ -77,6 +77,8 @@
 - **Gemini hints name a place that is always there.** They pointed to "Connect an agent", which Settings shows only while no agent works; they now point to Chat here: agent apps on this computer › Antigravity CLI.
 - **FORM_CONFIG may name a folder.** A folder ended in a raw IsADirectoryError; it now means the `studio.toml` inside it.
 - **Small corrections.** `form update --help` no longer says it never installs (`--install` does); the README no longer promises rollback for a copy installed with the Windows setup; "new in version 1.1", the "Latest preview" support row, the old Engines & software page name and a dated modules-index example are gone; two skills no longer write the design's `appearance` method as if it were a tool; the plugin manifest carries Form Studio's version and name.
+- **Stop ends everything the agent started, on Windows.** Stopping a message, or quitting Form Studio, ended the agent but left its Form Studio tool server and CAD worker running in the conversation's folder, so the conversation could not be deleted until they finished. The agent now goes with everything it started.
+- **A render that runs too long stops on time.** When Blender hit the render's time limit, only Blender itself was stopped; a launcher script or a program Blender started kept running, and the render waited for it well past the limit. Now everything Blender started is stopped at the limit.
 
 ## 1.0.3 (2026-12-03)
 
