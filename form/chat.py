@@ -34,6 +34,7 @@ from .agents import providers as providers_mod
 from .agents.models import Learned, Recent
 from .agents.base import CommandTooLong, Parser, Run, check_command_line, feed_stdin, own_group, stop_tree, short as _short  # noqa: F401  (_short: kept for callers of the old name)
 from . import cite
+from . import reply as reply_mod
 from . import verdict as verdict_mod
 from .conversations import ConversationError, Conversations, run_cost
 
@@ -70,9 +71,11 @@ workflow and the rules.
   Sketches drawn in Form Studio come with their geometry as JSON, which wins over the picture.
 - Ask with ask_user (with choices; kind="confirm" before replacing or deleting their design), or for a dimension the
   ask-measurement tool (it updates the design with how it was measured).
-- Before your reply ends: verify(project). Form Studio reads its done answer and asks you once to state every open
-  item you left out. Reply briefly: what you made, the key numbers, what is assumed, what is open. Releases are
-  approved by the person in the Make tab. Then call suggest_replies once with up to three next steps.
+- Before your reply ends: verify(project). Then write the answer as text; it is what the person reads: what you made
+  or changed, the key numbers (sizes, the revision, measured results), the files, what is assumed, and every open item
+  verify names, in words (the check, its measured value and its limit). Form Studio adds any open item you leave out
+  under "Still open". Releases are approved by the person in the Make tab. Last, optionally, suggest_replies with up
+  to three next steps: buttons never replace the answer; write nothing after that call.
 - {printing}
 Current project on the page: {project}.
 """
@@ -575,8 +578,14 @@ class ChatJob:
         self.fails: dict = {}
         self.open: dict = {}                   # {project: [open items]} from the latest done answer (form/done.py)
         self.said_since: dict = {}
-        self.gated = False
+        self.gated = False                     # the one continuation of this message was sent
         self.gating = False
+        self.rev_of: dict = {}                 # {project: the revision its latest report was about}: older ones are stale
+        self.facts: dict = {}                  # {project: name, head, checks, proof, files} from the latest digest
+        self.closed = False                    # the reply hook ran for this agent run (form/reply.py)
+        self.pending = ""                      # the continuation the reply hook asked for, sent when the run ends
+        self.open_said = False                 # the "Still open" section was appended to this message's answer
+        self.after_buttons = False             # suggest_replies ran in this agent run: a line about them is not the reply
         self.bare = False                      # the message is a continue prompt: no purpose, note or attachments again
         self.net_waited = 0.0                  # seconds this message has waited for the network (NET_WAIT_MAX_S)
         self.net_error = ""                    # the network error that ended the last run, while it waits
@@ -1102,7 +1111,7 @@ class Chat:
             for e in self.store.events(job.conversation)[:-1]:
                 if e.get("t") == "user" and not e.get("resume"):
                     lines.append("User: " + str(e.get("text", "")))
-                elif e.get("t") == "text":
+                elif e.get("t") == "text" and not e.get("stub"):
                     lines.append("Assistant: " + str(e.get("text", "")))
             recap = "\n".join(lines)[-RECAP_CHARS:]
             try:
@@ -1563,6 +1572,8 @@ class Chat:
                     ev["label"] = adapter.model_label(ev["model"])
             elif t == "tool":
                 job.steps += 1
+                if reply_mod.bare(ev.get("name", "")) == "suggest_replies":
+                    job.after_buttons = True
                 job.tools[ev.get("id")] = ev.get("name", "")
                 job.call_started[ev.get("id")] = time.time()
                 job.inputs[ev.get("id")] = ev.get("input", "")
@@ -1642,6 +1653,9 @@ class Chat:
                         rows = []
                     if rows:
                         ev["cite_rows"] = rows
+                if not err and not failed:
+                    self._close_reply(job)          # the answer is there, and what it left open is said, before the end
+                job.after_buttons = False
                 self._add(job, ev)
                 job.cost = job.events[-1].get("cost_usd")       # the run's own spend, worked out by the store
                 from . import usage_signal                     # agent, model, effort, cost (form/usage_signal.py)
@@ -1683,20 +1697,36 @@ class Chat:
                     self.recent.use(job.agent, used)
                 continue
             if t == "text":
-                for pid in job.said_since:
-                    job.said_since[pid] += "\n" + str(ev.get("text", ""))
+                if job.gating:                      # a continuation never says again what this message said
+                    said = [str(e.get("text", "")) for e in job.events if e.get("t") == "text" and not e.get("stub")]
+                    new = reply_mod.fresh(str(ev.get("text", "")), said)
+                    if not new:
+                        continue
+                    ev = dict(ev, text=new)
+                if job.after_buttons and self._gate_on() and reply_mod.closing(str(ev.get("text", ""))):
+                    ev = dict(ev, stub=True)        # "I've added buttons below": kept for the record, never the reply
+                else:
+                    for pid in job.said_since:
+                        job.said_since[pid] += "\n" + str(ev.get("text", ""))
             self._add(job, ev)
 
     # ---- end-of-run gate ---------------------------------------------------------------------------------------
+    def _gate_on(self) -> bool:
+        return bool(self.cfg.get("chat", {}).get("fail_gate", True))
+
     def _note_verdicts(self, job: ChatJob, ev: dict, full: str) -> None:
         """A tool result that reports checks: remember each design's FAIL rows (the latest report wins, so a fix
-        clears them) and start listening for the agent to report them. A result that says whether the design is done
-        (get_project, verify, every build: form/done.py) also gives its open items; a result that came back lost or
-        cut short is one more open item."""
+        clears them), the revision they are about (a report of an earlier revision never gates the head's reply), and
+        start listening for the agent to report them. A result that says whether the design is done (get_project,
+        verify, every build: form/done.py) also gives its open items, FAIL rows included; done=true clears them all. A
+        result that came back lost or cut short is one more open item."""
         if not ev.get("ok"):
             return
+        objs = verdict_mod._objects(full)
+        self._remember_facts(job, objs)
         for rep in verdict_mod.fails(full):
             pid = rep["project"] or job.project or ""
+            job.rev_of[pid] = rep.get("head") if rep.get("head") is not None else self._head(pid)
             if rep["rows"]:
                 job.fails[pid] = rep["rows"]
                 job.said_since[pid] = ""
@@ -1705,15 +1735,24 @@ class Chat:
                 job.fails.pop(pid, None)
                 if pid not in job.open:
                     job.said_since.pop(pid, None)
+
         def answers(o, depth=0):                       # every {done, open} in the result, nested ones too
             if isinstance(o, dict) and depth < 4:
                 if isinstance(o.get("done"), bool) and isinstance(o.get("open"), list):
                     yield o
                 for x in o.values():
                     yield from answers(x, depth + 1)
-        for obj in [a for o in verdict_mod._objects(full) for a in answers(o)]:
+        for obj in [a for o in objs for a in answers(o)]:
             pid = obj.get("project") if isinstance(obj.get("project"), str) else (job.project or "")
+            rev = verdict_mod._rev(obj)
+            job.rev_of[pid] = rev if rev is not None else self._head(pid)
             items = [o for o in obj["open"] if isinstance(o, dict) and o.get("kind") not in ("fail", None)]
+            fails = [str(o.get("text")) for o in obj["open"] if isinstance(o, dict) and o.get("kind") == "fail"]
+            if obj["done"]:                            # the server's answer for this revision: nothing is open
+                job.fails.pop(pid, None)
+            elif fails and not job.fails.get(pid):
+                job.fails[pid] = fails
+                job.said_since[pid] = ""
             if items:                                  # FAIL rows are job.fails; the rest of what is open is here
                 job.open[pid] = items
                 job.said_since[pid] = ""
@@ -1728,43 +1767,131 @@ class Chat:
                 {"kind": "lost", "text": f"the result of {name.split('__')[-1]} was cut short or lost",
                  "do": "read get_project or verify(project) for the whole state"}]
             job.said_since[pid] = ""
+            job.rev_of.pop(pid, None)                   # a lost result is open whatever the revision
+
+    def _remember_facts(self, job: ChatJob, objs: list) -> None:
+        """What a digest-like result says about a design (its name, head, checks, proof and files), for an answer
+        composed from the turn's results when the agent gives none (form/reply.compose)."""
+        for o in objs:
+            if not isinstance(o, dict):
+                continue
+            o = o if isinstance(o.get("project"), str) else (o.get("project") if isinstance(o.get("project"), dict) else {})
+            pid = o.get("project")
+            if not isinstance(pid, str) or not isinstance(o.get("head"), int):
+                continue
+            f = job.facts.setdefault(pid, {"project": pid})
+            f["head"] = o["head"]
+            if o.get("name"):
+                f["name"] = o["name"]
+            checks = [str(c) for c in o.get("checks") or []]
+            tally = next((c for c in checks if re.fullmatch(r"\d+ of \d+ passed", c)), None)
+            if checks:
+                rows = [c for c in checks if c != tally]
+                f["checks"] = (tally or f"{sum(1 for c in rows if c.startswith('PASS'))} of {len(rows)} passed") + (
+                    "; not passing: " + "; ".join(re.sub(r"\s*\[[^\]]*\]\s*$", "", re.sub(r"^(FAIL|WARN)\s+", "", c))
+                                                  for c in rows if not c.startswith(("PASS", "N/A"))) if any(
+                        not c.startswith(("PASS", "N/A")) for c in rows) else "")
+            proof = o.get("proof")
+            if isinstance(proof, dict) and proof.get("summary"):
+                f["proof"] = str(proof["summary"])
+            files = o.get("files") if isinstance(o.get("files"), dict) else (
+                {"step": o["step"]} if isinstance(o.get("step"), str) else None)
+            if files:
+                f["files"] = {k: str(v) for k, v in files.items() if k in ("step", "stl", "3mf", "gcode", "dxf", "pdf")}
+
+    def _refresh(self, job: ChatJob, pid: str) -> bool:
+        """The report job holds for pid is about an earlier revision: read the server's done answer for the head
+        (form/done.py) instead. False when it cannot be read here (no engine): the stale report is dropped, never
+        named as if it were the head's."""
+        head = self._head(pid)
+        job.fails.pop(pid, None)
+        job.open.pop(pid, None)
+        job.rev_of[pid] = head
+        st = getattr(self, "studio", None)
+        if st is None or head is None:
+            return False
+        try:
+            from . import done as done_mod
+            dn = done_mod.of(st, pid)
+        except Exception:                            # noqa: BLE001 - the gate never invents what it cannot read
+            return False
+        fails = [str(o["text"]) for o in dn["open"] if o.get("kind") == "fail"]
+        rest = [o for o in dn["open"] if o.get("kind") != "fail"]
+        if fails:
+            job.fails[pid] = fails
+        if rest:
+            job.open[pid] = rest
+        return True
 
     def unreported(self, job: ChatJob) -> dict:
-        """{project: [line, ...]}: the FAIL rows and the open items (form/done.py) the agent's reply has not stated
-        since the result that showed them."""
+        """{project: [item in words, ...]}: the FAIL rows and the open items (form/done.py) of each design's head
+        revision that the agent's reply has not stated since the result that showed them. A report about an earlier
+        revision than the head is read again for the head (or dropped): "FAIL c1" of r01 is not open on r03."""
         from . import done as done_mod
         out: dict = {}
         for pid in set(job.fails) | set(job.open):
+            head, seen = self._head(pid), job.rev_of.get(pid)
+            if head is not None and seen is not None and seen != head:
+                self._refresh(job, pid)
             said = job.said_since.get(pid, "")
             rows = job.fails.get(pid) or []
-            lines = [] if verdict_mod.acknowledged(rows, said) else list(rows)
-            lines += [f"{o['kind']}: {o['text']}" for o in job.open.get(pid) or []
-                      if not done_mod.acknowledged(o, said)]
+            lines = [] if verdict_mod.acknowledged(rows, said) else [done_mod.say(r) for r in rows]
+            lines += [done_mod.say(o) for o in job.open.get(pid) or [] if not done_mod.acknowledged(o, said)]
             if lines:
                 out[pid] = lines
         return out
 
-    def _gate(self, job: ChatJob) -> bool:
-        """A reply that ends with FAIL rows or open items (form/done.py: unchecked, unproven, skipped, stale exports,
-        timed out, lost results...) it did not state gets one continuation that asks the agent to fix them or state
-        each; never a second one ([chat] fail_gate = false turns the gate off). It reads the server's done answer,
-        not the word "fail". True when the continuation starts: the caller runs the agent again with job.message."""
-        if job.gated or job.stop_asked or not self.cfg.get("chat", {}).get("fail_gate", True):
-            return False
+    def _close_reply(self, job: ChatJob) -> None:
+        """The end of an agent run (its end event, or the run's exit when the agent sends none): the reply must hold
+        the answer. A reply without one (form/reply.py: nothing after the work, a line about the buttons, a word after
+        the design changed) gets one continuation that asks for it, open items named in words; when that one is a stub
+        too, an answer composed from the turn's results. Open items the answer did not state are appended under
+        "Still open", in words, once: never a second copy, never in place of the answer."""
+        job.closed = True
+        if job.stop_asked or not self._gate_on():
+            return
+        pid = job.project
+        h1 = self._head(pid)
+        moved = h1 is not None and h1 != job.head0
         open_ = self.unreported(job)
-        if not open_:
+        if reply_mod.stub(job.events, moved):
+            if not job.gated:
+                job.pending = reply_mod.ask_answer([f"{p} (design): {x}" if p else x
+                                                     for p, rows in open_.items() for x in rows])
+                return
+            facts = dict(job.facts.get(pid or "") or {"project": pid} if pid else {})
+            if facts and h1 is not None:
+                facts["head"], facts["from"] = h1, job.head0
+            text = reply_mod.compose(facts)
+            if text:
+                self._add(job, {"t": "text", "text": text, "by": "form", "composed": True})
+                for p in job.said_since:
+                    job.said_since[p] += "\n" + text
+                open_ = self.unreported(job)
+        if open_ and not job.open_said:
+            job.open_said = True
+            one = len(open_) == 1
+            items = [x if one else f"{p}: {x}" for p, rows in open_.items() for x in rows]
+            text = reply_mod.still_open(items, self._head(next(iter(open_))) if one else None)
+            self._add(job, {"t": "text", "text": text, "by": "form", "open": open_})
+            for p in job.said_since:
+                job.said_since[p] += "\n" + text
+
+    def _gate(self, job: ChatJob) -> bool:
+        """After an agent run: the reply hook (_close_reply) asked for the answer once (a stub reply), or the agent sent
+        no end event and the hook runs now. True when the continuation starts: the caller runs the agent again with
+        job.message ([chat] fail_gate = false turns it off). Never a second continuation for one message."""
+        if not job.closed:
+            self._close_reply(job)
+        if not job.pending or job.gated or job.stop_asked or not self._gate_on():
+            job.pending = ""
             return False
         job.gated = job.gating = True
-        fails = {pid: [r for r in rows if r in (job.fails.get(pid) or [])] for pid, rows in open_.items()}
-        fails = {k: v for k, v in fails.items() if v}
-        rest = {pid: [r for r in rows if r not in (job.fails.get(pid) or [])] for pid, rows in open_.items()}
-        rest = {k: v for k, v in rest.items() if v}
-        job.message = verdict_mod.continuation(fails, rest)
-        n = sum(len(r) for r in open_.values())
-        self._add(job, {"t": "gate", "fails": fails, **({"open": rest} if rest else {}), "text": job.message,
-                        "note": f"The reply ended with {n} open item{'s' if n != 1 else ''} it did not state; "
-                                "Form Studio asked the agent once to fix or report them."})
-        for pid in open_:                      # what the agent says now is what counts
+        job.message, job.pending = job.pending, ""
+        job.closed = False
+        self._add(job, {"t": "gate", "kind": "answer", "text": job.message,
+                        "note": "The reply ended without its answer; Form Studio asked the agent once to give it."})
+        for pid in job.said_since:             # what the agent says now is what counts
             job.said_since[pid] = ""
         return True
 
@@ -2111,7 +2238,8 @@ def stream(chat: "Chat", job: ChatJob, as_json: bool, interactive: bool) -> int:
                 elif t == "suggest":
                     print("  next: " + " | ".join(ev.get("options", [])), file=sys.stderr, flush=True)
                 elif t == "text":
-                    print(ev["text"][shown_live:] if shown_live else ev["text"], flush=True)
+                    if not ev.get("stub"):          # a line about the reply buttons only: not the reply (form/reply.py)
+                        print(ev["text"][shown_live:] if shown_live else ev["text"], flush=True)
                     shown_live = 0
                 elif t == "tool":
                     print(f"  · {ev['name']} {ev.get('input', '')}", file=sys.stderr, flush=True)

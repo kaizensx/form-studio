@@ -12,7 +12,7 @@ and a motion check's pose names the joint position where it was found.
 """
 from __future__ import annotations
 
-CHECKS_VERSION = 9          # 5: every vertex, every thin region (form/thickness.py); 6: structural walls fail; 7: textured STL volume N/A; 8: "closed" is the surface only, size goes to the conversion check; 9: a row that does not pass reads as the problem (worded)
+CHECKS_VERSION = 10         # 5: every vertex, every thin region (form/thickness.py); 6: structural walls fail; 7: textured STL volume N/A; 8: "closed" is the surface only, size goes to the conversion check; 9: a row that does not pass reads as the problem (worded); 10: a row with a threshold carries it as "limit"
 STRUCTURAL_LINES = 3    # a structural feature's wall under this many nozzle widths fails the Thinnest-wall check
 NA = "N/A"           # a check that cannot run for this kind of design; never counted as a pass
 
@@ -55,7 +55,7 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
         txt = " · ".join(f"{a['label']} {a['modelled']:.3f}" for a in analysis["interface_audit"])
         add("interfaces", "Interfaces as modelled", "PASS" if worst <= 1e-3 else "FAIL", f"Δ {worst:.4f} mm",
             f"Measured on the built solid, not read from parameters: {txt} mm.", "computed",
-            problem="Interfaces differ from their intended size", feature=_fit_feature(recipe))
+            problem="Interfaces differ from their intended size", feature=_fit_feature(recipe), limit="max Δ 0.001 mm")
 
     m = analysis.get("mesh")
     if m:
@@ -141,7 +141,8 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
             if alt:
                 detail += f" It fits lying “{alt[0]['label']}”: change the print orientation in Check."
         add("envelope", "Fits the build volume", "PASS" if fits else "FAIL",
-            f"{size[0]:.1f} × {size[1]:.1f} × {size[2]:.1f} mm", detail, "computed", problem="Too large for the build volume")
+            f"{size[0]:.1f} × {size[1]:.1f} × {size[2]:.1f} mm", detail, "computed", problem="Too large for the build volume",
+            limit=f"max {env[0] - 2 * margin:.0f} × {env[1] - 2 * margin:.0f} × {env[2]:.0f} mm")
 
     thin, nz = analysis.get("thin"), ctx["nozzle"]
     if thin:
@@ -165,7 +166,8 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
             f"Under {2*nz:.1f} mm cannot hold two perimeters on a {nz:g} mm nozzle"
             + (" (nozzle size assumed)." if ctx.get("nozzle_assumed") else ".") + _regions_line(analysis),
             "computed", feature=spot.get("feature"), at=spot.get("at"), to=spot.get("to"),
-            regions=(analysis.get("thin_regions") or {}).get("regions", []))
+            regions=(analysis.get("thin_regions") or {}).get("regions", []),
+            limit=f"min {(STRUCTURAL_LINES if spot is ts else 3) * nz:.2f} mm")
 
     steep = row["steep_mm2"]
     add("overhang", "Unsupported overhangs", "PASS" if steep < 1 else "WARN", f"{steep:.0f} mm²",
@@ -197,7 +199,7 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
             f"Push at the top of the device ({s['push_height_mm']:.0f} mm up) needed to tip the dock backwards. "
             f"Centre of mass sits {s['margin_back_mm']:.0f} mm ahead of the rear edge. {s['model']} "
             + ("Dock mass is an assumed infill fraction until sliced. " if s["dock_mass_assumed"] else "")
-            + "The 1 N threshold (a firm tap) is an assumption.", "model", feature="body")
+            + "The 1 N threshold (a firm tap) is an assumption.", "model", feature="body", limit="min 1 N")
 
     if fit:
         y = fit["yield"]
@@ -206,7 +208,7 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
             f"Expected total gap {fit['expected_gap']:.2f} mm (±{2*fit['sd']:.2f} at 2σ) against a window of "
             f"{fit['window'][0]:.2f}–{fit['window'][1]:.2f} mm. {fit.get('mating_label', 'Device width')} is {fit['sources']['mating']['source']}; "
             f"printer accuracy is {p['source']}" + (f" from {p['n']} measurements" if p["n"] else "") + ".",
-            "model", problem="Fit outside its tolerance window", feature=_fit_feature(recipe))
+            "model", problem="Fit outside its tolerance window", feature=_fit_feature(recipe), limit="min 95%")
     out.extend(analysis.get("assembly") or [])     # interference, clearance, motion, tool access (form/assembly.py)
     # material notes (heat, sunlight, warping, flexible and fibre-filled filament) come from form/materials.py
     return out
@@ -230,7 +232,7 @@ def _model_checks(add, summary, analysis, ctx, mesh):
             add("feature", "Thinnest feature", "PASS" if t >= lim else ("WARN" if t >= lim / 2 else "FAIL"), _mm(t),
                 (f"{where} {pr['label']} usually needs at least {lim:g} mm. {pr.get('why', '')}".strip()
                  + (_edge_note(thin) if t < lim else "")), "heuristic",
-                feature=thin.get("feature"), at=thin.get("at"), to=thin.get("to"))
+                feature=thin.get("feature"), at=thin.get("at"), to=thin.get("to"), limit=f"min {lim:g} mm")
         else:
             add("feature", "Thinnest feature", NA, _mm(t),
                 f"{where} No manufacturing process is stated for this model, so there is no minimum to compare it with. "

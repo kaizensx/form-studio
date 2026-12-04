@@ -39,6 +39,8 @@ The end-of-run gate (form/chat.py, form/verdict.py), by words in the FIRST line:
   "failcheck"  reports a get_project result whose checks FAIL (Thinnest wall: 0.00 mm) for project "wall-test" and
                ends with "Designed." (FAIL not reported). With "ack" it says the wall check fails instead. With
                "stubborn" the project is "wall-stubborn" and every reply, the gate's continuation too, ignores it.
+               With "answer" the reply is a real answer (what was made, its numbers) that leaves the FAIL out.
+               With "buttons" the reply calls suggest_replies and ends on "I've added buttons below." only.
                The gate's continuation (a message naming "wall-test") gets "The Thinnest wall check FAILS at 0.00 mm."
 A network drop (form/chat.py waits for the network, then resumes), by words in the FIRST line:
   "netdrop"   two calls (design_guide, then edit_design that answers "head": 3), then the network goes: Claude Code's
@@ -98,6 +100,16 @@ def failcheck(data: Path, message: str, sid: str) -> int:
         reply = "The Thinnest wall check FAILS at 0.00 mm: the wall is missing where the arm meets the clamp."
     elif re.search(r"\back\b", first):
         reply = "Made it, but the wall check fails: 0.00 mm at the clamp."
+    elif re.search(r"\banswer\b", first):
+        reply = ("Made the shower holder: a 60 mm clamp with two arms 8 mm thick, revision r02, exported as STEP "
+                 "and STL.")
+    elif re.search(r"\bbuttons\b", first):
+        out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "s1",
+                                                           "name": "mcp__form__suggest_replies",
+                                                           "input": {"options": ["Thicken the wall"]}}]}})
+        out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "s1", "content": [
+            {"type": "text", "text": json.dumps({"shown": ["Thicken the wall"]})}]}]}})
+        reply = "I've added buttons below."
     else:
         reply = "Designed."
     out({"type": "assistant", "message": {"content": [{"type": "text", "text": reply}]}})
