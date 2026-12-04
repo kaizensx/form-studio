@@ -1281,6 +1281,11 @@ class Studio:
         recipe = self.recipes[rid]
         gk = self.geometry_key(p, rid, r["values"], r["n"])
         ek = H("exports", gk, p["orientation"], stl_tol(p))      # the standard preset keeps the old key
+        if p.get("board"):                             # a board's drawing rides in the GLB and the photo: its version too
+            from .board import view as board_view
+            bfp = board_view.fingerprint(self, p)
+            if bfp:
+                ek = H(ek, "board", board_view.VERSION, bfp)
         fit_in = None
         if recipe.fit:
             fit_in = [p["fit"], self.calibration.fingerprint(self.profile(p)), r["provenance"].get(recipe.fit["mating"])]
@@ -2267,6 +2272,14 @@ class Studio:
                     f.write_bytes(make(tmp / files["stl"]["name"], p["name"]))
                 files[kind] = {"name": f.name, "bytes": f.stat().st_size, "sha256": sha_file(f)}
         unavailable = dict(r.get("unavailable") or {})
+        if p.get("board") and "glb" in files:             # the board it holds rides in the GLB, in its own colours
+            try:
+                meta["board"] = self._export_board(p, r.get("frame"), tmp, name)
+                if meta["board"]:
+                    files["glb"] = {**files["glb"], "bytes": (tmp / files["glb"]["name"]).stat().st_size,
+                                    "sha256": sha_file(tmp / files["glb"]["name"])}
+            except Exception as e:                        # noqa: BLE001 - the part's exports stand; the reason is kept
+                unavailable["board"] = f"The board could not be added to the GLB: {e}"
         if "stl" in files:                                # USDZ for AR Quick Look, when usd-core is installed (form/usdz.py)
             from . import usdz
             if usdz.available():
@@ -2296,6 +2309,32 @@ class Studio:
             meta["mesh_texture"] = r["mesh_texture"]
         (tmp / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
         fsutil.replace_dir(tmp, out)
+
+    def _export_board(self, p, frame, out_dir: Path, name: str) -> dict | None:
+        """The circuit board a design holds (form/board/view.py), placed as the exported part is: one STL per material
+        beside the exports (for the photo) and one node per material in the GLB. None when it has no drawing."""
+        from .adapters.blender import hex_to_linear
+        from .board import view as board_view
+        from . import meshio
+        from .craft import meshtex
+        parts = board_view.export_meshes(self, p, frame)
+        if not parts:
+            return None
+        files, nodes, mats = [], [], []
+        for i, m in enumerate(parts):
+            f = out_dir / f"{name}.board-{m['role']}.stl"
+            meshtex.write_stl(f, m["P"], m["T"], name=f"board {m['role']}")
+            files.append({"role": m["role"], "label": m["label"], "color": m["color"], "finish": m["finish"],
+                          "name": f.name, "triangles": int(len(m["T"]))})
+            mats.append({"name": f"Board · {m['label']}", "base_color": [*hex_to_linear(m["color"]), 1.0],
+                         "metallic": m["metallic"], "roughness": m["roughness"]})
+            nodes.append({"name": f"board_{m['role']}", "P": m["P"], "idx": m["T"], "material": i,
+                          "extras": {"board": True, "role": m["role"], "printed": False}})
+        g = out_dir / f"{name}.glb"
+        g.write_bytes(meshio.glb_append(g.read_bytes(), nodes, mats))
+        return {"file": (p.get("board") or {}).get("file", ""), "parts": files,
+                "note": "The circuit board the enclosure holds, as drawn in the design (not printed): in the GLB as "
+                        "nodes board_*, and beside the exports as one STL per material for the photo."}
 
     def _make_checks(self, p, rev, keys, name):
         try:                                           # the brief's requirements, measured on this solid (form/contract.py)

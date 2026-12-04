@@ -1303,9 +1303,12 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
     glb = out / f"{name}.glb"
     if tex is not None:
         V, F, _tags, info = tex
-        V = V @ _rotation_matrix(orientation).T
+        R = _rotation_matrix(orientation)
+        V = V @ R.T
         lo, hi = V.min(axis=0), V.max(axis=0)
-        V = V - np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
+        shift = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
+        V = V - shift
+        frame = [[round(float(v), 6) for v in row] for row in np.hstack([R, -shift[:, None]])]
         meshtex.write_stl(stl, V, F)
         if zones:                                      # the GLB carries the design's looks, zone by zone
             from . import appearance
@@ -1322,7 +1325,7 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
         size = hi - lo
         out = {"step": str(step), "stl": str(stl), "orientation": orientation, "stl_tolerance_mm": tol,
                "print_bbox": [float(size[0]), float(size[1]), float(size[2])], "brep_volume_mm3": model["volume"],
-               "seconds": round(time.perf_counter() - t, 3), "closure": closure,
+               "seconds": round(time.perf_counter() - t, 3), "closure": closure, "frame": frame,
                "mesh_texture": {"label": meshtex.LABEL, "triangles": info["triangles_out"],
                                 "textures": [{k: x[k] for k in ("kind", "amplitude", "scale", "features")} for x in info["textures"]],
                                 **({"coarser": info["coarser"]} if info.get("coarser") else {})}}
@@ -1336,6 +1339,8 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
            "stl_tolerance_mm": used["tolerance"], "print_bbox": [bb.size.X, bb.size.Y, bb.size.Z],
            "brep_volume_mm3": model["volume"], "seconds": round(time.perf_counter() - t, 3),
            "closure": used["closure"]}                     # closed or why not, the rung and the stated deviation
+    if not mesh:                                       # 3x4: the design frame -> the STL's (what sits with the part,
+        out["frame"] = _flat_matrix(model["shape"], orientation)    # a board in its box, is placed by it)
     if zones:                                          # the GLB carries the design's looks: the view tessellation, laid
         from . import appearance                       # as the STL is (rotated, centred, standing on z = 0)
         P, T = _mesh_arrays(model)

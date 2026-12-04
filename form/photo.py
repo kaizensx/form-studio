@@ -83,6 +83,15 @@ def zones(st, p) -> list:
         return []
 
 
+def board_parts(st, p, keys, ex: dict) -> list:
+    """The circuit board a design holds, as photo parts in the exported STL's frame: [{stl, finish, color, role}],
+    one per material (the exports write them, form/studio.py _export_board). [] without a board."""
+    b = (ex or {}).get("board") or {}
+    d = st.apath(p, "exports", keys["exports"])
+    return [{"stl": str(d / x["name"]), "finish": x["finish"], "color": x["color"], "role": x["role"]}
+            for x in b.get("parts") or [] if (d / x["name"]).is_file()]
+
+
 def key_for(st, p, o: dict) -> str:
     b = blender(st.cfg)
     keys = st.keys(p)
@@ -180,10 +189,12 @@ def render(st, p, preset="studio", finish="matte", color=None, fast=False, layer
             zr = st._k("photo_zones", key=keys["geometry"], recipe_id=st.rid(p), values=st.rev(p)["values"],
                        out_dir=str(d / f"{key}-zones"), p=p, timeout=600)
             zfiles = zr.get("zones") or None
+        board = board_parts(st, p, keys, ex)
+        parts = (list(zfiles or [{"stl": str(stl), "finish": None, "color": None}]) + board) if board else zfiles
         try:
             jobspec = bl.build_job(Path(zfiles[0]["stl"]) if zfiles else stl, tmp, o["preset"], o["finish"], o["color"],
                                    o["layer"]["mm"], o["fast"], samples=int(o.get("samples") or st.cfg.get("blender", {}).get("samples", 128)),
-                                   view=tuple(o["view"]), zones=zfiles)
+                                   view=tuple(o["view"]), zones=parts)
         except ValueError as e:
             raise StudioError(str(e))
         timeout = float(st.cfg.get("blender", {}).get("timeout_s", 180))
@@ -205,6 +216,7 @@ def render(st, p, preset="studio", finish="matte", color=None, fast=False, layer
              "blender": rep.get("blender") or b["version"], "seconds": rep.get("seconds"),
              "resolution": list(bl.SIZE), "camera": jobspec["view"], "view": o["view_name"],
              "zones": [{k: z[k] for k in ("features", "finish", "color", "label")} for z in (zfiles or [])],
+             "board": [{k: b[k] for k in ("role", "finish", "color")} for b in board],
              "label": bl.LABEL, "evidence": "illustration",
              "note": "Invented light and material on the exported STL. Not a photo of a print, and not evidence."}
         meta_f.write_text(json.dumps(m, indent=1), encoding="utf-8")

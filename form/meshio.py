@@ -95,6 +95,66 @@ def _pad(b: bytes, c: bytes = b"\x00") -> bytes:
     return b + c * ((4 - len(b) % 4) % 4)
 
 
+def glb_append(glb: bytes, nodes: list[dict], materials: list[dict]) -> bytes:
+    """A binary glTF with more nodes added to its scene: nodes [{"name", "P" (n, 3) Z-up mm, "idx" (t, 3), "material"
+    (index into `materials`), "extras"}], materials [{"name", "base_color" [r, g, b, a] linear, "metallic",
+    "roughness"}]. Positions are turned to glTF's Y-up metres as glb_bytes does; what the file held is kept as it was."""
+    import json as _json
+    if glb[:4] != b"glTF":
+        raise ValueError("not a binary glTF")
+    jl = struct.unpack_from("<I", glb, 12)[0]
+    g = _json.loads(glb[20:20 + jl].decode("utf-8"))
+    off = 20 + jl
+    blob = bytearray()
+    if off + 8 <= len(glb):
+        bl, kind = struct.unpack_from("<II", glb, off)
+        if kind == 0x004E4942:
+            blob = bytearray(glb[off + 8:off + 8 + bl])
+    blob.extend(b"\x00" * ((4 - len(blob) % 4) % 4))
+    for k in ("bufferViews", "accessors", "meshes", "nodes", "materials"):
+        g.setdefault(k, [])
+    if not g.get("buffers"):
+        g["buffers"] = [{"byteLength": 0}]
+    g.setdefault("scenes", [{"nodes": []}])
+    scene = g["scenes"][g.get("scene", 0)]
+    scene.setdefault("nodes", [])
+
+    def view(data: bytes, target: int) -> int:
+        o = len(blob)
+        blob.extend(_pad(data))
+        g["bufferViews"].append({"buffer": 0, "byteOffset": o, "byteLength": len(data), "target": target})
+        return len(g["bufferViews"]) - 1
+    m0 = len(g["materials"])
+    for m in materials:
+        g["materials"].append({"name": m.get("name", "material"), "pbrMetallicRoughness": {
+            "baseColorFactor": [float(x) for x in m.get("base_color", [0.8, 0.8, 0.8, 1.0])],
+            "metallicFactor": float(m.get("metallic", 0.0)), "roughnessFactor": float(m.get("roughness", 0.6))}})
+    for nd in nodes:
+        P = np.asarray(nd["P"], dtype=np.float64).reshape(-1, 3)
+        T = np.asarray(nd["idx"], dtype=np.int64).reshape(-1, 3)
+        Q = (np.stack([P[:, 0], P[:, 2], -P[:, 1]], axis=1) * 0.001).astype("<f4")
+        N = _normals(Q.astype(np.float64), T).astype("<f4")
+        a = len(g["accessors"])
+        g["accessors"] += [{"bufferView": view(Q.tobytes(), 34962), "componentType": 5126, "count": len(Q), "type": "VEC3",
+                            "min": [float(x) for x in Q.min(axis=0)], "max": [float(x) for x in Q.max(axis=0)]},
+                           {"bufferView": view(N.tobytes(), 34962), "componentType": 5126, "count": len(N), "type": "VEC3"},
+                           {"bufferView": view(T.astype("<u4").tobytes(), 34963), "componentType": 5125,
+                            "count": int(T.size), "type": "SCALAR"}]
+        prim = {"attributes": {"POSITION": a, "NORMAL": a + 1}, "indices": a + 2}
+        if nd.get("material") is not None:
+            prim["material"] = m0 + int(nd["material"])
+        g["meshes"].append({"name": nd.get("name", "mesh"), "primitives": [prim]})
+        node = {"mesh": len(g["meshes"]) - 1, "name": nd.get("name", "mesh")}
+        if nd.get("extras"):
+            node["extras"] = nd["extras"]
+        g["nodes"].append(node)
+        scene["nodes"].append(len(g["nodes"]) - 1)
+    g["buffers"][0]["byteLength"] = len(blob)
+    js = _pad(_json.dumps(g, separators=(",", ":")).encode("utf-8"), b" ")
+    body = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(blob), 0x004E4942) + bytes(blob)
+    return struct.pack("<III", 0x46546C67, 2, 12 + len(body)) + body
+
+
 def glb_scene(nodes: list[dict], materials: list[dict] | None = None, images: list[bytes] | None = None,
               generator: str = "Form Studio", extras: dict | None = None) -> bytes:
     """A binary glTF 2.0 file of several meshes.

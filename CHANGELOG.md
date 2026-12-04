@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### The board in photos and exports
+
+- A design made around a circuit board now carries the board into its GLB export (one node per material: board, components, connector shells, tracks, pads, marked not printed) and into render_photo (each in its own finish: gloss solder mask, metal pads and shells, no layer lines), placed in the box as the part is exported. A board placed or routed again makes the exports again.
+
 ### Mass by the design's material everywhere
 
 - Make it lighter and inverse design no longer weigh a part at PLA's 1.24 g/cm³ when no material is set. Inverse design uses the study's or the design's material and refuses a search on `mass_g`, `solid_mass_g` or `cost` without one (set_appearance first, or search on `volume_cm3`). Make it lighter uses the design's material, else the slicer's filament preset; with neither it ranks candidates by volume, shows no grams and asks for the material. The kernel's batch evaluation no longer returns a fixed-density mass at all.

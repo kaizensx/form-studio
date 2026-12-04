@@ -74,8 +74,8 @@ The board is a constant in the source (`BOARD`), named with the file's SHA-256, 
 with the board it was made for. `assembly()` puts the lid on the box; `board_layout()` says where the board and the lid
 are for the checks. The board itself is drawn in the box (`form/board/view.py`, `<project>/board/board-view.json`):
 solder mask, component bodies (the Board module's own from the board STEP when there is one, otherwise a block per part of known
-height), connector shells, tracks and pads; it follows the box assembled and pulled apart, is in every render, and is
-not printed. It is also kept as a reference part (`board.step`) a design can read. `board_place` on a design makes
+height), connector shells, tracks and pads; it follows the box assembled and pulled apart, is in every render, in
+the GLB export (nodes `board_*`, each material its own) and in render_photo, and is not printed. It is also kept as a reference part (`board.step`) a design can read. `board_place` on a design makes
 the enclosure again around the moved parts while its code is still the one `board_import` wrote.
 
 ## The checks
