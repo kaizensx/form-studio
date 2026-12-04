@@ -114,6 +114,7 @@ class ClaudeParser(Parser):
 
 
 class Claude(Adapter):
+    toolset = "all"               # Claude Code defers tools behind its own ToolSearch (form/mcp_server.py ALWAYS_LOAD)
     sandbox = ("you have no shell and cannot write files: only Form Studio's tools, web search and web fetch where they "
                "are on, and Read for the person's attached files.")
     id, label, cli = "claude", "Claude Code", "claude"

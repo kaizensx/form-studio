@@ -25,7 +25,8 @@ This page is generated from the server's own tool definitions by `scripts/gen_mc
 
 ## Connect
 
-There are two ways to connect an agent. Both use the same tools, the full set.
+There are two ways to connect an agent. Both reach the same tools, the full set (an agent without tool search starts
+with a core and loads packs: see Toolsets).
 
 - **Chat here.** The app's own chat runs an agent CLI on your account (Claude Code, Codex, Antigravity CLI, Gemini CLI, Qwen Code,
   OpenCode, GitHub Copilot CLI, Cursor CLI), a model provider's API key, or a local model (Ollama, LM Studio,
@@ -168,12 +169,39 @@ Earlier protocol versions get `elicitation/create` on the session. A client with
 SEARCH = """\
 ## Tool search
 
-Claude Code can defer MCP tools and find them with its ToolSearch tool. These tools carry
-`_meta["anthropic/alwaysLoad"]: true` and are always loaded: {always}. Every tool's description opens with what it
+Claude Code can defer MCP tools and find them with its ToolSearch tool. Every tool the instructions name (the
+server's and the chat's) carries `_meta["anthropic/alwaysLoad"]: true` and is always loaded: {always}. Every tool's description opens with what it
 does (a verb and its object), so a search finds it; descriptions and the instructions above stay within the 4,096
 characters Claude Code reads. Form Studio's own chat runs Claude Code with `ENABLE_TOOL_SEARCH=auto` and ToolSearch
 in its tools; `[chat] tool_search = "false"` in studio.toml (or `FORM_TOOL_SEARCH=false`) loads every tool up front
-instead."""
+instead.
+
+## Toolsets
+
+Agents without tool search (the API adapter, Codex, Gemini CLI, Cursor, OpenCode and the other CLIs in Form Studio's
+chat) would get every tool definition on every request. Form Studio's chat starts their server with
+`FORM_TOOLSET=core`: {core_n} core tools are listed ({core}), and `load_tools(pack)` lists a pack when the work needs
+it (several packs joined by commas, or `"all"`). The server says `tools.listChanged` and sends
+`notifications/tools/list_changed`; a client that keeps its first list calls a pack's tool through
+`load_tools(pack, call=<tool>, args={{...}})`. A tool that is not listed can still be called by name, which lists its
+pack. `triage`, `design_brief` and `plan_design` name the packs their next calls need (`load_tools` in the result).
+`[chat] <agent>_toolset` (or `toolset`) in studio.toml overrides an agent's default; Claude Code gets `all`. A server
+added by hand lists every tool unless `FORM_TOOLSET` says otherwise.
+
+| Pack | For | Tools |
+|---|---|---|
+{packs}
+
+## Result budget
+
+What an agent reads stays readable whole. On the stdio server (`form-mcp`, and the app's own server) every result is
+compact JSON, and a result over {cap:,} characters comes back as a summary with `result_id`: verdicts, states and
+numbers first, every shortened list, text or object naming the `get_result(id, path=, offset=)` call that reads it,
+a page at a time. A poll (`get_job`, `get_strength_study`, `get_study`, `get_inverse_design`, `get_topology`,
+`list_studies`) answers with what changed since the same poll last answered and names the keys that did not change.
+A design's preflight findings and warnings are said once; a later result names how many it repeats. A failure inside
+Form Studio's own code says so ("an internal error ... not your input") and is recorded as a problem report, instead
+of asking the agent to change its input."""
 
 
 def extension_lines() -> list:
@@ -183,13 +211,21 @@ def extension_lines() -> list:
     return ["This build of the server offers the extensions " + ", ".join(f"`{i}`" for i in ids) + ".", ""]
 
 
+def search_text(always: str) -> str:
+    from form import mcp_budget, mcp_toolsets
+    packs = "\n".join(f"| `{p}` | {why} | {', '.join(f'`{t}`' for t in tools)} |"
+                      for p, (why, tools) in mcp_toolsets.PACKS.items())
+    return SEARCH.format(always=always, core_n=len(mcp_toolsets.CORE), core=", ".join(f"`{t}`" for t in mcp_toolsets.CORE),
+                         packs=packs, cap=mcp_budget.CAP)
+
+
 def main():
     m = mcp_server.build()
     tools = asyncio.run(m.list_tools())
     ro = lambda t: bool(t.annotations and t.annotations.read_only_hint)  # noqa: E731
     always = ", ".join(f"`{n}`" for n in mcp_server.ALWAYS_LOAD)
     lines = [INTRO, "```", mcp_server.INSTRUCTIONS.strip(), "```", "",
-             LIBRARY + SKILLS, "", *extension_lines(), QUESTIONS, "", SEARCH.format(always=always), "",
+             LIBRARY + SKILLS, "", *extension_lines(), QUESTIONS, "", search_text(always), "",
              "## Tools at a glance", "",
              f"{len(tools)} tools. Read-only tools never change a project.", "",
              "| Tool | Access | What it does |", "|---|---|---|"]

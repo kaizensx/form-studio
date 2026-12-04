@@ -302,6 +302,11 @@ class ApiAdapter(Adapter):
                     results.append((c, text, imgs, is_err))
                 if control.stopped:
                     break
+                if any(c["name"] == "load_tools" and not e for c, _t, _i, e in results):
+                    try:                              # a pack was loaded: the next turn offers its tools
+                        specs = tool_specs(p, mcp.tools())
+                    except MCPError:
+                        pass
                 msgs += self._results(p, results, images_ok and (p.id, model) not in _NO_IMAGES)
                 checkpoint = len(msgs)
                 if cost is not None and run.budget_usd and cost >= run.budget_usd:

@@ -229,6 +229,10 @@ class Adapter:
     # the host the agent talks to ("api.example.com" or "host:port"): after a network error Form Studio waits until a
     # TCP connection to it opens before it resumes (form/chat.py _online). "" : no test, the next try is the test.
     network_host = ""
+    # which of Form Studio's MCP tools the agent is offered up front (form/mcp_toolsets.py): "core" (the core, then
+    # load_tools(pack) as the work needs) for agents that get every listed tool on every request; "all" for one with
+    # its own tool search. [chat] <id>_toolset (or toolset, for every agent) in studio.toml overrides it.
+    toolset = "core"
 
     # -- discovery -----------------------------------------------------------
     def executable(self, cfg: dict) -> str | None:
