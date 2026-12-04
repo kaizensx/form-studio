@@ -626,6 +626,11 @@
    "true",
    "false"
   ],
+  "updates.live": [
+   "changed",
+   "true",
+   "false"
+  ],
   "use.bambu": [
    "changed",
    "true",

@@ -245,13 +245,13 @@ FORM_ERRORS = frozenset((
     "CommandTooLong", "CompareError", "CompatError", "ConfigError", "ContainerError", "ContractError", "ConversationError", "DataError",
     "DrawingError", "EngineError", "FcstdError", "FeatureTimeout", "FitError", "GLBError", "GameError",
     "GenerateError", "InstallError", "Iso286Error", "JobError", "KernelCrash", "KernelFailure", "KernelTimeout",
-    "KitError", "KnowledgeError", "LatticeError", "LibraryError", "LinkageError", "LintError", "LockError",
+    "KitError", "KnowledgeError", "LatticeError", "LibraryError", "LinkageError", "LintError", "LiveError", "LockError",
     "LoopError", "MCPError", "MakeError", "MaterialError", "MeshError", "MirrorError", "MotionError",
     "MultiPhotoError", "NotNative", "OpError", "OptimizeError", "OtherError", "OutOfTime", "PackError", "PhotoError",
     "PrinterError", "ProviderError", "ProviderSetupError", "RasterError", "RecipeError", "Refused", "ScanError",
     "SecretError", "SessionGone", "SexprError", "ShareError", "SheetError", "SketchError", "SlicerBlocked",
     "SlicerFailed", "SolveError", "SourceError", "StackError", "StandardError", "StarterError", "StudioError",
-    "StudyError", "TextureError", "TimeoutError", "ToolError", "TopologicalError", "TopologyError", "UIError",
+    "StudyError", "TextureError", "TimeoutError", "TooFine", "ToolError", "TopologicalError", "TopologyError", "UIError",
     "Unknown", "Unliftable", "Unreadable", "Unsupported", "UpdateError",
 ))
 

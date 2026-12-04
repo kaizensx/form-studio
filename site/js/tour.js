@@ -579,7 +579,7 @@ scene("setup", [84, 100, 1356, 790], () => {
   const m = M.modules, PL = { "macos-arm64": "Mac", "macos-x86_64": "Intel Mac", "windows-x86_64": "Windows", "linux-x86_64": "Linux" };
   const rows = m.programs.filter((x) => !/^runtime\./.test(x.id)).map((x) => `<li><b>${esc(x.name)}</b><span class="mono v">${esc(x.version)}</span><span class="pl">${Object.keys(PL).filter((q) => x.platforms.includes(q)).map((q) => `<i>${PL[q]}</i>`).join("")}</span><span class="st"><i class="dot pass"></i>Pinned</span></li>`).join("");
   return `${top("Design")}${ribbon("Design")}${rail()}${stagePart("studio", { box: BOX }).html}
-    <div class="tw-sheet d-glass tw-set"><nav><b>Settings</b>${["General", "Agents & models", "Modules", "Costs", "Other apps", "Appearance", "Backups", "Setup & Updates", "Advanced", "About"].map((n) => `<span class="${n === "Modules" ? "on" : ""}">${n}</span>`).join("")}</nav>
+    <div class="tw-sheet d-glass tw-set"><nav><b>Settings</b>${["General", "Agents", "Modules", "Costs", "Appearance", "Backups", "Updates & network", "Privacy", "About"].map((n) => `<span class="${n === "Modules" ? "on" : ""}">${n}</span>`).join("")}</nav>
       <div class="body"><header><h4>Modules</h4><p>Every file a module uses is listed in the lock this version ships with, checked by size and SHA-256, and installed from Form Studio’s own mirror: <b class="mono">${esc(m.tag)}</b>, <b class="mono">${m.files}</b> files.</p></header>
         <ul class="tw-mods">${rows}</ul>
         <p class="fine">A daily compatibility watch runs each new release of these programs through Form Studio’s adapters on macOS, Windows and Linux; a version that passes everywhere moves into the next lock.</p></div></div>`;
