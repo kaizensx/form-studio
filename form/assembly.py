@@ -20,6 +20,7 @@ stated mesh tolerance of the B-rep) and, where they overlap, by boolean intersec
 from __future__ import annotations
 
 import math
+import threading
 import time
 
 import numpy as np
@@ -30,6 +31,19 @@ from .recipes.assembly import ROTARY
 VOL_TOL = 0.01          # mm³; boolean noise on touching faces stays far below this
 DEFAULT_BUDGET_S = 45.0
 ASSEMBLY_VERSION = 2    # the method; part of the checks key (form/checks.py CHECKS_VERSION)
+
+
+SWEEP_THREADS = 8                 # joint sweeps run side by side, at most this many (FORM_SWEEP_THREADS; 1: in turn)
+_OCC = threading.Lock()           # B-rep work (booleans, distances, placing) from the sweep threads: one at a time
+
+
+def sweep_threads() -> int:
+    import os
+    try:
+        n = int(os.environ.get("FORM_SWEEP_THREADS") or SWEEP_THREADS)
+    except ValueError:
+        n = SWEEP_THREADS
+    return max(1, min(n, os.cpu_count() or 1))
 
 
 class Budget:
@@ -441,12 +455,30 @@ def analyse(model, budget_s: float | None = None, progress=None) -> list:
     timings["fits"] = time.perf_counter() - t
 
     # ---- 3. joints: sweep each through its range, everything attached moving with it -------------------------
+    # The sweeps are independent: they run side by side (SWEEP_THREADS), each until the budget's end, and their rows
+    # keep the joints' order. One after another, each had an equal share of what was left; a gearbox's nine took
+    # 200 s of its 250 s checks.
     moving_joints = [j for j in spec.joints if j.kind != "fixed"]
-    for n, j in enumerate(moving_joints):
-        t = time.perf_counter()
-        share = Budget(max(0.0, bud.left()) / (len(moving_joints) - n))
-        out.append(_sweep_row(j, spec, a, B, tol2, warn, share, lab, note, n, len(moving_joints)))
-        timings[f"joint {j.id}"] = time.perf_counter() - t
+    nthreads = min(len(moving_joints), sweep_threads())
+    if nthreads > 1:
+        from concurrent.futures import ThreadPoolExecutor
+
+        def one(n, j):
+            t = time.perf_counter()
+            row = _sweep_row(j, spec, a, B, tol2, warn, Budget(max(0.0, bud.left())), lab, note, n, len(moving_joints))
+            return row, time.perf_counter() - t
+        with ThreadPoolExecutor(nthreads, thread_name_prefix="form-sweep") as ex:
+            futs = [ex.submit(one, n, j) for n, j in enumerate(moving_joints)]
+            for j, f in zip(moving_joints, futs):
+                row, secs = f.result()
+                out.append(row)
+                timings[f"joint {j.id}"] = secs
+    else:
+        for n, j in enumerate(moving_joints):
+            t = time.perf_counter()
+            share = Budget(max(0.0, bud.left()) / (len(moving_joints) - n))
+            out.append(_sweep_row(j, spec, a, B, tol2, warn, share, lab, note, n, len(moving_joints)))
+            timings[f"joint {j.id}"] = time.perf_counter() - t
 
     # ---- 4. hardware: straight tool access ---------------------------------------------------------------------
     t = time.perf_counter()
@@ -661,7 +693,8 @@ def _sweep_row(j, spec, a, B, tol2, warn, bud, lab, note, n, total):
         if not bud.over():                         # the overlap volume at the worst position, on the B-rep
             x, y = s.pair
             pose = {**others, j.id: s.value}
-            vol, box = overlap(_placed_at(spec, a, x, pose), _placed_at(spec, a, y, pose))
+            with _OCC:
+                vol, box = overlap(_placed_at(spec, a, x, pose), _placed_at(spec, a, y, pose))
             if box:
                 row["overlap_mm3"] = round(vol, 4)
                 vol_txt = f"{vol:.2f} mm³"
