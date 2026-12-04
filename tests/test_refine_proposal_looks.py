@@ -1,6 +1,6 @@
 """Refine proposal pictures are drawn in the design's appearance, as the viewport shows it (form/refine/engine.py
-with_looks): a colour the person set wins, then the source's appearance() zones, then the material's colour, else
-clay. A "Material zones" proposal is drawn in the zones it proposes, so its picture differs from the head's in the
+with_looks, now form/render.py): a colour the person set on a part wins, then the source's appearance() zones, then
+the design's colour, then the material's colour, else clay (form/materials.py LOOK_RULE, tests/test_look_rule.py). A "Material zones" proposal is drawn in the zones it proposes, so its picture differs from the head's in the
 zone colours (it used to be drawn in the plain feature palette, like the head). The unit part runs without a kernel;
 the picture part builds a real two-feature design in a temporary folder."""
 import base64

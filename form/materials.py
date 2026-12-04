@@ -217,6 +217,25 @@ def appearance(p: dict) -> dict:
     return {"color": p.get("color"), "material": p.get("material"), "parts": parts}
 
 
+LOOK_RULE = ("Looks, most specific first: the colour set on a part; then the appearance() zone naming the feature, on "
+             "that zone's faces (and the look a mesh texture implies); then the colour set on the whole design; then "
+             "the material's colour (the part's, else the design's); else clay. Zones are on faces, the design's colour "
+             "is under them: a whole-design colour never hides a zone.")
+
+
+def look_color(a: dict, part: str = "", zone: dict | None = None) -> str | None:
+    """The colour a face is drawn in, by LOOK_RULE: a = appearance(p), part = the part the face belongs to ("" for a
+    design of one solid), zone = the look of the face's feature from the source's appearance() zones (view["looks"]).
+    The viewport (Store.qml look()), render(), refine pictures (form/render.py with_looks) and photos (zones win on
+    their faces) follow it. None when nothing gives a colour (clay)."""
+    own = (a.get("parts", {}).get(part) or {}) if part else {}
+
+    def mat(m):
+        return (info(_key(m)) or {}).get("color") if m and _key(m) else None
+    return (own.get("color") or (zone or {}).get("color") or a.get("color") or mat(own.get("material"))
+            or mat(a.get("material")))
+
+
 def resolved(p: dict, part: str = "") -> dict:
     """The colour and material a part is shown and printed in: its own, else the design's, else the material's colour."""
     a = appearance(p)

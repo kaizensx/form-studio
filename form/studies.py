@@ -922,7 +922,8 @@ def _instr_probe(ctx):
 
 def _sheet_file(ctx) -> Path:
     from . import render as rendering
-    return ctx.st.dir(ctx.p["id"]) / "artifacts" / "renders" / f"{ctx.keys['geometry']}-sheet-all-v{rendering.VERSION}.png"
+    key = rendering.picture_key(ctx.p, ctx.keys["geometry"])          # the name MCP render(view="sheet") gives it
+    return ctx.st.dir(ctx.p["id"]) / "artifacts" / "renders" / f"{key}-sheet-all-v{rendering.VERSION}.png"
 
 
 def _sheet_run(ctx):
@@ -932,7 +933,7 @@ def _sheet_run(ctx):
     if not f.exists():
         p = ctx.p
         feats = [{"id": x.id, "label": x.label} for x in ctx.recipe.features]
-        v = ctx.st.view(p)
+        v = rendering.with_board(rendering.with_looks(ctx.st.view(p), p))     # as render(view="sheet") draws it
         title = f"{p['name']} - r{p['head']:02d}"
         pngs = [rendering.render_png(v, feats, vw, None, size=(640, 460), title=title) for vw in ("iso", "front", "top", "right")]
         f.parent.mkdir(parents=True, exist_ok=True)

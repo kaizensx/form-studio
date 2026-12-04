@@ -82,7 +82,7 @@
    "caption": "Works on parts like these: the sample storage box, assembled",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "assembled.png",
-   "key": "41a1c79c80a1d907",
+   "key": "a207c97adaeec87e",
    "result": false,
    "sample": "storage_box",
    "what": "pose:assembled"
@@ -91,7 +91,7 @@
    "caption": "Works on a part like this: the sample storage box",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "box.png",
-   "key": "01236ea3d2c1e992",
+   "key": "b442fdd51e8c6b5d",
    "result": false,
    "sample": "storage_box",
    "what": "iso"
@@ -100,7 +100,7 @@
    "caption": "Works on parts like these: the sample storage box, pulled apart",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "exploded.png",
-   "key": "b4c0a117f7bd3c9b",
+   "key": "669cd0d5aaf4e66f",
    "result": false,
    "sample": "storage_box",
    "what": "pose:exploded"
@@ -109,7 +109,7 @@
    "caption": "The small-features map, computed on a sample plate with a 1 mm pin and a 1.2 mm hole",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "map-features.png",
-   "key": "a183e4aa3d9e685c",
+   "key": "b1f3128112568552",
    "result": true,
    "sample": "thin",
    "what": "map:features"
@@ -118,7 +118,7 @@
    "caption": "The overhang map, computed on the sample hose adapter",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "map-overhang.png",
-   "key": "51cfda6adb9d51b9",
+   "key": "d3bf14f59e124bb2",
    "result": true,
    "sample": "hose_adapter",
    "what": "map:overhang"
@@ -127,7 +127,7 @@
    "caption": "The layer cross-section map, computed on the sample storage box",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "map-section.png",
-   "key": "03452926831230ef",
+   "key": "3e67c372ac2821ff",
    "result": true,
    "sample": "storage_box",
    "what": "map:section"
@@ -136,7 +136,7 @@
    "caption": "The wall-thickness map, computed on a sample plate with a 1 mm rib and a 0.6 mm fin",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "map-thickness.png",
-   "key": "0581d4157c460df3",
+   "key": "bcdb64d5811a3609",
    "result": true,
    "sample": "thin",
    "what": "map:thickness"
@@ -145,7 +145,7 @@
    "caption": "Works on a part like this: the sample hose adapter",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "part.png",
-   "key": "b954961883b7dbfe",
+   "key": "3b24c95ffa11264c",
    "result": false,
    "sample": "hose_adapter",
    "what": "iso"
@@ -154,7 +154,7 @@
    "caption": "Works on a part like this: the sample hose adapter, four views",
    "evidence": "rendered by Form Studio (form/render.py) from the sample built in the kernel",
    "file": "sheet.png",
-   "key": "74db33e95ea03109",
+   "key": "a91fe4e6ca720e4f",
    "result": false,
    "sample": "hose_adapter",
    "what": "sheet"

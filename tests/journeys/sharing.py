@@ -14,17 +14,23 @@ def home(ui):
 
 
 def journey_busy_feedback(ui):
-    """A slow action: the button shows a spinner and its busy label, ignores more clicks, and the bar names the work."""
+    """A slow action: the button shows a spinner and its busy label, ignores more clicks, and the bar names the work.
+
+    The work ends when the journey has seen what it checks (b.finish()), not on a timer: with a fixed 1.6 s the bar's
+    label read "…" for about 1.3 s, and on a Windows runner (machine speed 2.65, 12-04) the second click and the
+    journey's own polling took longer than that, so the label was already the finished one when it was first read
+    ("timed out after 5s waiting for the work named in the bar"). A guard ends it after 20 s if the journey never does."""
     home(ui)
     ui.settle(300)
     ui.run_js("""
-        var b = Qt.createQmlObject('import QtQuick; import Form; Btn { objectName: "fakeSlow"; x: 520; y: 240; kind: "primary"; icon: "play"; text: "Run it"; busyText: "Running…"; property int clicks: 0 }', win.contentItem)
+        var b = Qt.createQmlObject('import QtQuick; import Form; Btn { objectName: "fakeSlow"; x: 520; y: 240; kind: "primary"; icon: "play"; text: "Run it"; busyText: "Running…"; property int clicks: 0; property var finish: null }', win.contentItem)
         b.z = 999
         b.clicked.connect(function () {
             b.clicks++
             b.run(function () { return Store.act("Running a slow test action", new Promise(function (res) {
-                var t = Qt.createQmlObject('import QtQuick; Timer { interval: 1600; running: true }', b)
-                t.triggered.connect(function () { res(true); t.destroy() }) })) })
+                var t = Qt.createQmlObject('import QtQuick; Timer { interval: 20000; running: true }', b)
+                b.finish = function () { if (t) { t.destroy(); t = null; res(true) } }
+                t.triggered.connect(b.finish) })) })
         })""")
     btn = ui.item(SLOW)
     at = ui.hover(btn)                                 # the hand is on it: what is timed is the click, not the aim
@@ -40,11 +46,18 @@ def journey_busy_feedback(ui):
     ui.wait_until(lambda: ui.js("Store.activity.length") > 0, 2, "the activity bar")
     ui.wait_until(lambda: ui.item("activityLabel").property("text") == "Running a slow test action…", 2, "the work named in the bar")
     ui.shot("busy-button-and-activity-bar")
+    ui.check(btn.property("showsBusy"), "still busy while the work runs")
+    ui.run_js("for (var i = 0; i < win.contentItem.children.length; i++) "
+              "if (win.contentItem.children[i].objectName === 'fakeSlow') win.contentItem.children[i].finish()")
     ui.wait_until(lambda: not btn.property("showsBusy"), 4, "the button to come back")
-    ui.check(time.time() - t0 >= 1.5, "busy for as long as the work ran")
     ui.wait_until(lambda: ui.js("Store.activity.length") == 0, 3, "the bar to clear")
-    ui.settle(600)                                       # work under 3 s says nothing when it ends: the button already did
-    ui.check(not any("Running a slow test action" in t["msg"] for t in ui.store.get("toasts")), "no toast for short work")
+    ui.settle(600)
+    ran = [a for a in ui.store.get("activityLog") if a["label"] == "Running a slow test action"][-1]["ms"]
+    told = any("Running a slow test action" in t["msg"] for t in ui.store.get("toasts"))
+    if ran <= 3000:                                      # work under 3 s says nothing when it ends: the button already did
+        ui.check(not told, f"no toast for short work ({ran} ms)")
+    else:                                                # a slow machine held it longer: then it is said once it is done
+        ui.check(told, f"a toast once work of {ran} ms is done")
     # a quick answer never flashes: the spinner waits a moment before it shows
     ui.run_js("""var q = Qt.createQmlObject('import QtQuick; import Form; Btn { objectName: "fakeQuick"; x: 520; y: 300; text: "Quick" }', win.contentItem); q.z = 999
         q.clicked.connect(function () { q.run(function () { return Promise.resolve(1) }) })""")

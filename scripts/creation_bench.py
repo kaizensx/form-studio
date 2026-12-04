@@ -325,8 +325,9 @@ def write_doc(on: dict, off: dict, path: Path) -> None:
           "- First visible is the time from the brief's first call to the first stage the kernel reports: the "
           "skeleton, built before any refinement starts. The difference on and off is a few milliseconds.",
           f"- Refinement time: {(so.get('refine') or {}).get('within_budget')} of {(so.get('refine') or {}).get('of')} "
-          "jobs within their budget (20 s for CAD, the final exported-mesh check included); the median and the "
-          "longest are in the Refinement line above.", ""]
+          "jobs within their budget (20 s for CAD, more where the design's own builds need it at this machine's pace, "
+          "at most 4 minutes; the final exported-mesh check included); the median and the longest are in the "
+          "Refinement line above.", ""]
     path.write_text("\n".join(L), encoding="utf-8")
 
 

@@ -2879,7 +2879,7 @@ class Studio:
                 pass
             try:
                 from . import render as rendering
-                v = self.view(p)
+                v = rendering.with_looks(self.view(p), p)       # in the design's looks, as the app shows it
                 feats = [{"id": f.id, "label": f.label} for f in self.recipe(p).features]
                 title = f"{p['name']} - r{p['head']:02d}"
                 (rel / f"{stem}_views.png").write_bytes(rendering.contact_sheet(

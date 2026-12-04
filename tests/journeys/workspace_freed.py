@@ -28,6 +28,15 @@ about 1 MB a cycle. The journey's own polling once compiled a QML expression eac
 FORM_FREED_LAX=1 reports without holding; FORM_FREED_HEAP=<folder> writes macOS `heap -s` and `vmmap -summary` at
 cycle 3 and the last.
 
+On Windows the growth is judged on private bytes (the memory the process has committed: what its allocators, the
+graphics driver and the JavaScript engine hold), not the working set. The working set is what the memory manager
+keeps resident and trims on its own: on the runners it swung by 100 MB between cycles (12-04: 785.8, 832.8, 805.5,
+948.4, 843.2, 958.6 MB...) and then sat level at 960 to 976 MB, a curve whose median slope read as 2.9 and 9.9 MB a
+cycle on two runs of the same build. Both are written every cycle, with what says where a growth is (probe): the
+heaps' bytes in use and committed, handles, GDI and USER objects and threads on Windows; Python's allocated blocks and
+objects and the QObjects under the window everywhere; and at the end which Python types and QObject classes grew
+between cycle 3 and the last.
+
 Last, Store.opening (a design on its way: Main.qml keeps the GPU caches while it is true) ends without a change of
 screen, well before its 20 s guard: a design that fails to open from Home, the conversation of the design already in
 front opened again, and the design in front opened again. It once stayed true in each, and the caches were then never
@@ -80,6 +89,90 @@ def rss_mb() -> float:
     except (OSError, ValueError, subprocess.SubprocessError):
         r = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         return r / (1024.0 * 1024.0) if sys.platform == "darwin" else r / 1024.0
+
+
+def private_mb() -> float:
+    """Windows: the private bytes of this process now (commit charge, psutil's `private`), in MB; 0.0 elsewhere or when
+    it cannot be read. Unlike the working set it moves only when memory is committed or freed, never because the
+    memory manager trimmed or paged something in."""
+    if sys.platform != "win32":
+        return 0.0
+    try:
+        import psutil
+        return psutil.Process().memory_info().private / (1024.0 * 1024.0)
+    except (ImportError, AttributeError):
+        pass
+    import ctypes
+    from ctypes import wintypes
+
+    class CountersEx(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD), ("peak", ctypes.c_size_t),
+                    ("ws", ctypes.c_size_t), ("a", ctypes.c_size_t), ("b", ctypes.c_size_t),
+                    ("c", ctypes.c_size_t), ("d", ctypes.c_size_t), ("e", ctypes.c_size_t), ("f", ctypes.c_size_t),
+                    ("private", ctypes.c_size_t)]
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.GetCurrentProcess.restype = wintypes.HANDLE
+    k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(CountersEx), wintypes.DWORD]
+    k32.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+    c = CountersEx()
+    c.cb = ctypes.sizeof(CountersEx)
+    if not k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+        return 0.0
+    return c.private / (1024.0 * 1024.0)
+
+
+def probe(ui) -> dict:
+    """What the process holds besides its resident memory, so that a growth says where it is: Python's allocated
+    blocks and objects, the QObjects under the window (items and everything else: timers, connections, models), and on
+    Windows the heaps (form/app/qmlfree.py heap_report), handles, GDI and USER objects and threads."""
+    from form.app import qmlfree
+    gc.collect()
+    out = {"py_blocks": sys.getallocatedblocks(), "py_objects": len(gc.get_objects()),
+           "qobjects": sum(1 for _ in qobjects(ui)) - 1}
+    if sys.platform == "win32":
+        out.update(qmlfree.heap_report())
+        try:
+            import ctypes
+            import psutil
+            proc = psutil.Process()
+            out["handles"] = proc.num_handles()
+            out["threads"] = proc.num_threads()
+            u32 = ctypes.WinDLL("user32")
+            k32 = ctypes.WinDLL("kernel32")
+            k32.GetCurrentProcess.restype = ctypes.c_void_p
+            u32.GetGuiResources.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+            out["gdi"] = u32.GetGuiResources(k32.GetCurrentProcess(), 0)
+            out["user"] = u32.GetGuiResources(k32.GetCurrentProcess(), 1)
+        except (ImportError, OSError, AttributeError):
+            pass
+    return out
+
+
+def qobjects(ui):
+    """Every QObject under the window (items and everything else: timers, connections, animations), walked through
+    children(). Not QObject.findChildren: PySide makes each object it returns a child of the caller's Python object and
+    never lets go of it, so every call left one Python object per QObject behind, dead ones included once the
+    workspace that held them was gone (about 2800 a cycle here before; tests/test_qmlfree.py)."""
+    todo = [ui.win]
+    while todo:
+        o = todo.pop()
+        yield o
+        todo.extend(o.children())
+
+
+def census(ui) -> tuple:
+    """Python objects by type and QObjects under the window by class, to compare cycle 3 with the last."""
+    from collections import Counter
+    gc.collect()
+    py = Counter(type(o).__qualname__ for o in gc.get_objects())
+    qt = Counter(o.metaObject().className() for o in qobjects(ui))
+    return py, qt
+
+
+def grown(before, after, top=12) -> str:
+    """The kinds that grew most from one census to the other: 'name +n' each, or 'none'."""
+    d = sorted(((after[k] - before.get(k, 0), k) for k in after if after[k] > before.get(k, 0)), reverse=True)[:top]
+    return ", ".join(f"{k} +{n}" for n, k in d) or "none"
 
 
 def park_pointer(ui):
@@ -155,7 +248,7 @@ def run(ui):
     ui.run_js("Store.reloadStudio(); Store.loadConvs()")
     ui.settle(800)
     park_pointer(ui)
-    rows = []
+    rows, probes, censuses = [], [], {}
     for i in range(CYCLES):
         ui.run_js_queued("Store.talkOpen = true; Store.openConv(%r)" % c["id"])
         ui.wait_until(lambda: ui.js("Store.screen === 'work' && !!Store.viewer && !!Store.view && !!Store.data") is True, 60, "the design")
@@ -167,28 +260,48 @@ def run(ui):
         ui.run_js_queued("Store.home()")
         settle_home(ui)
         rows.append((i + 1, round(rss_mb(), 1), items(ui), ui.js("Store.workspacesAlive"), homes_in_design,
-                     ui.js("Store.homesAlive"), qml_made(ui)))
+                     ui.js("Store.homesAlive"), qml_made(ui), round(private_mb(), 1)))
+        probes.append(probe(ui))
+        if i + 1 in (3, CYCLES):
+            censuses[i + 1] = census(ui)
         if os.environ.get("FORM_FREED_HEAP") and i + 1 in (3, CYCLES):      # malloc'd objects by class (macOS)
             folder = Path(os.environ["FORM_FREED_HEAP"])
             for tool, args in (("heap", ["-s"]), ("vmmap", ["-summary"])):
                 out = subprocess.run([tool, *args, str(os.getpid())], capture_output=True, text=True, timeout=600).stdout
                 (folder / f"{tool}-{i + 1}.txt").write_text(out, encoding="utf-8")
-    lines = [f"cycle {n}: resident {m} MB, {k} items in the window, workspaces alive {a}; Homes alive in the design {hd}, "
-             f"on Home {hh}; Python objects QML made {q}" for n, m, k, a, hd, hh, q in rows]
-    after = [r[1] for r in rows[2:]]
+    win = sys.platform == "win32"
+    lines = [f"cycle {n}: resident {m} MB" + (f" (working set), private {pv} MB" if win else "")
+             + f", {k} items in the window, workspaces alive {a}; Homes alive in the design {hd}, "
+             f"on Home {hh}; Python objects QML made {q}; " + ", ".join(f"{key} {val}" for key, val in pr.items())
+             for (n, m, k, a, hd, hh, q, pv), pr in zip(rows, probes)]
+    judged = "private bytes" if win else "resident memory"
+    after = [r[7] if win else r[1] for r in rows[2:]]
     per = steady_slope(after)
-    lines.append(f"growth after the first two cycles: {per:+.2f} MB a cycle, median of pairwise slopes over {len(after)} "
-                 f"cycles (least squares {slope(after):+.2f}; {after[0]} to {after[-1]} MB; at most {GROW_MB})")
+    lines.append(f"growth of {judged} after the first two cycles: {per:+.2f} MB a cycle, median of pairwise slopes over "
+                 f"{len(after)} cycles (least squares {slope(after):+.2f}; {after[0]} to {after[-1]} MB; at most {GROW_MB})")
+    if win:
+        ws = [r[1] for r in rows[2:]]
+        lines.append(f"working set (reported, not judged): {steady_slope(ws):+.2f} MB a cycle (least squares {slope(ws):+.2f}; "
+                     f"{min(ws)} to {max(ws)} MB)")
+    for key in ("py_blocks", "py_objects", "qobjects", "allocated_mb", "committed_mb", "handles", "gdi", "user", "threads"):
+        vals = [p[key] for p in probes[2:] if key in p]
+        if len(vals) >= 2:
+            lines.append(f"{key} after the first two cycles: {steady_slope(vals):+.2f} a cycle ({vals[0]} to {vals[-1]})")
+    if 3 in censuses and CYCLES in censuses:
+        lines.append(f"Python types grown from cycle 3 to {CYCLES}: {grown(censuses[3][0], censuses[CYCLES][0])}")
+        lines.append(f"QObject classes grown from cycle 3 to {CYCLES}: {grown(censuses[3][1], censuses[CYCLES][1])}")
     print("measure " + "\nmeasure ".join(lines), flush=True)
     ui.out.mkdir(parents=True, exist_ok=True)
     (ui.out / "workspace-freed.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     ui.check(all(r[1] > 0 for r in rows), f"the resident memory is read: {[r[1] for r in rows]} MB")
+    if win:
+        ui.check(all(r[7] > 0 for r in rows), f"the private bytes are read: {[r[7] for r in rows]} MB")
     ui.check(all(r[3] == 0 for r in rows), f"every workspace destroyed once Home is in front: {[r[3] for r in rows]}")
     ui.check(all(r[4] == 0 and r[5] == 1 for r in rows), f"Home is destroyed in a design and made once on Home: {[(r[4], r[5]) for r in rows]}")
     ui.check(len({r[2] for r in rows}) == 1, f"the item tree on Home is the same size every time: {[r[2] for r in rows]}")
     ui.check(len({r[6] for r in rows[1:]}) == 1, f"no Python object QML made is left behind: {[r[6] for r in rows]}")
     if os.environ.get("FORM_FREED_LAX") != "1":
-        ui.check(per <= GROW_MB, f"resident memory grows {per:.2f} MB a cycle after the first two (at most {GROW_MB})")
+        ui.check(per <= GROW_MB, f"{judged} grow {per:.2f} MB a cycle after the first two (at most {GROW_MB})")
     opening_ends(ui, c["id"])
     ui.no_warnings()
 

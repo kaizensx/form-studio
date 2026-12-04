@@ -485,7 +485,8 @@ def texture_tile_box(st, p, v, half: float = 18.0, camera=(-30.0, 20.0)):
 
 
 def design_views(st, pid: str) -> dict:
-    """Six-view sheet and a section of the head revision, as PNG files (cached by geometry). Returns
+    """Six-view sheet (in the design's looks: render.with_looks) and a section of the head revision, as PNG files
+    (cached by geometry and looks). Returns
     {"sheet": path, "section": path or None, "section_error": str, "caption": str}."""
     from . import render as rendering
     p = st.load(pid)
@@ -493,8 +494,10 @@ def design_views(st, pid: str) -> dict:
     feats = [{"id": f.id, "label": f.label} for f in recipe.features]
     key = st.keys(p)["geometry"]
     d = _renders_dir(st, p)
-    sheet = d / f"{key}-sheet6-v{rendering.VERSION}.{VERSION}.png"
     v = st.view(p, timeout=300)             # a heavy design is still building in the pipeline: wait for it
+    # drawn in the design's looks, as the viewport shows them (a design with none keeps the feature palette)
+    sheet = d / f"{key}-l{rendering.looks_key(p)}-sheet6-v{rendering.VERSION}.{VERSION}.png"
+    v = rendering.with_looks(v, p)
     title = f"{p['name']} - r{p['head']:02d}"
     views = ["iso", "iso_back", "front", "right", "top", "bottom"]
     exploded = None

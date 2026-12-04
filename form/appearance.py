@@ -18,8 +18,9 @@ illustration choice, like the photo itself: it is not evidence of any material p
 A mesh texture whose kind is a material's own surface implies that material's look (TEXTURE_LOOKS): a "carbon" or
 "weave" texture is carbon twill under a clear coat (#2a2c30), a "wood" texture is oak. declared() adds that zone for the
 textured features no zone of the design names, so a carbon texture never shows as grey clay in the viewport, the GLB,
-a photo or a game asset. The design overrides it by naming those features in its own appearance() zone; a colour the
-person sets in the app wins in the viewport.
+a photo or a game asset. The design overrides it by naming those features in its own appearance() zone. Against the
+person's colours (form/materials.py LOOK_RULE, everywhere a look is drawn): a colour set on a part wins over the zones
+in it, and the zones win over a colour set on the whole design, which lies under them.
 
 op_photo_zones runs in the kernel worker: it textures the mesh (the design's mesh textures, as the exported STL has
 them) and writes one STL per zone, in the design's own frame.

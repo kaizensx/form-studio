@@ -1,6 +1,7 @@
 """Headless renderer: kernel mesh -> PNG an agent (or a person) can look at.
 
-Orthographic, z-buffered, flat-shaded, colour by feature, visible edges only.
+Orthographic, z-buffered, flat-shaded, visible edges only. Faces are drawn in the design's looks (with_looks: the
+colours and zones the viewport shows) when it has any, else coloured by feature.
 No GPU, no browser, no OCCT in this process: it consumes the tessellation the
 kernel worker already produced for the bench.
 """
@@ -14,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = 5          # part of every cached render's name: change the drawing, change this (5: the board it holds)
+VERSION = 6          # part of every cached render's name: change the drawing, change this (6: the design's looks)
 
 VIEWS = {
     #            azimuth (deg, from +X toward +Y), elevation (deg)
@@ -66,6 +67,69 @@ def with_board(view_data: dict) -> dict:
     if edges:
         out["edges"] = base64.b64encode(b"".join(base64.b64decode(e) for e in edges)).decode()
     return out
+
+
+CLAY = "#d8d3c8"                   # the viewport's colour for a feature with no look (Viewport.qml partColor)
+COLOURS = ("appearance", "features")
+
+
+def _hex_rgb(c) -> tuple | None:
+    c = str(c or "")
+    if len(c) != 7 or c[0] != "#":
+        return None
+    try:
+        return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+    except ValueError:
+        return None
+
+
+def looks_key(p: dict) -> str:
+    """What with_looks reads besides the geometry, as a short digest for a cached picture's name: the person's colours
+    and materials (the zones' looks come from the source, which the geometry key already holds)."""
+    import hashlib
+    import json
+
+    from . import materials
+    raw = json.dumps(materials.appearance(p), sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()[:10]
+
+
+def picture_key(p: dict, geometry_key: str, colour: str = "appearance") -> str:
+    """The cached render's key for a design: its geometry, the board it holds, and its looks (or "features")."""
+    key = geometry_key
+    if (p.get("board") or {}).get("key"):        # the board it holds is drawn: a changed board, a new picture
+        key += "-b" + str(p["board"]["key"])[:8]
+    return key + ("-l" + looks_key(p) if colour == "appearance" else "-features")
+
+
+def with_looks(view: dict, p: dict, highlight: str | None = None) -> dict:
+    """The view with each feature painted as the app's viewport draws it (Store.qml look(), form/materials.py
+    LOOK_RULE): a colour the person set for the part, else the feature's look from the source's appearance() zones
+    (and the looks its mesh textures imply: view["looks"], form/kernel.py), else the design's colour, else the
+    material's colour; a feature with none of them is clay. The looks come from the source the view was built from, so
+    a proposal that changes the material zones is drawn in the zones it proposes, not the head's. A view with no colour
+    anywhere is returned unchanged (the picture keeps its feature palette), and the highlighted feature keeps its
+    signal colour."""
+    from . import materials
+    looks = view.get("looks") or {}
+    a = materials.appearance(p)
+
+    def colour(m):
+        return materials.look_color(a, m.get("part") or "", looks.get(m.get("feature")))
+
+    meshes = view.get("mesh") or []
+    if not any(colour(m) for m in meshes):
+        return view
+    out = []
+    for m in meshes:
+        rgb = None if m.get("colors") or (highlight and m.get("feature") == highlight) else _hex_rgb(colour(m) or CLAY)
+        if rgb is None:
+            out.append(m)
+            continue
+        n = len(base64.b64decode(m["positions"])) // 12
+        cols = np.tile(np.array([*rgb, 255], dtype=np.uint8), (n, 1))
+        out.append({**m, "colors": base64.b64encode(cols.tobytes()).decode()})
+    return {**view, "mesh": out}
 
 
 def posed(view_data: dict, pose: str) -> dict:

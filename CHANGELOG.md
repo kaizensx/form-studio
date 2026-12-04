@@ -13,6 +13,24 @@
 - Test connection for every agent app (Claude Code, Codex, Gemini CLI, Antigravity CLI, Qwen Code, Cursor CLI, Copilot CLI, OpenCode) ends within 90 seconds with the reply, the error, or the command it ran and what the program wrote; a watchdog ends a test whose worker is stuck before the program starts, and the app gives up on a test the engine lost. On Windows the program is found where its own installer puts it when that folder is not on PATH (Qwen Code's `%USERPROFILE%\.qwen\bin\qwen\qwen.exe`, npm's `.cmd` shims instead of a `.ps1`, winget, scoop, `%LOCALAPPDATA%\Programs`).
 - With "Chat with an agent in Form Studio" off, the home prompt, the agent selector, the conversation, Settings and every "ask the agent" button now say "Chat is off" with one Turn on chat button, instead of "No agent is connected yet" after a successful test. The same place names the real reason in every other case: an agent to sign in (Sign in), one that failed its test (Test), another agent that is ready (Use it), or none set up yet (Connect an agent). Agents stay listed with their state while chat is off.
 - Form Studio Live carries two remedies for 1.1.0: the "'messages' is required" message from a provider check, and a Qwen Code test that ends without a reply.
+### Creation bench, run again
+
+- docs/CREATION_BENCH.md has the numbers of 2026-12-04, the first run since refinement became opt-in: 8 of 22 designs changed by automatic refinement (fillet hierarchy and edge breaks only), a mean critic gain of 0.82, function checks identical on and off. Two gates fail and are said so: hero_helmet scores 65 instead of 89 with refinement on (a kept edge break folds its lofted skin, which refinement's own fold gate missed), and first visible missed its 5 % margin on a loaded machine.
+
+### Renders in the design's looks
+
+- `render` (every view, the sheet, assembled and exploded), the six-view sheet a build returns, the four-view sheet of the Overview and the release package's pictures are drawn in the design's looks, as the viewport shows them: the colours and materials set with `set_appearance` and the source's `appearance()` zones. A design with none is coloured by feature as before, and `render(colour="features")` (CLI `form render --colour features`) keeps one colour per feature for telling features apart. A changed colour names a new picture; the renderer's version is 6, and the Bench pictures were drawn again.
+
+### One rule for looks
+
+- Which colour a face is drawn in is the same everywhere it is drawn: the colour set on a part, then the `appearance()` zone naming the feature on its faces, then the colour set on the whole design, then the material's colour, else clay. A colour on the whole design used to hide the zones in the viewport and in pictures, so a "Material zones" proposal on such a design looked like the head; it now lies under them, as photos already had it. A photo gives the faces no zone names the design's colour (else its material's) unless another is asked for. STEP and GLB carry the source's zones; a 3MF keeps one colour per printed body.
+
+### Memory after a design closes, measured right on Windows
+
+- Leaving a design gives memory back on Windows the way it does on Linux and macOS: besides the C runtime's heap, every serialised heap of the process (the graphics driver's and Qt's own, low-fragmentation heaps only) is compacted once the workspace is gone.
+- The workspace_freed journey judges Windows by private bytes, the memory the process has committed, instead of the working set, which the memory manager trims on its own: on the runners it swung by 100 MB from one trip into a design to the next and then sat level, and read as 2.9 and 9.9 MB a cycle on two runs of one build. Every cycle now also writes the heaps' bytes in use and committed, handles, GDI and USER objects and threads (Windows), Python's allocated blocks and objects and every QObject under the window, and at the end which Python types and QObject classes grew, so a growth on a runner says where it is.
+- The journey counts QObjects through children(), not findChildren: PySide keeps one Python object per QObject that findChildren returns for as long as the window lives, dead ones included (about 2,800 a cycle when tried).
+- busy_feedback no longer races its own slow action: the work ends when the journey has read the spinner and the activity bar, not after a fixed 1.6 s. On a Windows runner (machine speed 2.65) the bar's "…" label lasted about 1.3 s and was already the finished one when the journey first read it. Work held past 3 s is checked for its "done" toast instead of none.
 
 ### Boards that come out clean
 

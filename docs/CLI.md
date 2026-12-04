@@ -129,7 +129,7 @@ message, with what the design is for.
 
 | Command | Does |
 |---|---|
-| `form render <project> [--view iso\|front\|side\|top\|under\|sheet] [--highlight FEATURE] [--style shaded\|hatched] [--out PNG]` | An engine render coloured by feature; `--style hatched` draws it in ink on paper, with hatching that follows the light |
+| `form render <project> [--view iso\|front\|side\|top\|under\|sheet] [--highlight FEATURE] [--style shaded\|hatched] [--colour appearance\|features] [--out PNG]` | An engine render in the design's looks, as the app shows them (`--colour features`: one colour per feature); `--style hatched` draws it in ink on paper, with hatching that follows the light |
 | `form analyze <project> --map thickness\|overhang\|section\|features [--png FILE]` | An analysis map and its statistics |
 | `form measure <project> --from x,y,z --to x,y,z` | A distance; `--at x,y,z` reports the face, edge or hole at a point |
 | `form orient <project> [--apply [ID]] [--png FILE]` | Rank print orientations; `--apply` sets the best one |
