@@ -51,6 +51,12 @@ def phone_dock(ui, open=True):
     return make(ui, "dock", "Hallway phone dock", DOCK, open=open, purpose="print")
 
 
+# the design's workspace handed to its Loader (Main.qml workLd) and drawn: what a person sees as the design open
+WORKSPACE_SHOWN = r"""(function(){var wl=null;(function f(x){if(wl||!x)return;if(x.objectName==='workLoader'){wl=x;return}
+var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);
+return !!wl && !!wl.item && wl.item.objectName==='workspace' && wl.visible && wl.item.visible && wl.item.opacity>0.5})()"""
+
+
 def open_project(ui, pid):
     # from another design the old model stays in Store.view until the new one arrives: drop it first (Home does the
     # same), so "loaded" below means this design's model and not the previous one's
@@ -58,6 +64,11 @@ def open_project(ui, pid):
     ui.wait_until(lambda: ui.store.get("screen") == "work" and ui.store.get("pid") == pid, 60, f"{pid} to open")
     ui.wait_until(lambda: ui.js("!!Store.view && !!Store.viewer && !!Store.data && Store.data.project.id === %r" % pid), 60,
                   "the model to load")
+    # and the workspace in front: Home and back into the same design keeps the design's data and view, and the new
+    # workspace's viewer is set when it is complete, a moment before its Loader hands it over and shows it. A runner
+    # busy with the jobs a journey started took longer than a sheet's wait for that (every_action, 12-04: the Bench
+    # sheet opened in a workspace not yet shown, "timed out waiting for the sheet's foot")
+    ui.wait_until(lambda: ui.js(WORKSPACE_SHOWN), 60, "the design's workspace in front")
     ui.idle(300)
     ui.settle(700)
 
