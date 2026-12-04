@@ -436,7 +436,7 @@ def needs_critique(p: dict) -> str | None:
 #
 # design_brief returns a route (how the skeleton is built); plan_design checks every `how` against the helpers that
 # really exist and returns the plan as ordered steps an agent can execute one call at a time: the first step is the
-# skeleton (create_design with only that feature), each later one is add_feature(kind="code"), with a risk class, a
+# skeleton (create_design with only that feature), each later one an edit_design insert op, with a risk class, a
 # fallback made of real helper names, and the retry cap.
 
 ROUTES = ("prismatic", "revolve", "skin+features", "mechanism")
@@ -645,8 +645,8 @@ def steps(features: list, route_: str = "prismatic") -> list[dict]:
             call = {"tool": "create_design", "with": "a FeatureDesign whose only @feature method is this one (the "
                     "skeleton); look at the sheet before adding more"}
         else:
-            call = {"tool": "add_feature", "with": f"kind=\"code\", feature=\"{f['id']}\", "
-                    f"code=\"def {f['id']}(self, v, body): ...\""}
+            call = {"tool": "edit_design", "with": f"ops=[{{\"op\": \"insert\", \"feature\": \"{f['id']}\", "
+                    f"\"code\": \"def {f['id']}(self, v, body): ...\"}}]"}
             if risk == "high":
                 call["alternative"] = {"tool": "build_candidates", "with": "project=..., candidates=[{label, feature: "
                                        f"\"{f['id']}\", code}}, ...]: built on the shared checkpoint of the features "
@@ -670,7 +670,7 @@ def advice(text: str, features: list | None = None) -> dict:
     out = {"route": r["route"], "route_because": r["because"], "skeleton": r["skeleton"], "multi_part": r["multi_part"],
            "retries_per_feature": RETRIES,
            "loop": "skeleton first (create_design with the main body only), then one feature per call "
-                   "(add_feature(kind=\"code\") or update_design(feature=, code=)); render and look after each; a "
+                   "(edit_design with one insert op; replace to fix one); render and look after each; a "
                    f"feature that still fails after {RETRIES} retries is deferred, listed at the end, and never "
                    "blocks the design",
            "evidence": "heuristic"}

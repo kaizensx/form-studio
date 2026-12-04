@@ -19,7 +19,8 @@ feature that made it, and derives STEP, STL, checks and pictures from it. The so
    and worked examples), `hardware.md` (`form.parts`), `assemblies.md`, `marks.md` (text and patterns),
    `robust.md` (when a build fails or looks wrong, heavy designs, refinement) and `openscad.md`.
 2. Skeleton first, one validated feature at a time: `create_design()` with the skeleton feature only, look at
-   `render(view="sheet")`, then one `add_feature(kind="code", feature=, code=)` per feature. A feature that fails
+   `render(view="sheet")`, then one `edit_design(ops=[{"op": "insert", "feature": ..., "code": ...}])` per feature
+   (the one way to add a feature; add_feature(kind="code") is the same op). A feature that fails
    twice is deferred and listed; it never blocks the design.
 3. One feature per independent operation (a part, a cut, a fillet set, a layout), never "Lid and pins". Write plain
    numbers in features: they are lifted into parameters on their own.

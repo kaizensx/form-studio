@@ -650,6 +650,9 @@ class OverMcp(unittest.TestCase):
                 pid = body["project"]
                 self.assertEqual(body["partial"]["failed"], "band")
                 self.assertIn("update_design", body["next"])
+                self.assertTrue(body["source_sha"])
+                self.assertIn({"feature": "body", "from": "20", "to": 'v["body_box_height"]'},
+                              [{k: x[k] for k in ("feature", "from", "to")} for x in body["lifted"]])
                 src = await c.call_tool("get_design_source", {"project": pid})
                 self.assertFalse(src.is_error)
                 up = await c.call_tool("update_design", {"project": pid, "feature": "band", "code": BAND_FIXED,
@@ -658,6 +661,17 @@ class OverMcp(unittest.TestCase):
                 ub = json.loads(up.content[0].text)
                 self.assertNotIn("partial", ub)
                 self.assertEqual([e["status"] for e in ub["build_log"]], ["checkpoint", "checkpoint", "built"])
+                self.assertEqual(ub["feature"], "band")                  # update_design(feature=) is edit_design
+                self.assertTrue(ub["lifted"] and ub["source_sha"])
+                # a find written with the number lifted away, and one op that cannot be applied: the rest applies
+                ed = await c.call_tool("edit_design", {"project": pid, "look": False, "run": False, "ops": [
+                    {"op": "replace", "find": 'return Box(v["w"], v["w"], 20)', "with": 'return Box(v["w"], v["w"], 22)'},
+                    {"op": "replace", "find": "no such line", "with": "x"}]})
+                self.assertFalse(ed.is_error, ed.content[0].text)
+                eb = json.loads(ed.content[0].text)
+                self.assertEqual(eb["found"][0]["matched"], ["lifted"])
+                self.assertEqual([f["op"] for f in eb["failed"]], [2])
+                self.assertEqual([x["feature"] for x in eb["changed"]][:1], ["body"])
                 rm = await c.call_tool("remove_feature", {"project": pid, "feature_id": "bore"})
                 self.assertFalse(rm.is_error, rm.content[0].text)
                 bad = await c.call_tool("add_feature", {"project": pid, "kind": "code", "feature": "lip",

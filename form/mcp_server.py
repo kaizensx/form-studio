@@ -446,11 +446,12 @@ def build_digest(st: Studio, pid: str, verbose: bool = False) -> dict:
 
 
 def _preflight(source: str, values: dict | None, mode: str, before: str | None = None, project: dict | None = None,
-               before_values: dict | None = None) -> list:
-    strict = before is None
+               before_values: dict | None = None, tool: str = "create_design") -> list:
     """Run form/preflight.py on a source before any kernel time. mode "block": errors refuse the call, every one
-    listed (for an update: only the errors this source introduces); "warn": they are returned; "off": nothing.
-    Returns the findings that did not block, compact."""
+    listed (for an update: only the errors this source introduces); "warn": they are returned, and the override is
+    logged for review (form/preflight.py log_override); "off": nothing. Returns the findings that did not block,
+    compact; advice said once per design (preflight.ONCE_RULES) only when this source brings it."""
+    strict = before is None
     if mode not in ("block", "warn", "off"):
         raise ToolError('preflight is "block" (the default), "warn" or "off".')
     if mode == "off":
@@ -459,13 +460,24 @@ def _preflight(source: str, values: dict | None, mode: str, before: str | None =
     found = pf.check(source, values=values, project=project, strict_values=strict)["findings"]
     errs = [f for f in found if f["severity"] == "error"]
     if before is not None:
-        errs = pf.new_findings(errs, pf.check(before, values=before_values, project=project,
-                                              strict_values=False)["findings"])
+        was = pf.check(before, values=before_values, project=project, strict_values=False)["findings"]
+        errs = pf.new_findings(errs, was)
+        fresh = pf.new_findings(found, was)
+        found = [f for f in found if f["rule"] not in pf.ONCE_RULES or f in fresh]
+    pid = (project or {}).get("id")
     if errs and mode == "block":
-        raise ToolError(pf.message(errs) + "\nHint: nothing was built. Fix every one in the same call; "
-                        'preflight="warn" builds anyway.')
+        pf.note_block(pid)
+        raise ToolError(pf.message(errs) + "\nHint: nothing was built. Fix every one in the same call. " + pf.WARN_HINT)
+    if errs and mode == "warn":
+        pf.log_override(studio().root, pid, tool, errs)
     return [{k: f[k] for k in ("rule", "severity", "line", "message", "hint") if f.get(k)} for f in found
             if f["severity"] != "note"]
+
+
+def _lifted(head: dict, limit: int = 40) -> list:
+    """What the code now says where numbers were written: [{feature, from, to, line}], the first `limit`."""
+    rows = list(head.get("lifted") or [])
+    return rows[:limit] + ([{"more": len(rows) - limit}] if len(rows) > limit else [])
 
 
 def _proof(st: Studio, pid: str) -> dict | None:
@@ -940,7 +952,7 @@ def build() -> MCPServer:
         (magnets, a lid, a faceplate, separate parts): parts, clearances ({"faceplate/shell": 0.3}, mm per side) and
         magnets ([{stock: "8x3", count, retention: press|glue|printed}]) are required.
         Returns the plan as ordered steps: the skeleton first (create_design with that feature only), then one
-        add_feature(kind="code") per feature, each with its risk class, a fallback and the retry cap.
+        edit_design insert op per feature, each with its risk class, a fallback and the retry cap.
         Each feature may name its construction route (route: kernel | subd_cage | sculpt_recon | procedural); without
         one it is read from the feature's words (heuristic, said so). feature_routes gives each with the words that
         chose it; a mechanical interface on a mesh-only route is warned about; mesh routes point at model_mesh.
@@ -953,8 +965,8 @@ def build() -> MCPServer:
                        approach, references_used, product_class, clearances, magnets)
         return {**r, "steps": r["plan"]["steps"], "route": r["plan"]["route"],
                 "next": f"Step 1: create_design(..., plan='{brief}') with a FeatureDesign holding only the first feature "
-                        "(or update_design for an existing project); look at the sheet; then one add_feature(kind=\"code\") "
-                        "per step. Defer a feature after 2 retries and list the deferred ones at the end."}
+                        "(or update_design for an existing project); look at the sheet; then one edit_design(ops=[{\"op\": "
+                        "\"insert\", \"feature\": ..., \"code\": ...}]) per step. Defer a feature after 2 retries and list the deferred ones at the end."}
 
     @mcp.tool(annotations=RO)
     async def design_examples(query: str = "", name: str = "", technique: str = "", category: str = "",
@@ -1417,7 +1429,7 @@ def build() -> MCPServer:
         refuses the whole design instead. Each stage is shown in Form Studio as it builds. A FeatureDesign
         (`from form.featureprog import FeatureDesign, feature`; one `@feature("Label")` method per feature,
         `def eyes(self, v, body): return body_after`, the first gets body=None) skips a failing feature and goes on,
-        and keeps a checkpoint per feature, so update_design(feature=, code=) rebuilds only that feature and later ones.
+        and keeps a checkpoint per feature, so an edit_design op on one feature rebuilds only it and the later ones.
         Several parts: declare assembly() (design_guide(topic="assemblies")): parts with attach=, joints with parent= (chains: a
         joint moves everything attached below it), Mate() for pins and threads. A declaration that cannot be used
         (unknown part, a loop, two parents) is refused with the reason; the assembly checks then run in their own time
@@ -1442,6 +1454,9 @@ def build() -> MCPServer:
         back at once (a constraint its own values violate, a name or keyword build123d and form.craft do not have,
         a parameter that is read but not declared, a Polygon wound clockwise and extruded upward, a thread pair
         that does not engage); "block" (default) refuses on errors, "warn" builds anyway, "off" skips it.
+        Every number written in a feature becomes a parameter (lift): the result's "lifted" lists each one,
+        {feature, from: the literal written, to: the read saved (v["key"]), line}, and source_sha names the saved
+        source. A later edit_design find may still quote the literal as written.
         Returns a short status (verdict, what blocks, checks that did not pass, the proof sheet; verbose=True: the
         whole project as get_project gives it), a six-view sheet and a section: look."""
         st = studio()
@@ -1479,7 +1494,9 @@ def build() -> MCPServer:
             if plan:
                 await _run(staged.attach_pending, st, front, plan)
             _made(front, "create_design", role="continued")
-            res: dict[str, Any] = {"relation": relation, "head": p["head"]}
+            res: dict[str, Any] = {"relation": relation, "head": p["head"], "source_sha": st.rid(p).split(":", 1)[-1]}
+            if relation == "replaces" and st.rev(p).get("lifted"):
+                res["lifted"] = _lifted(st.rev(p))
             if advice:
                 res["staged_advice"] = advice
             if refine == "off":
@@ -1511,6 +1528,9 @@ def build() -> MCPServer:
         if run:
             job = await _pipeline_after(st, p["id"])
         res = await _run(build_digest, st, p["id"], verbose)
+        res = {**res, "source_sha": st.rid(p).split(":", 1)[-1]}
+        if st.rev(p).get("lifted"):
+            res["lifted"] = _lifted(st.rev(p))
         if advice:
             res = {**res, "staged_advice": advice}
         if rf:
@@ -1519,13 +1539,14 @@ def build() -> MCPServer:
             res = {**res, "preflight": pre}
         if part and not part.get("failed") and part.get("parts"):
             res = {**res, "partial": part,
-                   "next": f"Saved: {_partial_line(part)}. Add the next part or feature with add_feature(project="
-                           f"'{p['id']}', kind=\"code\", feature=..., code=...); release waits until every part is "
-                           "there."}
+                   "next": f"Saved: {_partial_line(part)}. Add the next part or feature with edit_design(project="
+                           f"'{p['id']}', ops=[{{\"op\": \"insert\", \"feature\": ..., \"code\": ...}}]); release "
+                           "waits until every part is there."}
         elif part:
             res = {**res, "partial": part,
-                   "next": f"Saved as a partial design: {_partial_line(part)}. Fix that feature and send it with "
-                           f"update_design(project='{p['id']}', source=...) (or feature=, code= for a FeatureDesign); "
+                   "next": f"Saved as a partial design: {_partial_line(part)}. Fix that feature with "
+                           f"edit_design(project='{p['id']}', ops=[{{\"op\": \"replace\", \"feature\": ..., "
+                           "\"code\": ...}]) (a design that is not a FeatureDesign: update_design(source=...)); "
                            "the shown solid is what built."}
         if job is not None and job["state"] == "running":     # a heavy design's exports and checks run on: say so
             nxt = job.pop("next", "")
@@ -1543,10 +1564,12 @@ def build() -> MCPServer:
         their defaults. Use preview_change/commit_change instead when only values change. language defaults to the
         project's current one ("python" or "openscad"). An unusable assembly() declaration is refused with the reason,
         and no revision is made. Returns the result with a six-view sheet and a section of the new revision: look.
-        One feature of a FeatureDesign: feature="eyes", code="def eyes(self, v, body): ..." (no source) replaces that
-        method only; features before it load from their checkpoints. A feature that fails makes no revision (the head
-        stays) and returns its diagnosis, unless partial=True, which saves the revision with it left out (release
-        blocked). result.build_log says per feature whether it was built, loaded from its checkpoint or skipped.
+        feature="eyes", code="def eyes(self, v, body): ..." (no source) is edit_design with one op
+        {"op": "replace", "feature": "eyes", "code": ...}: the same checks, build and result. A feature that fails
+        makes no revision (the head stays) and returns its diagnosis, unless partial=True, which saves the revision
+        with it left out (release blocked). result.build_log says per feature whether it was built, loaded from its
+        checkpoint or skipped; "lifted" lists the numbers the saved code now reads as parameters ({feature, from,
+        to, line}) and source_sha names the saved source.
         preflight: as create_design (an update is refused only for errors this source introduces).
         verbose=True: the whole project as get_project gives it, instead of the short status.
         For a briefed design, critique(project) the revision before asking for release."""
@@ -1555,34 +1578,33 @@ def build() -> MCPServer:
             raise ToolError("Send either source (the whole file) or feature and code (one feature method).")
         if not feature and not source:
             raise ToolError("Send source, or feature and code.")
+        if feature:                               # one feature: the edit protocol's replace op, nothing else
+            return await _edit(project, [{"op": "replace", "feature": feature, "code": code}], expect_head,
+                               note or f"Changed feature {feature}", run, partial, preflight, True, verbose,
+                               values=values, ctx=ctx, one=feature)
         draft = "draft-" + uuid.uuid4().hex[:10]
-        act(project, "design", f"Building {'feature ' + feature if feature else 'new code'}", ctx, draft=draft)
+        act(project, "design", "Building new code", ctx, draft=draft)
 
         pre: list = []
 
         def go():
-            from . import featureprog
             p0 = st.load(project)
             py = (language or ("openscad" if st.rid(p0).startswith("scad:") else "python")) == "python"
-            if feature:
-                src = featureprog.replace_feature(featureprog._source(st, p0), feature, code)
-            else:
-                src = source
             if py:
                 vals = {**st.rev(p0)["values"], **(values or {})}
-                pre.extend(_preflight(src, vals, preflight, st.source_text(p0) or "", p0, st.rev(p0)["values"]))
-            if feature:
-                return featureprog.update_feature(st, p0, feature, code, note, values, _origin(ctx),
-                                                  expect_head, partial, draft)
+                pre.extend(_preflight(source, vals, preflight, st.source_text(p0) or "", p0, st.rev(p0)["values"],
+                                      tool="update_design"))
             return st.update_design(p0, source, note, values, _origin(ctx), expect_head, language,
                                     partial=partial, draft=draft)
         p = await _run(go)
         head = st.rev(p)
-        act(project, "commit", f"r{p['head']:02d}: {note or (('feature ' + feature) if feature else 'design code updated')}"
+        act(project, "commit", f"r{p['head']:02d}: {note or 'design code updated'}"
             + (" (partial)" if head.get("partial") else ""), ctx, draft=draft)
-        res: dict[str, Any] = {"head": p["head"]}
+        res: dict[str, Any] = {"head": p["head"], "source_sha": st.rid(p).split(":", 1)[-1]}
         if head.get("build_log"):
             res["build_log"] = head["build_log"]
+        if head.get("lifted"):
+            res["lifted"] = _lifted(head)
         if head.get("partial"):
             res["partial"] = head["partial"]
         if pre:
@@ -1597,42 +1619,11 @@ def build() -> MCPServer:
         res["project"] = await _run(build_digest, st, project, verbose)
         return await _with_views(st, project, res)
 
-    @mcp.tool(annotations=RW, structured_output=False, meta=ALWAYS)
-    async def edit_design(project: str, ops: list[dict], expect_head: int | None = None, note: str = "",
-                          run: bool = True, partial: bool = False, preflight: str = "block", look: bool = True,
-                          verbose: bool = False, ctx: Context = None) -> list:
-        """Edit a design's code by naming what changes: one build, one revision. Send ops, not the file.
-        ops, applied in order, all checked before any is applied (every problem comes back at once):
-        {"op": "replace", "feature": "holes", "code": "def holes(self, v, body): ..."}  one feature method;
-        {"op": "replace", "def": "poly", "code": "def poly(pts, L): ..."}  a helper or another method (constraints,
-        derived, setup); {"op": "replace", "find": "exact text", "with": "new text"}  text found exactly once;
-        {"op": "insert", "feature": "ribs", "code": "...", "after": "body", "label": "Ribs", "role": "structure"};
-        {"op": "insert", "def": "ring", "code": "def ring(r): ..."}; {"op": "insert", "param": {"key": "rib_t",
-        "label": "Rib thickness", "default": 2, "min": 1, "max": 4}}; {"op": "delete", "feature" | "def" | "param": name};
-        {"op": "set_param", "param": "wall", "value": 2.4}  this revision's value; with default, min, max, step,
-        label or doc it changes the declaration too (a new default is also the value).
-        The feature tree: {"op": "suppress" | "restore", "feature": "ribs"} (kept in the source, not built);
-        {"op": "move", "feature": "ribs", "after" | "before": "body"} (refused when a feature would come before one it
-        reads); {"op": "rename", "feature": "ribs", "label": "Stiffeners", "id": "stiffeners"} (a new id is carried
-        to every place the source names it).
-        One feature per operation: {"op": "split", "feature": "lid_and_pins"} makes one method per operation (a
-        group of new parts, or each cut of one body); {"op": "lift"} turns the numbers left in features into
-        parameters (create and update do it on their own); {"op": "unlift", "params": [...]} puts them back as
-        written. All three are accepted only when the design builds the same solid (volume, faces, box: computed).
-        A design written as a plain Recipe is edited in its canonical form: its build() is lifted into one method
-        per Stage, built once and accepted only when volume, face count and bounding box are unchanged (computed);
-        get_design_source returns that form, and its feature ids are what ops name.
-        A project made from a built-in recipe (create_project, make_gridfinity) changes only by its parameters until
-        {"op": "eject"} (alone) writes the recipe as the design's own code: imports made absolute, the house-style
-        helpers written in, build() lifted into one method per Stage; it is built once and saved only when volume,
-        face count and bounding box equal the head's (computed). Then edit that code like any other.
-        Only what changed is built: features before the first changed one load from their checkpoints. The source
-        is checked without the kernel first (preflight: "block" refuses on errors the edit introduces, "warn",
-        "off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
-        Returns head, source_sha, changed (only the features built again: status, seconds, volume change), reused
-        (how many loaded from checkpoints), the proof sheet (requirement, measured, tolerance, evidence, status)
-        when the design has a contract or expects=, failing checks, and with look=True the six-view sheet;
-        verbose=True adds the whole project as get_project gives it."""
+    async def _edit(project: str, ops: list, expect_head: int | None, note: str, run: bool, partial: bool,
+                    preflight: str, look: bool, verbose: bool, partial_ops: bool = True, values: dict | None = None,
+                    ctx: Context = None, one: str = "") -> list:
+        """edit_design's work; add_feature(kind="code") and update_design(feature=) are this with one op (one: the
+        feature id, so their results keep the fields they always had: feature, build_log, project)."""
         st = studio()
         if preflight not in ("block", "warn", "off"):
             raise ToolError('preflight is "block" (the default), "warn" or "off".')
@@ -1641,7 +1632,8 @@ def build() -> MCPServer:
 
         def go():
             from . import edits
-            return edits.edit(st, st.load(project), ops, expect_head, note, _origin(ctx), partial, draft, preflight)
+            return edits.edit(st, st.load(project), ops, expect_head, note, _origin(ctx), partial, draft, preflight,
+                              partial_ops, values)
         r = await _run(go)
         p = r.pop("project")
         head = st.rev(p)
@@ -1649,7 +1641,12 @@ def build() -> MCPServer:
             + (" (partial)" if head.get("partial") else ""), ctx, draft=draft)
         res: dict[str, Any] = {"head": r["head"], "source_sha": r["source_sha"], "changed": r["changed"],
                                "reused": len(r["reused"]), "edit": r["edit"]}
-        for k in ("canonical", "partial"):
+        if r.get("failed"):
+            res["failed"] = r["failed"]
+            res["applied"] = f"{len(ops) - len(r['failed'])} of {len(ops)} op(s); send only the failed ones again"
+        if r.get("lifted"):
+            res["lifted"] = _lifted({"lifted": r["lifted"]})
+        for k in ("found", "canonical", "partial"):
             if r.get(k):
                 res[k] = r[k]
         if r.get("preflight"):
@@ -1669,11 +1666,66 @@ def build() -> MCPServer:
         if bad:
             res["checks_to_look_at"] = bad
         res["release_gate"] = {"ready": d["release_gate"]["ready"], "blocking": d["release_gate"]["blocking"]}
-        if verbose:
+        if one:                                     # add_feature(kind="code") / update_design(feature=): their own fields
+            res["feature"] = one
+            res["build_log"] = head.get("build_log") or []
+            if head.get("partial"):
+                res["next"] = f"Saved as a partial design: {_partial_line(head['partial'])}."
+            res["project"] = await _run(build_digest, st, project, verbose)
+        elif verbose:
             res["project"] = d
         if not look:
             return [json.dumps(res, indent=1, default=str)]
         return await _with_views(st, project, res)
+
+    @mcp.tool(annotations=RW, structured_output=False, meta=ALWAYS)
+    async def edit_design(project: str, ops: list[dict], expect_head: int | None = None, note: str = "",
+                          run: bool = True, partial: bool = False, preflight: str = "block", look: bool = True,
+                          verbose: bool = False, partial_ops: bool = True, values: dict[str, float] | None = None,
+                          ctx: Context = None) -> list:
+        """Edit a design's code by naming what changes: one build, one revision. Send ops, not the file. This is the
+        one way to add or change a feature in code (add_feature(kind="code") and update_design(feature=) are this
+        tool with one insert or replace op).
+        ops, applied in order, every problem reported at once:
+        {"op": "replace", "feature": "holes", "code": "def holes(self, v, body): ..."}  one feature method;
+        {"op": "replace", "def": "poly", "code": "def poly(pts, L): ..."}  a helper or another method (constraints,
+        derived, setup); {"op": "replace", "find": "text", "with": "new text"}  text found once: as written, or else
+        with indentation and spacing ignored, either quote, and each number as itself or as the parameter it was
+        lifted into (the with text is indented to match, and a number that is a lifted parameter stays its read);
+        not found: the nearest lines and a diff; {"op": "insert", "feature": "ribs", "code": "...", "after": "body",
+        "label": "Ribs", "role": "structure"} a new feature; {"op": "insert", "def": "ring", "code": "def ring(r):
+        ..."} a helper (code may hold several helpers and the module names they use; one is named by def);
+        {"op": "insert", "param": {"key": "rib_t",
+        "label": "Rib thickness", "default": 2, "min": 1, "max": 4}}; {"op": "delete", "feature" | "def" | "param": name};
+        {"op": "set_param", "param": "wall", "value": 2.4}  this revision's value; with default, min, max, step,
+        label or doc it changes the declaration too (a new default is also the value).
+        The feature tree: {"op": "suppress" | "restore", "feature": "ribs"} (kept in the source, not built);
+        {"op": "move", "feature": "ribs", "after" | "before": "body"} (refused when a feature would come before one it
+        reads); {"op": "rename", "feature": "ribs", "label": "Stiffeners", "id": "stiffeners"} (a new id is carried
+        to every place the source names it).
+        One feature per operation: {"op": "split", "feature": "lid_and_pins"} makes one method per operation (a
+        group of new parts, or each cut of one body); {"op": "lift"} turns the numbers left in features into
+        parameters (create and update do it on their own); {"op": "unlift", "params": [...]} puts them back as
+        written. All three are accepted only when the design builds the same solid (volume, faces, box: computed).
+        A design written as a plain Recipe is edited in its canonical form: its build() is lifted into one method
+        per Stage, built once and accepted only when volume, face count and bounding box are unchanged (computed);
+        get_design_source returns that form, and its feature ids are what ops name.
+        A project made from a built-in recipe (create_project, make_gridfinity) changes only by its parameters until
+        {"op": "eject"} (alone) writes the recipe as the design's own code: imports made absolute, the house-style
+        helpers written in, build() lifted into one method per Stage; it is built once and saved only when volume,
+        face count and bounding box equal the head's (computed). Then edit that code like any other.
+        partial_ops=True (default): the ops that can be applied are, and those that cannot come back in "failed"
+        with the reason; send only those again. False: one op that cannot be applied refuses them all.
+        values: parameter values to set with the edit. Only what changed is built: features before the first changed
+        one load from their checkpoints. The source is checked without the kernel first (preflight: "block" refuses
+        on errors the edit introduces; "warn" is for a finding that is wrong about the design, and is logged for
+        review; "off"); a feature that fails makes no revision unless partial=True. Pass expect_head.
+        Returns head, source_sha, changed (only the features built again: status, seconds, volume change), reused
+        (how many loaded from checkpoints), lifted (numbers the saved code reads as parameters: {feature, from, to,
+        line}), found (text ops found as the code now reads), failed, the proof sheet when the design has a contract
+        or expects=, failing checks, and with look=True the six-view sheet; verbose=True adds the whole project."""
+        return await _edit(project, ops, expect_head, note, run, partial, preflight, look, verbose, partial_ops, values,
+                           ctx)
 
     @mcp.tool(annotations=RW, structured_output=False)
     async def build_candidates(candidates: list[dict], name: str = "", project: str = "", brief: str = "",
@@ -2297,9 +2349,10 @@ def build() -> MCPServer:
         short status (verbose=True: the whole project) and a six-view sheet and a section: look. A failure makes no
         revision and returns the diagnosis, naming the input it could not use (partial=True
         saves it left out, release blocked). preview=True builds and reports, saves nothing. Remove: remove_feature.
-        kind="code" (a FeatureDesign): feature = id, code = `def <feature>(self, v, body): return body_after`,
-        label/role, after (default: last); earlier features load from checkpoints. Parts it adds:
-        `@feature("Lenses", parts=2)`; while parts are to come the revision is partial.
+        kind="code" (a FeatureDesign): edit_design with one op {"op": "insert", "feature": id, "code": `def
+        <feature>(self, v, body): return body_after`, label, role, after (default: last)}: the same checks, build and
+        result (prefer edit_design itself). Parts it adds: `@feature("Lenses", parts=2)`; while parts are to come the
+        revision is partial.
         On a flat face (at / normal from analyze_selection): "boss" (size M2..M20, "M6x0.75" a fine thread; hole
         tapped (default) = tap drill (coarse M2..M6 from the table, otherwise D - P), clearance = ISO 273 (M2..M20),
         insert = heat-set insert hole (M2..M5); height, outer_d, hole_d, hole_depth, up), "snap_hook" (length,
@@ -2409,27 +2462,9 @@ def build() -> MCPServer:
         if kind == "code":
             if not feature or not code:
                 raise ToolError('kind="code" needs feature (its id) and code (one method).')
-
-            draft = "draft-" + uuid.uuid4().hex[:10]
-            act(project, "design", f"Building feature {feature}", ctx, draft=draft)
-
-            def go_code():
-                from . import featureprog
-                p = featureprog.add_code_feature(st, st.load(project), feature, code, label, role, after,
-                                                 _origin(ctx), expect_head, partial, draft)
-                head = st.rev(p)
-                return {"head": p["head"], "feature": feature, "build_log": head.get("build_log", []),
-                        **({"partial": head["partial"]} if head.get("partial") else {})}
-            out = await _run(go_code)
-            act(project, "commit", f"r{out['head']:02d}: added feature {feature}"
-                + (" (partial)" if out.get("partial") else ""), ctx, draft=draft)
-            if out.get("partial"):
-                out["next"] = f"Saved as a partial design: {_partial_line(out['partial'])}."
-            rf = _refine_after(st, project, ctx)
-            if rf:
-                out["refinement"] = rf
-            out["project"] = await _run(build_digest, st, project, verbose)
-            return await _with_views(st, project, out)
+            op = {"op": "insert", "feature": feature, "code": code, "label": label, "role": role, "after": after}
+            return await _edit(project, [op], expect_head, f"Added feature {feature}", True, partial, "block", True,
+                               verbose, ctx=ctx, one=feature)
         if at is None or normal is None:
             raise ToolError(f'kind="{kind}" needs at and normal (a point on a flat face and its outward normal).')
         o = {k: v for k, v in dict(size=size if kind == "boss" or size != "M3" else None, hole=hole or None,

@@ -43,16 +43,17 @@ Two things live here.
 
    Every feature is checked when it is made: a valid solid, its volume change, and its solid count (against the
    running part total when features say how many parts they add, @feature(..., parts=N); otherwise no more than the
-   design declares). When the first feature says parts=, the class's `solids` is derived: the sum of parts= of the
-   features that are not suppressed (an explicit `solids` counts only when it is larger than every feature's parts
+   design declares). When a feature says parts=, the class's `solids` is derived: the sum of parts= of the
+   features that are not suppressed (a first feature without parts= is one body) (an explicit `solids` counts only when it is larger than every feature's parts
    together: skeleton first, parts not written yet). A design whose features have built fewer parts than it declares (skeleton first: the parts not
    written yet) is saved as a partial revision, release blocked, never refused. Each feature has a time budget
    (FEATURE_BUDGET, or @feature(..., budget=s)): past it an alarm stops it, and when it hangs in OCCT's C++ the
    kernel's supervisor (form/worker.py) stops the kernel; either way the feature is written down so the next build
    leaves it out at once, and Studio keeps the features built before it as a partial revision.
 
-   update_design(feature=, code=), add_feature(kind="code") and remove_feature edit one method in the source
-   (replace_feature, insert_feature, delete_feature below), so an agent sends one feature, not the whole file.
+   edit_design's feature ops (form/edits.py; add_feature(kind="code") and update_design(feature=, code=) are the
+   same ops) and remove_feature edit one method in the source (replace_feature, insert_feature, delete_feature
+   below), so an agent sends one feature, not the whole file.
 
 2. Partial builds of any design (FeatureDesign or a plain Recipe): when build() raises after some stages were made,
    or the result fails the final check, the kernel knows the stages made so far (form/recipes/base.py records every
@@ -100,8 +101,8 @@ def feature(label: str = "", role: str = "structure", doc: str = "", parts: int 
     parts: how many separate parts (solids) this feature adds (a lens feature that makes two lenses: parts=2; the
     first feature: how many it makes). When any feature of a design says parts=, the solid count is checked after
     every feature against the running total, and a feature that splits or fuses a part is skipped with the counts.
-    When the first feature says parts=, the design's `solids` is the sum of parts= of its features that are not
-    suppressed: there is no need to keep `solids = N` in step by hand (a larger `solids` still means parts that are
+    When a feature says parts=, the design's `solids` is the sum of parts= of its features that are not
+    suppressed (a first feature without parts= is one body): there is no need to keep `solids = N` in step by hand (a larger `solids` still means parts that are
     not written yet).
     budget: seconds this feature may take (default FEATURE_BUDGET); past it the feature is stopped and left out.
     stages: the method returns a list of Stages (a plain Recipe's build(), wrapped by form/refine/adapter.py): each
@@ -193,18 +194,19 @@ class FeatureDesign(Recipe):
 
 
 def derived_solids(cls) -> int | None:
-    """The part count a FeatureDesign's features say they make (@feature(parts=)), or None when the first feature
-    that is built does not say. Suppressed features add nothing. An explicit `solids` on the class counts only when
-    it is larger than every feature's parts together (skeleton first: parts not written yet), less the parts of
-    suppressed features."""
+    """The part count a FeatureDesign's features say they make (@feature(parts=)), or None when no feature says.
+    A first feature without parts= is the one body the others start from (1). Suppressed features add nothing. An
+    explicit `solids` on the class counts only when it is larger than every feature's parts together (skeleton first:
+    parts not written yet), less the parts of suppressed features."""
     meta = getattr(cls, "_form_meta", {}) or {}
     steps = list(getattr(cls, "_form_steps", []) or [])
     ms = [meta.get(n) or {} for n in steps]
     on = [m for m in ms if not m.get("suppressed") and not m.get("stages")]
-    if not on or on[0].get("parts") is None:
+    if not on or not any(m.get("parts") is not None for m in on):
         return None
-    total_on = sum(int(m.get("parts") or 0) for m in on)
-    total_all = sum(int(m.get("parts") or 0) for m in ms)
+    first = 0 if on[0].get("parts") is not None else 1
+    total_on = first + sum(int(m.get("parts") or 0) for m in on)
+    total_all = first + sum(int(m.get("parts") or 0) for m in ms)
     own = cls.__dict__.get("solids")
     if isinstance(own, int) and not isinstance(own, bool) and own > total_all:
         return max(1, own - (total_all - total_on))
@@ -1745,7 +1747,7 @@ def replace_feature(source: str, fid: str, code: str) -> str:
                    "Send the whole source with update_design(source=...), or write the design as a FeatureDesign.")
     spans = method_spans(source)
     if fid not in spans:
-        raise _err(f"No feature “{fid}” in this design.", "Features: " + ", ".join(spans) + ". add_feature(kind=\"code\") adds one.")
+        raise _err(f"No feature “{fid}” in this design.", "Features: " + ", ".join(spans) + ". edit_design's insert op adds one.")
     code, fn = _one_function(code, fid)
     lines = source.splitlines()
     a, b = spans[fid]
@@ -1769,7 +1771,7 @@ def insert_feature(source: str, fid: str, code: str, label: str = "", role: str 
                    "Write the design as a FeatureDesign (form.featureprog) or send the whole source with update_design.")
     spans = method_spans(source)
     if fid in spans:
-        raise _err(f"The design already has a feature “{fid}”.", "Change it with update_design(feature=..., code=...).")
+        raise _err(f"The design already has a feature “{fid}”.", "Change it with edit_design's replace op.")
     if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == fid for n in c.body):
         raise _err(f"The design already has a method called {fid}.", "Pick another feature id.")
     if after and after not in spans:
@@ -1808,18 +1810,21 @@ def _source(st, p) -> str:
 
 
 def update_feature(st, p, fid: str, code: str, note: str = "", values: dict | None = None, origin: str = "agent",
-                   expect_head: int | None = None, partial: bool = False, draft: str | None = None) -> dict:
-    src = replace_feature(_source(st, p), fid, code)
-    return st.update_design(p, src, note or f"Changed feature {fid}", values, origin, expect_head, "python",
-                            partial=partial, draft=draft)
+                   expect_head: int | None = None, partial: bool = False, draft: str | None = None,
+                   preflight: str = "block") -> dict:
+    """One feature method replaced: the edit protocol's replace op (form/edits.py edit), the project after it."""
+    from . import edits
+    return edits.edit(st, p, [{"op": "replace", "feature": fid, "code": code}], expect_head,
+                      note or f"Changed feature {fid}", origin, partial, draft, preflight, values=values)["project"]
 
 
 def add_code_feature(st, p, fid: str, code: str, label: str = "", role: str = "structure", after: str = "",
                      origin: str = "agent", expect_head: int | None = None, partial: bool = False,
-                     draft: str | None = None) -> dict:
-    src = insert_feature(_source(st, p), fid, code, label, role, after)
-    return st.update_design(p, src, f"Added feature {fid}", None, origin, expect_head, "python", partial=partial,
-                            draft=draft)
+                     draft: str | None = None, preflight: str = "block") -> dict:
+    """A new feature method: the edit protocol's insert op (form/edits.py edit), the project after it."""
+    from . import edits
+    op = {"op": "insert", "feature": fid, "code": code, "label": label, "role": role, "after": after}
+    return edits.edit(st, p, [op], expect_head, f"Added feature {fid}", origin, partial, draft, preflight)["project"]
 
 
 def remove_code_feature(st, p, fid: str, origin: str = "agent", expect_head: int | None = None) -> dict:
