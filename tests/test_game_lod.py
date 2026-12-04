@@ -206,6 +206,27 @@ class BridgeGameBuild(unittest.TestCase):
         b.request(4, "POST", "/projects/p1/game", body)
         self.assertEqual(len(started), 3, "after it landed, a new click builds again")
 
+    def test_a_read_on_its_way_is_joined_until_something_is_written(self):
+        """Settings opened page after page asked for the same slow scans again while the last asks ran, filled every
+        worker, and a quick command behind them waited seconds with nothing on screen (every_action, 12-04)."""
+        b, started = self.bridge()
+        got = []
+        b.reply.connect(lambda rid, ok, obj: got.append((rid, ok, obj)))
+        b.request(1, "GET", "/install", None)
+        b.request(2, "GET", "/install", None)
+        b.request(3, "GET", "/capabilities", None)
+        self.assertEqual([c.path for c in started], ["/install", "/capabilities"], "one scan for two asks")
+        started[0].emit(True, {"software": []})
+        self.assertEqual(sorted(r for r, _, _ in got), [1, 2], "both asks answered by the one scan")
+        b.request(4, "GET", "/capabilities", None)
+        self.assertEqual(len(started), 2, "still on its way: joined")
+        b.request(5, "POST", "/capabilities", {"capabilities": []})
+        b.request(6, "GET", "/capabilities", None)
+        self.assertEqual([c.path for c in started][2:], ["/capabilities", "/capabilities"],
+                         "a read after a write is asked anew, never answered with what was there before it")
+        b.request(7, "GET", "/install", None)
+        self.assertEqual(started[-1].path, "/install", "after it landed, a read is asked again")
+
     @unittest.skipIf(os.name == "nt", "process groups are POSIX")
     def test_quitting_stops_blender_children(self):
         from form.app import bridge
