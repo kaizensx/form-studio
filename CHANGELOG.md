@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Strength studies: moments, bearings, springs, load cases, brittle materials
+
+- New loads: `moment` (a couple on faces: a shaft's torque gives T r / J, a beam's end moment M c / I, and no net force), `remote_force` (a force at a point off the part, carried as the force and its couple) and `bearing` (a pin on a bore: the cosine pressure on the half facing the load, peak pressure reported). A moment was refused before and had to be modelled as two forces.
+- New supports: `displacement` (a face moved by a given vector, the force it takes in `reactions`) and `spring` (an elastic support per mm² or for the whole face). Every result now lists the force each support carries.
+- Load cases: `load_cases=[{"name", "loads"}]` solves each case alone; the lowest safety factor governs and is named, with every case's numbers beside it. `get_strength_study(study=["a", "b"])` reads saved studies the same way, and a search's `fea.safety_factor` constraint can take several studies.
+- Brittle materials (cast iron, glass, ceramics, resin prints, or `"brittle": true`) are judged by the largest principal stress against the ultimate tensile strength and the smallest against `ucs_MPa` (Rankine), with von Mises beside it; `criterion` chooses. Refinement continues until the governing criterion's own peak settles.
+- Eight new verification cases (shaft torsion, pure moment, remote force, bearing, spring, prescribed displacement, brittle torsion, two load cases) pass against closed form; docs/STRENGTH.md has the table.
+
 ### The board in photos and exports
 
 - A design made around a circuit board now carries the board into its GLB export (one node per material: board, components, connector shells, tracks, pads, marked not printed) and into render_photo (each in its own finish: gloss solder mask, metal pads and shells, no layer lines), placed in the box as the part is exported. A board placed or routed again makes the exports again.

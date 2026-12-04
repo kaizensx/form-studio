@@ -21,11 +21,16 @@ from __future__ import annotations
 SPECIFIED = "specified (given with the study)"
 ASSUMED = "assumed (given with the study, no source named)"
 _GIVEN = {"E_GPa": ("E", 1000.0), "E_MPa": ("E", 1.0), "poisson": ("nu", 1.0), "nu": ("nu", 1.0),
-          "yield_MPa": ("yield", 1.0), "uts_MPa": ("uts", 1.0), "density_kg_m3": ("density", 1.0), "k_W_mK": ("k", 1.0),
-          "cte_per_K": ("cte", 1.0)}
-GIVEN_KEYS = frozenset(_GIVEN) | {"key", "material", "name", "source"}
+          "yield_MPa": ("yield", 1.0), "uts_MPa": ("uts", 1.0), "ucs_MPa": ("ucs", 1.0), "density_kg_m3": ("density", 1.0),
+          "k_W_mK": ("k", 1.0), "cte_per_K": ("cte", 1.0)}
+GIVEN_KEYS = frozenset(_GIVEN) | {"key", "material", "name", "source", "brittle"}
+# a brittle material breaks without yielding, where the largest principal stress reaches its tensile strength; these
+# words in a material's name or key mark one (a custom material can say so itself with "brittle": true)
+BRITTLE_WORDS = ("cast iron", "grey iron", "gray iron", "glass", "ceramic", "porcelain", "alumina", "zirconia",
+                 "concrete", "stone", "marble", "granite", "graphite", "resin", "photopolymer")
+CRITERIA = ("auto", "von_mises", "max_principal")
 _ALIASES = (("key", "material"), ("E_GPa", "E_MPa"), ("poisson", "nu"))
-_POSITIVE = ("E_GPa", "E_MPa", "yield_MPa", "uts_MPa", "density_kg_m3", "k_W_mK", "cte_per_K")
+_POSITIVE = ("E_GPa", "E_MPa", "yield_MPa", "uts_MPa", "ucs_MPa", "density_kg_m3", "k_W_mK", "cte_per_K")
 _WORDS = {"E": "Young's modulus (E)", "poisson": "Poisson's ratio", "k": "the thermal conductivity (k)",
           "cte": "the thermal expansion coefficient"}
 _KEY_OF = {"E": "E_GPa", "poisson": "poisson", "k": "k_W_mK", "cte": "cte_per_K"}
@@ -54,7 +59,8 @@ def _from_library(key: str) -> dict:
         rec = ml.record(key) if callable(getattr(ml, "record", None)) else {}
     except KeyError as e:
         raise _err(str(e).strip("'\""), "set_appearance lists the materials a design can be given.") from None
-    out = {"key": rec.get("id", key), "name": rec.get("label") or str(key), "kind": rec.get("kind"), "sources": {},
+    out = {"key": rec.get("id", key), "name": rec.get("label") or str(key), "kind": rec.get("kind"),
+           "category": rec.get("category"), "sources": {},
            "notes": [], "missing": []}
     filament = rec.get("kind") == "filament"
 
@@ -116,6 +122,8 @@ def check_given(material, where: str = "material") -> dict:
     from ..strict import strict_keys
     given = strict_keys(material, GIVEN_KEYS, where)
     given = {k: v for k, v in given.items() if v is not None}
+    if "brittle" in given and not isinstance(given["brittle"], bool):
+        raise _err(f"{where}.brittle is true or false, not {given['brittle']!r}.")
     for a, b in _ALIASES:
         if a in given and b in given:
             raise _err(f"{where}: {a!r} and {b!r} name the same value; give one.")
@@ -163,7 +171,7 @@ def resolve(material, need: tuple = MECHANICAL) -> dict:
             raise _err(f"{k} is a number.") from None
         out[dst] = v
         out["sources"][dst] = {"value": float(given[k]), "unit": {"E_GPa": "GPa", "E_MPa": "MPa", "yield_MPa": "MPa",
-                                                                   "uts_MPa": "MPa",
+                                                                   "uts_MPa": "MPa", "ucs_MPa": "MPa",
                                                                    "density_kg_m3": "kg/m3", "k_W_mK": "W/(m K)",
                                                                    "cte_per_K": "1/K"}.get(k, ""),
                                "source": src or None, "evidence": SPECIFIED if src else ASSUMED}
@@ -189,6 +197,14 @@ def resolve(material, need: tuple = MECHANICAL) -> dict:
                                 "against the yield strength.")
     if given.get("name"):
         out["name"] = str(given["name"])
+    if "brittle" in given:
+        out["brittle"], out["brittle_why"] = bool(given["brittle"]), "given with the material"
+    else:
+        txt = f"{out.get('name') or ''} {out.get('key') or ''}".lower()
+        hit = next((w for w in BRITTLE_WORDS if w in txt), None)
+        out["brittle"] = bool(hit) or out.get("category") in ("glass", "ceramic")
+        out["brittle_why"] = (f"its name says “{hit}”" if hit else
+                              f"a {out.get('category')}" if out["brittle"] else "a ductile material (no brittle mark)")
     lack = [m for m in out["missing"] if m in need]
     if lack:
         what = " and ".join(_WORDS[m] for m in lack)
@@ -203,7 +219,7 @@ def resolve(material, need: tuple = MECHANICAL) -> dict:
     if "poisson" in need and not -1.0 < out.get("nu", 0) < 0.5:
         raise _err(f"Poisson's ratio {out.get('nu')} is outside (-1, 0.5): the study's formulation needs a compressible "
                    "material.", "Rubber-like materials (0.5) need a different formulation and are not supported.")
-    for dst in ("density", "yield", "uts", "k", "cte", "E", "nu"):
+    for dst in ("density", "yield", "uts", "ucs", "k", "cte", "E", "nu"):
         out.setdefault(dst, None)
     if out["yield"] is None and "E" in need:
         out["notes"].append("No yield strength is sourced or given: the study reports stress and displacement, and no "
@@ -212,10 +228,22 @@ def resolve(material, need: tuple = MECHANICAL) -> dict:
     return out
 
 
+def criterion(m: dict, asked: str = "auto") -> tuple[str, str]:
+    """(criterion, why) for a resolved material: "max_principal" for a brittle one (or when asked), else von Mises."""
+    if asked == "von_mises":
+        return "von_mises", "asked for (von Mises)"
+    if asked == "max_principal":
+        return "max_principal", "asked for (the largest principal stress)"
+    if m.get("brittle"):
+        return "max_principal", f"brittle: {m.get('brittle_why')}; a brittle material breaks where the largest principal stress reaches its tensile strength"
+    return "von_mises", "ductile: von Mises against yield"
+
+
 def engine_material(m: dict) -> dict:
     """What the solver needs of a resolved material."""
     out = {"name": m["name"], "E": m["E"], "nu": m["nu"], "density": m.get("density"), "yield": m.get("yield"),
-           "k": m.get("k"), "cte": m.get("cte")}
+           "k": m.get("k"), "cte": m.get("cte"), "uts": m.get("uts"), "ucs": m.get("ucs"),
+           "criterion": m.get("criterion") or "von_mises"}
     ly = m.get("layers")
     if ly:
         out["layers"] = {k: ly[k] for k in ("axis", "E_p", "E_z", "nu_p", "nu_zp", "G_zp", "S_xy", "S_z", "S_shear")}

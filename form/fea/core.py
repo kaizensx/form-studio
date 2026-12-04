@@ -9,12 +9,22 @@
                     "centre": [x, y, z]}],   # one per solid
      "thermal": {"reference": C, "conditions": [...]},   # form/fea/thermal.py; with kind "static": thermal stress
      "fixtures": [{"type": "fixed" | "roller" | "pin", "faces": [...], "axis": [x, y, z] (pin)},
-                  {"type": "hold", "faces": [...], "directions": [[x, y, z], ...]}],   # no movement along these;
+                  {"type": "hold", "faces": [...], "directions": [[x, y, z], ...]},   # no movement along these;
                                                 # with "faces_b": only on the edge the two face sets share
+                  {"type": "displacement", "faces": [...], "vector": [ux, uy, uz]},  # mm; None: that one is free
+                  {"type": "spring", "faces": [...], "k_normal": N/mm3, "k_tangent": N/mm3}],   # an elastic support;
+                                                # "total": true when k is the face's whole stiffness in N/mm
      "loads": [{"type": "force", "faces": [...], "vector": [Fx, Fy, Fz]},          # N, spread evenly over the faces
                {"type": "pressure", "faces": [...], "value": MPa},                 # pushes on the face
                {"type": "preload", "faces": [...], "faces_b": [...], "force": N},  # a clamping pair, see below
-               {"type": "gravity", "vector": [gx, gy, gz]}],                       # mm/s2 (9806.65 for 1 g)
+               {"type": "gravity", "vector": [gx, gy, gz]},                        # mm/s2 (9806.65 for 1 g)
+               {"type": "moment", "faces": [...], "vector": [Mx, My, Mz]},         # N mm, a couple on the faces
+               {"type": "remote_force", "faces": [...], "vector": [F], "point": [x, y, z]},   # F acting at a point
+               {"type": "bearing", "faces": [...], "vector": [F], "axis": [x, y, z]}],        # a pin on a bore
+     "load_cases": [{"name": ..., "loads": [...]}],    # each solved alone (with "loads" in every one); the lowest
+                                                       # safety factor governs
+     each material may carry "criterion": "von_mises" | "max_principal" (brittle: the largest principal stress
+     against "uts", the smallest against "ucs"; Rankine), "uts" and "ucs" in MPa
      "modes": 6, "mesh": {"h0", "levels_max", "dof_max", "budget_s", "tol_disp", "tol_stress", "tol_freq",
                           "singular_radius"}}
 
@@ -39,6 +49,14 @@ What makes the result honest:
   and deflection are given next to the simulated ones (form/fea/hand.py; evidence: computed, closed form).
 * **Supports must hold the part.** A static or buckling study whose supports leave a rigid motion free is refused,
   with the number of free motions.
+
+A moment is a couple: a traction that varies linearly over the faces, t = w x r with r from the faces' centroid and
+w = J^-1 M (J the faces' area inertia tensor), so it sums to no force and to the moment M. On a circular end face it is
+the shear of Saint-Venant torsion (tau = T r / J), on a flat face in bending the linear stress of M c / I. A remote
+force is that force at the faces' centroid plus the couple (p - c) x F. A bearing load is the pressure of a pin on a
+bore: p0 cos(theta) on the half that faces the load, none on the other, scaled so that it sums to F (the cosine
+distribution of a pin bearing). A spring is an elastic foundation: force per area = k times the movement. A
+prescribed displacement holds the faces at that movement.
 
 Bolt preload is a modelled connector: two equal and opposite forces pressing the two face sets towards each other
 along the line between their centres. The bolt itself (its stiffness, the loss of preload when the joint opens) is not
@@ -108,6 +126,13 @@ class Model:
         ys = [mats[k].get("yield") for k in range(len(mats))]
         self.has_yield = all(y for y in ys)
         self.yld = np.array([float(y) if y else np.nan for y in ys])[md]
+        # the failure criterion of each material: von Mises against yield (ductile), or the largest principal stress
+        # against the ultimate tensile strength and the smallest against the compressive one (brittle, Rankine)
+        self.crit = [mats[k].get("criterion") or "von_mises" for k in range(len(mats))]
+        st_ = [mats[k].get("uts") or mats[k].get("yield") for k in range(len(mats))]
+        self.has_tensile = all(x for x in st_)
+        self.St = np.array([float(x) if x else np.nan for x in st_])[md]
+        self.Sc = np.array([float(mats[k].get("ucs") or x) if x else np.nan for k, x in enumerate(st_)])[md]
         self.lam, self.mu = S.lame(self.E, self.nu)
         self.dom = m.dom if len(np.unique(m.dom)) > 1 else None
         # thermal: conductivity W/(mm K) and expansion 1/K per element (0 where the material has none sourced)
@@ -185,6 +210,13 @@ class Model:
                 nrm /= np.maximum(np.linalg.norm(nrm, axis=1), 1e-300)[:, None]
                 con.hold(nodes, nrm)
                 con.hold(nodes, ax)
+            elif fx["type"] == "displacement":
+                nodes = np.unique(self.sp.tri_nodes(tr))
+                for i, g in enumerate(fx["vector"]):
+                    if g is not None:
+                        con.hold(nodes, np.eye(3)[i], float(g))
+            elif fx["type"] == "spring":
+                continue                                  # not a constraint: its stiffness is added to K (springs())
             elif fx["type"] == "hold":
                 nodes = np.unique(self.sp.tri_nodes(tr))
                 if ids_b is not None:                     # only the edge the two face sets share
@@ -195,8 +227,25 @@ class Model:
                     d = np.asarray(d, float)
                     con.hold(nodes, d / np.linalg.norm(d))
             else:
-                raise StudyError(f"Unknown support type “{fx['type']}” (fixed, roller, pin, hold).")
+                raise StudyError(f"Unknown support type “{fx['type']}” (fixed, roller, pin, hold, displacement, spring).")
         return con
+
+    def springs(self):
+        """The elastic supports' stiffness (an elastic foundation on each spring's faces), or None."""
+        Ks = None
+        for fx, ids in zip(self.spec.get("fixtures") or [], self.faces["fixtures"]):
+            if fx["type"] != "spring":
+                continue
+            tr = self.tris(ids)
+            if len(tr) == 0:
+                raise StudyError("A spring's face has no triangles on the outside of the mesh.")
+            kn, kt = float(fx.get("k_normal") or 0.0), float(fx.get("k_tangent") or 0.0)
+            if fx.get("total"):                           # the face's whole stiffness (N/mm): spread over its area
+                a = float(self.sp.tri_area(tr).sum())
+                kn, kt = kn / a, kt / a
+            k = self.sp.surface_spring(tr, kn, kt)
+            Ks = k if Ks is None else Ks + k
+        return Ks
 
     def face_centre(self, tris):
         a, b, c = (self.m.P[self.m.S[tris][:, i]] for i in range(3))
@@ -219,6 +268,47 @@ class Model:
             elif t == "pressure":
                 tr = self.tris(ids)
                 fi = self.sp.traction(tr, pressure=float(ld["value"]))
+            elif t in ("moment", "remote_force"):
+                tr = self.tris(ids)
+                X, _n, wa = self.sp.surface_points(tr)
+                A = float(wa.sum())
+                c = np.einsum("nq,nqj->j", wa, X) / A
+                r = X - c
+                J = np.einsum("nq,nqk,nqk->", wa, r, r) * np.eye(3) - np.einsum("nq,nqi,nqj->ij", wa, r, r)
+                F = np.asarray(ld.get("vector") if t == "remote_force" else [0.0, 0.0, 0.0], float)
+                M = np.asarray(ld["vector"], float) if t == "moment" else np.cross(np.asarray(ld["point"], float) - c, F)
+                if np.any(M):
+                    w, *_ = np.linalg.lstsq(J, M, rcond=1e-9)
+                    if np.linalg.norm(J @ w - M) > 1e-6 * np.linalg.norm(M):
+                        raise StudyError("A moment cannot act about an axis on which its faces have no lever (a face "
+                                         "that is a line along that axis).", "Pick a face with some area around the axis.")
+                else:
+                    w = np.zeros(3)
+                fi = self.sp.traction_field(tr, lambda Xq, nq: F[None, None, :] / A + np.cross(w[None, None, :], Xq - c))
+            elif t == "bearing":
+                tr = self.tris(ids)
+                F = np.asarray(ld["vector"], float)
+                ax = np.asarray(ld["axis"], float) if ld.get("axis") else None
+                if ax is not None:
+                    ax = ax / np.linalg.norm(ax)
+                    F = F - (F @ ax) * ax
+                if not np.linalg.norm(F) > 0:
+                    raise StudyError("A bearing load must act across the bore, not along its axis.")
+                d = F / np.linalg.norm(F)
+
+                def cosine(Xq, nq):                       # pressure p0 cos(theta) where the face looks against d
+                    if ax is not None:
+                        nq = nq - np.einsum("nqj,j->nq", nq, ax)[:, :, None] * ax
+                        nq = nq / np.maximum(np.linalg.norm(nq, axis=2), 1e-300)[:, :, None]
+                    cth = np.maximum(-np.einsum("nqj,j->nq", nq, d), 0.0)
+                    return -cth[:, :, None] * nq
+                _x, nq, wa = self.sp.surface_points(tr)
+                unit = np.einsum("nqj,nq->j", cosine(_x, nq), wa)
+                if not unit @ d > 0:
+                    raise StudyError("No part of the bearing's face looks against the load: the pin would lift off.",
+                                     "Pick the bore's wall (a cylindrical face) and a load across it.")
+                p0 = float(np.linalg.norm(F) / (unit @ d))
+                fi = self.sp.traction_field(tr, lambda Xq, nq: p0 * cosine(Xq, nq))
             elif t == "preload":
                 ta, tb = self.tris(ids[0]), self.tris(ids[1])
                 d = self.face_centre(tb) - self.face_centre(ta)
@@ -230,9 +320,18 @@ class Model:
                 fi = self.sp.traction(ta, N * d / self.sp.tri_area(ta).sum()) + \
                     self.sp.traction(tb, -N * d / self.sp.tri_area(tb).sum())
             else:
-                raise StudyError(f"Unknown load type “{t}” (force, pressure, preload, gravity).")
+                raise StudyError(f"Unknown load type “{t}” (force, pressure, preload, gravity, moment, remote_force, "
+                                 "bearing).")
             f += fi
-            info.append({"type": t, "resultant_N": [float(x) for x in fi.reshape(-1, 3).sum(axis=0)]})
+            row = {"type": t, "resultant_N": [float(x) for x in fi.reshape(-1, 3).sum(axis=0)]}
+            if t in ("moment", "remote_force", "bearing"):
+                fr = fi.reshape(-1, 3)
+                cc = self.face_centre(self.tris(ids))
+                row["moment_about_centroid_Nmm"] = [float(x) for x in np.cross(self.sp.X - cc, fr).sum(axis=0)]
+                row["centroid"] = [round(float(x), 4) for x in cc]
+                if t == "bearing":
+                    row["peak_pressure_MPa"] = round(p0, 6)
+            info.append(row)
         return f, info
 
     def zones(self, fixed_ids, load_ids, line_pairs=()) -> dict:
@@ -273,15 +372,25 @@ def _resolve_faces(geo, m, spec) -> dict:
     return {"fixtures": fx, "loads": ld, "thermal": th}
 
 
-def _free_rigid_motions(model: Model, con: S.Constraints) -> int:
+def _free_rigid_motions(model: Model, con: S.Constraints, Ks=None) -> int:
+    """How many of the six rigid motions the supports leave free: held neither by a constraint nor by a spring."""
     Q, fixed = con.build()
-    if len(fixed) == 0:
-        return 6
     B = model.sp.rigid_modes()
     B = B / np.linalg.norm(B, axis=0)
-    C = (Q.T @ B)[fixed]
-    s = np.linalg.svd(C, compute_uv=False)
-    return int(6 - (s > 1e-6 * max(s.max(), 1e-300)).sum())
+    if len(fixed):
+        C = (Q.T @ B)[fixed]
+        _u, s, vt = np.linalg.svd(C)
+        rank = int((s > 1e-6 * max(s.max(), 1e-300)).sum())
+        V = vt[rank:].T                                  # the rigid motions no constraint stops
+    else:
+        V = np.eye(6)
+    if V.shape[1] == 0 or Ks is None:
+        return int(V.shape[1])
+    BV = B @ V
+    M = BV.T @ (Ks @ BV)
+    ev = np.linalg.eigvalsh(0.5 * (M + M.T))
+    scale = max(float(np.abs(np.diag((B.T @ (Ks @ B)))).max()), 1e-300)
+    return int((ev <= 1e-9 * scale).sum())
 
 
 # ---- convergence -------------------------------------------------------------------------------------------------
@@ -370,7 +479,9 @@ def _where(model: Model, node: int) -> dict:
 def _static_level(model: Model, cancelled, direct: bool | None = None) -> dict:
     t0 = time.perf_counter()
     sp = model.sp
-    K = model.stiffness()
+    K_solid = model.stiffness()
+    Ks = model.springs()
+    K = K_solid if Ks is None else (K_solid + Ks).tocsr()
     f, loads = model.load_vector()
     thermal_info = T = th_el = None
     if model.spec.get("thermal") and model.layered:
@@ -387,30 +498,83 @@ def _static_level(model: Model, cancelled, direct: bool | None = None) -> dict:
         f = f + sp.thermal_load(beta, dT)
         th_el = beta[:, None] * dT[sp.edofs.T]
     con = model.constraints()
-    free = _free_rigid_motions(model, con)
+    free = _free_rigid_motions(model, con, Ks)
     if free:
         raise StudyError(f"The supports leave {free} rigid motion{'s' if free > 1 else ''} free: the part can still move "
                          "or turn as a whole, so a static result does not exist.",
                          "Add a fixed face, or rollers and pins that together stop it sliding and turning in every "
                          "direction.", kind="unconstrained")
-    if not np.any(f):
-        raise StudyError("No load: every load is zero.", "Give a force, a pressure, a preload or gravity." if T is None
+    if not np.any(f) and not con.prescribed:
+        raise StudyError("No load: every load is zero.", "Give a force, a pressure, a moment, a preload, gravity or a "
+                         "prescribed displacement." if T is None
                          else "The temperature equals the reference temperature everywhere, so nothing expands.")
     t1 = time.perf_counter()
     system = S.System(sp, K, con, cancelled)
     if direct is not None:
         system.prepare(direct=direct)
-    r = S.solve_static(system, f)
+    r = S.solve_static(system, f, K_solid if Ks is not None else None)
     t2 = time.perf_counter()
     st = model.stress_of(r["u"], th_el)
     vm = S.von_mises(st["nodal"])
     unorm = np.linalg.norm(r["u"].reshape(-1, 3), axis=1)
     eta_rel = float(np.sqrt((st["eta"] ** 2).sum() / max(2 * r["energy"] + (st["eta"] ** 2).sum(), 1e-300)))
+    reactions = []                                       # what each support carries (a spring: k times its movement)
+    rr = (K_solid @ r["u"] - f).reshape(-1, 3)
+    for i, (fx, ids) in enumerate(zip(model.spec.get("fixtures") or [], model.faces["fixtures"])):
+        if isinstance(ids, tuple):
+            ids = list(ids[0]) + list(ids[1])
+        nodes = np.unique(sp.tri_nodes(model.tris(ids)))
+        reactions.append({"support": i + 1, "type": fx["type"], "force_N": [float(x) for x in rr[nodes].sum(axis=0)]})
     return {"system": system, "K": K, "f": f, "loads": loads, "sol": r, "stress": st, "vm": vm, "unorm": unorm,
+            "springs": Ks is not None, "prescribed": bool(con.prescribed), "reactions": reactions,
             "eta_rel": eta_rel, "T": T, "thermal": thermal_info, "seconds": {"assemble": t1 - t0, "solve": t2 - t1, "stress": time.perf_counter() - t2}}
 
 
-def _utilisation(model: Model, st: dict) -> np.ndarray | None:
+def _principal_util(s: np.ndarray, St, Sc) -> np.ndarray:
+    """Rankine: the largest principal stress over the tensile strength, or the smallest (compressive) over the
+    compressive strength, whichever is larger."""
+    p = S.principal(s)
+    return np.maximum(np.maximum(p[..., 0] / St, -p[..., 2] / Sc), 0.0)
+
+
+def _utilisation(model: Model, st: dict, criterion: str | None = None) -> np.ndarray | None:
+    """Stress over strength at every node (the largest over the solids that share it), by each material's own
+    criterion, or by `criterion` for all: "von_mises" (over yield) or "max_principal" (Rankine, over the ultimate
+    tensile and compressive strengths)."""
+    crit = [criterion or c for c in model.crit]
+    if all(c == "von_mises" for c in crit):
+        return _utilisation_vm(model, st)
+    if not model.has_tensile:
+        return None
+    if model.dom is None:
+        return _principal_util(st["nodal"], model.St[0], model.Sc[0]) if crit[0] == "max_principal" else \
+            (S.von_mises(st["nodal"]) / model.yld[0] if model.has_yield else None)
+    if any(c == "von_mises" for c in crit) and not model.has_yield:
+        return None
+    is_p = np.array([crit[k] == "max_principal" for k in range(len(crit))])[model.md][:, None]
+    with np.errstate(invalid="ignore"):
+        ue = np.where(is_p, _principal_util(st["element"], model.St[:, None], model.Sc[:, None]),
+                      S.von_mises(st["element"]) / model.yld[:, None])
+    return _node_max(model, ue)
+
+
+def _node_max(model: Model, ue: np.ndarray) -> np.ndarray:
+    """Per-element nodal values to nodes: volume-weighted within each solid, the largest over the solids."""
+    sp = model.sp
+    util = np.zeros(sp.N)
+    d = sp.edofs.T
+    for k in np.unique(model.dom):
+        sel = model.dom == k
+        acc, w = np.zeros(sp.N), np.zeros(sp.N)
+        np.add.at(w, d[sel], sp.vol[sel][:, None])
+        np.add.at(acc, d[sel], ue[sel] * sp.vol[sel][:, None])
+        has = w > 0
+        acc[has] /= w[has]
+        util = np.maximum(util, acc)
+    return util
+
+
+def _utilisation_vm(model: Model, st: dict) -> np.ndarray | None:
     """Von Mises stress over yield at every node (the largest over the solids that share it)."""
     if not model.has_yield:
         return None
@@ -514,16 +678,18 @@ def run_static(geo, spec, progress, cancelled) -> tuple[dict, dict]:
         for fx, ids in zip(spec.get("fixtures") or [], faces["fixtures"]):
             if isinstance(ids, tuple):                           # held only on the edge two face sets share: a line
                 line_pairs.append(ids)
-            elif fx["type"] in ("fixed", "hold"):
+            elif fx["type"] in ("fixed", "hold", "displacement"):
                 fixed_ids |= set(ids)
         fixed_ids = sorted(fixed_ids)
-        load_ids = sorted({i for ld, ids in zip(spec.get("loads") or [], faces["loads"]) if ld["type"] in ("force", "pressure")
+        load_ids = sorted({i for ld, ids in zip(spec.get("loads") or [], faces["loads"])
+                           if ld["type"] in ("force", "pressure", "moment", "remote_force", "bearing")
                            for i in ids} | {i for ld, ids in zip(spec.get("loads") or [], faces["loads"]) if ld["type"] == "preload"
                                             for i in list(ids[0]) + list(ids[1])})
         lv["zones"] = model.zones(fixed_ids, load_ids, line_pairs)
         lv["rz"] = rz
         lv["model"] = model
         lv["util"] = _utilisation(model, lv["stress"])
+        lv["p1"] = S.principal(lv["stress"]["nodal"])[:, 0]
         if model.layered:
             lv["layer"] = _across_layers(lv["stress"]["nodal"], model.axes[0])
         sol = lv["sol"]
@@ -531,6 +697,7 @@ def run_static(geo, spec, progress, cancelled) -> tuple[dict, dict]:
                         "tets": m.info["tets"], "nodes": int(model.sp.N), "unknowns": int(model.sp.ndof),
                         "strain_energy_mJ": float(sol["energy"]), "max_displacement_mm": float(lv["unorm"].max()),
                         "max_von_mises_MPa_anywhere": float(lv["vm"].max()),
+                        "max_principal_MPa_anywhere": float(lv["p1"].max()),
                         "error_indicator": lv["eta_rel"], "force_balance": sol["force_residual"],
                         "moment_balance": sol["moment_residual"], "solver": lv["system"].method,
                         "iterations": int(lv["system"].iterations),
@@ -547,7 +714,11 @@ def run_static(geo, spec, progress, cancelled) -> tuple[dict, dict]:
         left_out = list(peak["excluded"])
         disp = series([x["record"]["max_displacement_mm"] for x in levels])
         lv["record"]["peak_von_mises_MPa"] = peak["series"]["value"]
-        if len(levels) >= opt["levels_min"] and peak["ok"] and disp["error"] <= opt["tol_disp"]:
+        util_ok = True
+        if lv["util"] is not None and any(c == "max_principal" for c in model.crit):     # its own peak settles too
+            ue = series([float(np.where(_ok_at(x, peak["excluded"]), x["util"], 0).max()) for x in levels])["error"]
+            util_ok = ue is not None and ue <= opt["tol_stress"]
+        if len(levels) >= opt["levels_min"] and peak["ok"] and disp["error"] <= opt["tol_disp"] and util_ok:
             break
         if len(levels) >= opt["levels_max"]:
             stop = f"the limit of {opt['levels_max']} refinements was reached"
@@ -615,7 +786,7 @@ def _static_result(geo, spec, opt, rz, levels, stop, seconds, left_out) -> tuple
         "equilibrium": {"force_residual": sol["force_residual"], "moment_residual": sol["moment_residual"],
                         "balanced": bool(balanced), "applied_N": [float(x) for x in sol["applied"]],
                         "reaction_N": [float(x) for x in sol["reaction"]], "tolerance": opt["balance"] * 1e3},
-        "loads": lv["loads"],
+        "loads": lv["loads"], "reactions": lv["reactions"],
         "mesh": {"element": _element(model), "mesher": "Netgen",
                  "tets": lv["record"]["tets"], "nodes": lv["record"]["nodes"], "unknowns": lv["record"]["unknowns"],
                  "h_mean_mm": lv["record"]["h_mean_mm"], "h_min_mm": lv["record"]["h_min_mm"],
@@ -623,23 +794,64 @@ def _static_result(geo, spec, opt, rz, levels, stop, seconds, left_out) -> tuple
         "model": "linear static", "assumptions": ASSUMPTIONS,
     }
     sf_field = None
+    principal_used = any(c == "max_principal" for c in model.crit)
+    p1 = float(np.where(ok_nodes, lv["p1"], -np.inf).max())
+    out["peak_max_principal_MPa"] = p1
+    out["peak_max_principal_at"] = _where(model, int(np.argmax(np.where(ok_nodes, lv["p1"], -np.inf))))["at"]
+    util_err, util_why = None, ""
+    if principal_used and lv["util"] is not None:        # the criterion's own peak must settle too
+        useries = series([float(np.where(_ok_at(x, peak["excluded"]), x["util"], 0).max()) for x in levels])
+        util_err = useries["error"]
+        out["convergence"]["peak_utilisation"] = useries
+        out["discretisation_error"]["criterion"] = util_err
+        if util_err is None or util_err > opt["tol_stress"]:
+            converged = False
+            out["converged"] = False
+            util_why = ("the peak of the largest principal stress over strength still changes by "
+                        + (f"{100 * util_err:.1f} %" if util_err is not None else "an unknown amount")
+                        + f" per refinement (tolerance {100 * opt['tol_stress']:.0f} %)")
+    against = ("ultimate strength by the largest principal stress (Rankine: the largest principal stress over the "
+               "ultimate tensile strength, the smallest over the compressive strength; a brittle material)"
+               if principal_used and all(c == "max_principal" for c in model.crit) else
+               "yield" if not principal_used else "each material's own criterion (von Mises against yield, or the "
+               "largest principal stress against the ultimate strength)")
     if lv["util"] is not None:
         util = lv["util"]
         with np.errstate(divide="ignore"):
             sf_field = np.where(util > 0, 1.0 / np.maximum(util, 1e-300), np.inf)
         umax = float(np.where(ok_nodes, util, 0).max())
         if converged and umax > 0:
-            err = peak["series"]["error"] or 0.0
-            out["safety_factor"] = {"value": 1.0 / umax, "low": 1.0 / (umax * (1 + err)), "against": "yield",
+            err = (util_err if util_err is not None else peak["series"]["error"]) or 0.0
+            out["safety_factor"] = {"value": 1.0 / umax, "low": 1.0 / (umax * (1 + err)), "against": against,
                                     "at": _where(model, int(np.argmax(np.where(ok_nodes, util, 0))))["at"],
-                                    "note": "yield strength over the peak von Mises stress outside the singular zones; "
-                                            "`low` applies the stated discretisation error"}
+                                    "note": ("yield strength over the peak von Mises stress outside the singular zones; "
+                                             if not principal_used else
+                                             "strength over the governing principal stress outside the singular zones; ")
+                                            + "`low` applies the stated discretisation error"}
         else:
             out["safety_factor"] = None
             out["safety_factor_withheld"] = "The study did not converge, so no safety factor is given."
     else:
         out["safety_factor"] = None
-        out["safety_factor_withheld"] = "No yield strength is sourced for the material, so no safety factor is given."
+        out["safety_factor_withheld"] = ("No ultimate tensile strength is sourced or given for the brittle material, so no "
+                                         "safety factor is given." if principal_used else
+                                         "No yield strength is sourced for the material, so no safety factor is given.")
+    out["criterion"] = {"used": sorted(set(model.crit)), "against": against}
+    crit_rows = []                                      # every criterion that can be judged, side by side
+    for c in ("von_mises", "max_principal"):
+        u = _utilisation(model, lv["stress"], c)
+        if u is None:
+            continue
+        um = float(np.where(ok_nodes, u, 0).max())
+        crit_rows.append({"criterion": c, "governs": c in model.crit, "safety_factor": (1.0 / um) if (um > 0 and converged) else None,
+                          "at": _where(model, int(np.argmax(np.where(ok_nodes, u, 0))))["at"],
+                          "against": "yield (von Mises)" if c == "von_mises" else
+                                     "ultimate tensile / compressive strength (largest / smallest principal stress)"})
+    if len(crit_rows) > 1 or principal_used:
+        out["criterion"]["side_by_side"] = crit_rows
+        out["criterion"]["note"] = ("A brittle material (cast iron, glass, ceramics, resin prints) breaks where the "
+                                    "largest principal stress reaches its tensile strength, without yielding: the "
+                                    "max-principal factor governs it. Von Mises is for ductile metals and plastics.")
     if not converged:
         why = []
         if peak.get("all_out"):
@@ -654,6 +866,8 @@ def _static_result(geo, spec, opt, rz, levels, stop, seconds, left_out) -> tuple
             why.append("the displacement has not settled" if len(levels) >= 3 else "fewer than three refinements were solved")
         if not balanced:
             why.append("the reactions do not balance the loads")
+        if util_why:
+            why.append(util_why)
         out["not_converged_because"] = "; ".join(why) + (f". Stopped because {stop}." if stop else ".")
     out["evidence"] = evidence(out)
     try:                                                 # a second opinion that does not share the solver
@@ -662,7 +876,10 @@ def _static_result(geo, spec, opt, rz, levels, stop, seconds, left_out) -> tuple
     except Exception as e:                               # noqa: BLE001 - the estimate is an extra, never a failure
         out["hand_estimate"] = {"applies": False, "why": f"the estimate could not be made ({type(e).__name__}: {e})"}
     xc = spec.get("cross_check")
-    if xc is not None and lv.get("T") is None:          # a second solver on the same mesh, when one is installed
+    if xc is not None and (lv.get("springs") or lv.get("prescribed")):
+        out["cross_check"] = {"ran": False, "by": "independent solver",
+                              "why": "Springs and prescribed displacements are not written to the second solver's deck."}
+    elif xc is not None and lv.get("T") is None:          # a second solver on the same mesh, when one is installed
         from . import ccx
         out["cross_check"] = ccx.cross_check(model, sol["u"].reshape(-1, 3), lv["vm"], ok_nodes, lv["f"], xc.get("ccx"),
                                              timeout=float(xc.get("timeout_s") or ccx.TIMEOUT_S))
@@ -692,12 +909,22 @@ def _static_result(geo, spec, opt, rz, levels, stop, seconds, left_out) -> tuple
     return out, fld
 
 
+def _ok_at(level: dict, excluded) -> np.ndarray:
+    ok = np.ones(len(level["vm"]), bool)
+    for z in excluded:
+        ok &= level["zones"][z] > level["rz"]
+    if not ok.any():
+        ok[:] = True
+    return ok
+
+
 def evidence(r: dict) -> str:
     kind = {"static": "thermal stress" if r.get("thermal") else "linear static", "modal": "modal",
             "buckling": "linear buckling", "thermal": "steady heat"}[r["kind"]]
     if not r.get("converged"):
         return f"simulated (FEA, {kind}, not converged)"
-    e = {"static": (r.get("discretisation_error") or {}).get("stress"),
+    de = r.get("discretisation_error") or {}
+    e = {"static": max(de.get("stress") or 0.0, de.get("criterion") or 0.0),
          "modal": (r.get("discretisation_error") or {}).get("frequency"),
          "buckling": (r.get("discretisation_error") or {}).get("load_factor"),
          "thermal": (r.get("discretisation_error") or {}).get("temperature")}[r["kind"]]
@@ -1112,6 +1339,63 @@ def run_thermal(geo, spec, progress, cancelled) -> tuple[dict, dict]:
     return out, fld
 
 
+CASE_KEYS = ("name", "converged", "safety_factor", "safety_factor_withheld", "peak_von_mises_MPa", "peak_at",
+             "peak_max_principal_MPa", "max_displacement_mm", "max_displacement_at", "evidence", "not_converged_because",
+             "loads", "singularities", "discretisation_error", "seconds")
+
+
+def run_load_cases(geo, spec, progress, cancelled) -> tuple[dict, dict]:
+    """A static study with several load cases: each case solved alone (the study's "loads" in every case, then the
+    case's own), each refined to its own tolerance. The case with the lowest safety factor governs (the highest
+    peak stress when no strength is known); the result is that case's, with every case's numbers beside it. It is
+    converged only when every case is: one case that did not settle withholds the safety factor."""
+    cases = spec["load_cases"]
+    done = []
+    for i, case in enumerate(cases):
+        name = case.get("name") or f"case {i + 1}"
+
+        def prog(text, fraction=None, i=i, name=name):
+            progress(f"Load case {i + 1} of {len(cases)} ({name}): {text}",
+                     None if fraction is None else (i + fraction) / len(cases))
+        one = {k: v for k, v in spec.items() if k != "load_cases"}
+        one["loads"] = list(spec.get("loads") or []) + list(case.get("loads") or [])
+        res, fld = run_static(geo, one, prog, cancelled)
+        done.append((name, res, fld))
+    rows = [{"name": n, **{k: r[k] for k in CASE_KEYS if k in r and k != "name"}} for n, r, _ in done]
+    conv = all(r["converged"] for _, r, _ in done)
+    with_sf = [(i, r["safety_factor"]["low"]) for i, (_, r, _) in enumerate(done) if r.get("safety_factor")]
+    if conv and len(with_sf) == len(done):
+        g = min(with_sf, key=lambda x: x[1])[0]
+        why = "the lowest safety factor (its lower value)"
+    else:
+        g = int(np.argmax([r.get("peak_von_mises_MPa") or 0.0 for _, r, _ in done]))
+        why = "the highest peak von Mises stress" + ("" if conv else " (not every case converged)")
+    gname, out, fld = done[g]
+    out = dict(out)
+    out["load_cases"] = rows
+    out["governing_case"] = {"name": gname, "index": g, "why": why}
+    out["peak_von_mises_MPa"] = max(r.get("peak_von_mises_MPa") or 0.0 for _, r, _ in done)
+    out["max_displacement_mm"] = max(r.get("max_displacement_mm") or 0.0 for _, r, _ in done)
+    out["max_displacement_case"] = done[int(np.argmax([r.get("max_displacement_mm") or 0.0 for _, r, _ in done]))][0]
+    out["seconds"] = round(sum(r["seconds"] for _, r, _ in done), 2)
+    errs = [r.get("discretisation_error") or {} for _, r, _ in done]
+    out["discretisation_error"] = {k: (max(e[k] for e in errs if e.get(k) is not None)
+                                       if any(e.get(k) is not None for e in errs) else None)
+                                   for k in ("stress", "displacement", "energy_norm_indicator", "criterion")}
+    out["converged"] = conv
+    if not conv:
+        bad = [(n, r) for n, r, _ in done if not r["converged"]]
+        out["safety_factor"] = None
+        out["safety_factor_withheld"] = ("Load case " + ", ".join(f"“{n}”" for n, _ in bad) + " did not converge, so no "
+                                         "safety factor is given for the study.")
+        out["not_converged_because"] = "; ".join(f"{n}: {r.get('not_converged_because') or 'not converged'}" for n, r in bad)
+    elif out.get("safety_factor"):
+        out["safety_factor"] = {**out["safety_factor"], "case": gname,
+                                "note": out["safety_factor"]["note"] + f"; the lowest of {len(done)} load cases ({gname})"}
+    out["evidence"] = evidence(out)
+    return out, fld
+
+
 def run(geo, spec: dict, progress=None, cancelled=None, keep: dict | None = None) -> tuple[dict, dict]:
     """Solve a study on a mesh_mod.Geometry. Returns (result, field). Raises StudyError when the study cannot be set
     up (no such face, a part that is not held) and mesh_mod.MeshError when the solid cannot be meshed.
@@ -1137,6 +1421,16 @@ def run(geo, spec: dict, progress=None, cancelled=None, keep: dict | None = None
             mt.setdefault("nu", 0.0)
         elif not (mt.get("E") and mt["E"] > 0) or mt.get("nu") is None or not (-1 < mt["nu"] < 0.5):
             raise StudyError(f"Material “{mt.get('name', '?')}” needs Young's modulus E > 0 and Poisson's ratio below 0.5.")
+    if spec.get("load_cases"):
+        if kind != "static":
+            raise StudyError("Load cases are for a static study.")
+        fn = run_load_cases
+        try:
+            return fn(geo, spec, progress, cancelled)
+        except S.SolveError as e:
+            if str(e) == "cancelled":
+                raise StudyError("Cancelled.", kind="cancelled") from None
+            raise StudyError(str(e), kind="solver") from None
     try:
         fn = {"static": run_static, "modal": run_modal, "buckling": run_buckling, "thermal": run_thermal}[kind]
     except KeyError:

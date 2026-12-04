@@ -13,6 +13,10 @@ statics). Then the study is solved on real candidates, best first, within a stat
 What the result says: which candidates were solved, each one's numbers with the evidence class of its study, how many
 solves and seconds were used, and that the search was not steered by the strength constraint.
 
+Several studies (study=["a", "b"], or one study with load_cases): the candidate is solved in each, and the metrics
+are the worst of them: the lowest safety factor (with the study or case that governs), the highest peak stress and
+displacement. A candidate one of whose studies cannot be solved fails, with why.
+
 Metrics (a static study): `fea.safety_factor` is the lower value, the one that applies the stated discretisation
 error; `fea.peak_von_mises_MPa`; `fea.max_displacement_mm`. A candidate whose study did not converge, could not be
 set up (a picked face that is no longer there) or has no yield strength has no `fea.safety_factor`: it fails the
@@ -29,10 +33,13 @@ SECONDS = 300.0           # and wall time for all of them
 PER_SOLVE_S = 45.0        # refinement budget of one candidate's study when the study sets no mesh.budget_s
 
 
-def per_solve_s(p: dict, sid: str) -> float:
+def per_solve_s(p: dict, sid) -> float:
     """The refinement budget of one candidate's solve: the study's own mesh.budget_s when it sets one (a study that
-    needs 120 s to converge must not be cut to 45 s and then fail every candidate), else PER_SOLVE_S."""
+    needs 120 s to converge must not be cut to 45 s and then fail every candidate), else PER_SOLVE_S. Several
+    studies: the largest of theirs."""
     from . import study
+    if isinstance(sid, (list, tuple)):
+        return max(per_solve_s(p, x) for x in sid)
     b = (study.get(p, sid).get("mesh") or {}).get("budget_s")
     return float(b) if b else PER_SOLVE_S
 
@@ -55,12 +62,40 @@ def metrics(res: dict) -> dict:
             "fea.max_displacement_mm": res.get("max_displacement_mm") if res.get("converged") else None}
 
 
-def solve(st, p: dict, sid: str, values: dict, cons: list, ops: dict) -> dict:
-    """One candidate: {"ok", "metrics", "violations", "evidence", "seconds", "why"}."""
+def _worst(results: list) -> dict:
+    """Several studies' results on one candidate as one: the lowest safety factor (and which study gave it), the
+    highest peak stress and displacement; converged only when all are."""
+    sid0, first = results[0]
+    out = dict(first)
+    conv = all(r.get("converged") for _, r in results)
+    out["converged"] = conv
+    out["peak_von_mises_MPa"] = max((r.get("peak_von_mises_MPa") or 0.0) for _, r in results)
+    out["max_displacement_mm"] = max((r.get("max_displacement_mm") or 0.0) for _, r in results)
+    sfs = [(sid, r["safety_factor"]) for sid, r in results if r.get("safety_factor")]
+    if conv and len(sfs) == len(results):
+        sid, sf = min(sfs, key=lambda x: x[1]["low"])
+        out["safety_factor"] = {**sf, "study": sid}
+    else:
+        out["safety_factor"] = None
+        bad = [sid for sid, r in results if not r.get("converged") or not r.get("safety_factor")]
+        out["not_converged_because"] = "; ".join(
+            f"study {sid}: " + (r.get("not_converged_because") or r.get("safety_factor_withheld") or "no safety factor")
+            for sid, r in results if sid in bad) if not conv else None
+        out["safety_factor_withheld"] = "not every study gave a safety factor: " + ", ".join(bad)
+    out["evidence"] = "; ".join(sorted({r.get("evidence") or "" for _, r in results} - {""}))
+    return out
+
+
+def solve(st, p: dict, sid, values: dict, cons: list, ops: dict) -> dict:
+    """One candidate: {"ok", "metrics", "violations", "evidence", "seconds", "why"}. sid: a study id, or a list of
+    them (read together: the worst governs)."""
     from . import study
     t0 = time.time()
     try:
-        res = study.evaluate(st, p, sid, values, budget_s=per_solve_s(p, sid))
+        if isinstance(sid, (list, tuple)):
+            res = _worst([(x, study.evaluate(st, p, x, values, budget_s=per_solve_s(p, x))) for x in sid])
+        else:
+            res = study.evaluate(st, p, sid, values, budget_s=per_solve_s(p, sid))
     except Exception as e:                               # noqa: BLE001 - a candidate that cannot be solved fails, with why
         if getattr(e, "extra", {}).get("kind") in ("unavailable", "cancelled"):
             raise
@@ -81,6 +116,11 @@ def solve(st, p: dict, sid: str, values: dict, cons: list, ops: dict) -> dict:
     if res.get("safety_factor"):
         out["safety_factor"] = {"value": round(res["safety_factor"]["value"], 4), "low": round(res["safety_factor"]["low"], 4),
                                 "against": res["safety_factor"].get("against")}
+        for k in ("study", "case"):
+            if res["safety_factor"].get(k):
+                out["safety_factor"][k] = res["safety_factor"][k]
+        if res.get("governing_case"):
+            out["governing_case"] = res["governing_case"]["name"]
     return out
 
 

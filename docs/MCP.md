@@ -3373,17 +3373,36 @@ force) is refused and named, never dropped; two names of one value ("faces" and 
 "value_MPa") are refused too.
 fixtures: [{"type": "fixed" | "roller" | "pin" | "hold", "faces": [[x, y, z], ...]}]. fixed: no movement. roller: slides
 in the face, cannot leave it (a symmetry plane). pin: a cylindrical face that may turn about its axis. hold:
-no movement along "directions": [[x, y, z], ...], free in the others.
+no movement along "directions": [[x, y, z], ...], free in the others. {"type": "displacement", "faces": [...],
+"vector": [ux, uy, uz]} moves the face by that much (mm; null leaves a direction free): result.reactions
+gives the force it takes. {"type": "spring", "faces": [...], "k_N_mm3": kn, "k_tangent_N_mm3": kt} an
+elastic support (N per mm of movement per mm2 of face, across and along it), or "stiffness_N_mm" and
+"stiffness_tangent_N_mm" for the whole face (a rubber foot, a soft mount, a bolted flange's give).
 loads: [{"type": "force", "faces": [...], "vector": [Fx, Fy, Fz]}] newtons, spread over the faces (or
 "magnitude" and "direction"); {"type": "pressure", "faces": [...], "value_MPa": p}; {"type": "preload",
 "faces": [under the head], "faces_b": [under the nut], "force_N": N} a bolt's clamping force as a modelled
-connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}. A moment or torque is not a load type: model
-it as a couple (two opposite forces a known distance apart).
+connector; {"type": "gravity", "g": 1, "direction": [0, 0, -1]}; {"type": "moment", "faces": [...],
+"vector": [Mx, My, Mz]} a couple in N mm (1 N m = 1000 N mm; or "magnitude" and "direction" as the axis): a
+torque on a shaft's end face, a bending moment on a beam's end, spread so it adds no force (T r / J on a round
+face, M c / I on a flat one); {"type": "remote_force", "faces": [...], "vector": [F], "point": [x, y, z]} a
+force acting at a point off the part (a lever, a handle, a load on a bracket's arm), carried by the faces as
+the force plus its couple; {"type": "bearing", "faces": [the bore], "vector": [F], "axis": [x, y, z]
+(optional: the bore's own)} a pin pressing on a hole: pressure p0 cos(theta) on the half facing the load,
+none on the other (result.loads gives the peak pressure).
+load_cases: [{"name": "lifting", "loads": [...]}, {"name": "dropped", "loads": [...]}] solves each case alone
+("loads" above are added to every case); result.safety_factor is the lowest, result.governing_case names the
+case, result.load_cases lists every case's factor, peak stress and displacement. To read several saved studies
+as cases: get_strength_study(study=["a", "b"]).
+criterion: "auto" (default: von Mises against yield for a ductile material; the largest principal stress
+against the ultimate tensile strength, and the smallest against the compressive one, for a brittle material:
+cast iron, glass, ceramics, resin prints, or one given with "brittle": true), "von_mises" or "max_principal".
+result.criterion gives both factors side by side whenever both can be judged.
 material: a key of the materials library ("AL-6061", "PLA": E, Poisson's ratio, yield and density with their
 sources; PETG, ASA and TPU have no sourced Poisson's ratio, so give "poisson" with its source), or values with
 where they are from: {"key" (a library key the values change), "name", "E_GPa" (or "E_MPa"), "poisson",
-"yield_MPa", "uts_MPa" (the strength when no yield strength is given: a factor against breaking),
-"density_kg_m3", "k_W_mK", "cte_per_K", "source"}; each value a finite number, E, strengths, density, k and
+"yield_MPa", "uts_MPa" (the strength when no yield strength is given: a factor against breaking; the tensile
+strength of the max-principal criterion), "ucs_MPa" (the compressive strength of a brittle material),
+"brittle" (true or false), "density_kg_m3", "k_W_mK", "cte_per_K", "source"}; each value a finite number, E, strengths, density, k and
 expansion above zero; left out: the design's material (set_appearance). materials: {part id: material} for
 a design whose assembly() declares several parts (an id it does not have, or materials on a one-solid design,
 is refused naming its parts); they are solved assembled and bonded only where they touch: result.bonding
@@ -3420,6 +3439,8 @@ Linear elastic, small strain; a printed part is solved solid and isotropic. Need
 | `remove` | boolean |  |
 | `thermal` | array \| null |  |
 | `reference_C` | number \| null |  |
+| `load_cases` | array \| null |  |
+| `criterion` | string |  |
 
 ### `get_strength_study`
 
@@ -3435,12 +3456,16 @@ material's numbers with their sources and the assumptions. converged=false means
 reached: the numbers are reported with why, and no safety factor is given. full=True adds every refinement
 level's record. field_file is the path of the field data for a viewer (per-vertex displacement, von Mises
 stress and safety factor on the surface mesh; docs/STRENGTH.md); field=True returns it inline (large).
-cancel=True stops a running study; nothing is stored for a cancelled run.
+cancel=True stops a running study; nothing is stored for a cancelled run. study=["a", "b"] reads several
+static studies as load cases of one: the lowest safety factor governs and is named (withheld, with why, when
+one is not current or not converged). A study with load_cases gives result.load_cases and
+result.governing_case; result.criterion gives the failure criterion used and both factors side by side;
+result.reactions the force each support carries.
 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
-| `study` | string | yes |
+| `study` | string \| array | yes |
 | `wait_s` | number |  |
 | `full` | boolean |  |
 | `field` | boolean |  |

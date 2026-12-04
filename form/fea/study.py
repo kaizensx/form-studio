@@ -22,12 +22,21 @@ factor.
 
 Supports: "fixed" (no movement), "roller" (free to slide in the face, no movement across it; a symmetry plane),
 "pin" (a cylindrical face: free to turn about its axis, held across and along it), "hold" (no movement along the
-directions given, free in the others). Thermal conditions (kinds "thermal" and "thermal_stress"): "temperature" (deg
+directions given, free in the others), "displacement" (the face moved by a given vector, mm; a component given as
+null is free), "spring" (an elastic support: k_N_mm3 / k_tangent_N_mm3 per square millimetre, or stiffness_N_mm /
+stiffness_tangent_N_mm for the whole face; normal to the face and along it). Thermal conditions (kinds "thermal" and "thermal_stress"): "temperature" (deg
 C), "heat_flux" (W/m2), "heat" (W over the faces), "convection" (h in W/(m2 K) and the ambient temperature); a face
 with none is insulated. Loads: "force" (newtons, spread
 evenly over the faces), "pressure" (MPa, pushing on the face), "preload" (a bolt's clamping force between two face
-sets, a modelled connector), "gravity" (in g, with a direction). A modal study ignores loads; with no supports it is
-a free body.
+sets, a modelled connector), "gravity" (in g, with a direction), "moment" (a couple on the faces, N mm: torque on a
+shaft's end, a bending moment on a beam's end), "remote_force" (a force acting at a point off the part, carried by
+the faces: the force and its couple), "bearing" (a pin pressing on a bore: the cosine pressure on the half facing the
+load). A modal study ignores loads; with no supports it is a free body.
+
+Load cases: "load_cases": [{"name", "loads": [...]}] solves each case alone ("loads" are added to every case); the
+lowest safety factor governs and is named. Criterion: "criterion": "auto" (von Mises for a ductile material, the
+largest principal stress for a brittle one: cast iron, glass, ceramics, resin prints, or "brittle": true),
+"von_mises" or "max_principal"; both factors are reported side by side when both can be judged.
 """
 from __future__ import annotations
 
@@ -47,18 +56,26 @@ from . import material as material_mod
 
 KEY_LAYERS = 1                  # bump when the layered material model changes a result
 KEY_VERSION = 1                 # bump when the engine's method changes a result (form/fea/core.py ENGINE_VERSION too)
-FIXTURES = ("fixed", "roller", "pin", "hold")
-LOADS = ("force", "pressure", "preload", "gravity")
+FIXTURES = ("fixed", "roller", "pin", "hold", "displacement", "spring")
+LOADS = ("force", "pressure", "preload", "gravity", "moment", "remote_force", "bearing")
+MAX_CASES = 12
 THERMAL = ("temperature", "heat_flux", "heat", "convection")
 NEED = {"thermal": ("k",), "thermal_stress": ("E", "poisson", "k", "cte")}       # material values a kind cannot run without
 MESH_OPTIONS = {"h0": (0.01, 1e4), "levels_max": (3, 10), "dof_max": (2e4, 4e6), "budget_s": (5, 3600),
                 "tol_disp": (1e-4, 0.2), "tol_stress": (1e-3, 0.3), "tol_freq": (1e-4, 0.2), "tol_buckling": (1e-4, 0.2),
                 "singular_radius": (0.01, 100.0)}
 BODY_KEYS = ("kind", "name", "fixtures", "loads", "material", "materials", "modes", "mesh", "thermal", "reference_C",
-             "layers")
+             "layers", "load_cases", "criterion")
+SPRING_KEYS = ("k_N_mm3", "k_tangent_N_mm3", "stiffness_N_mm", "stiffness_tangent_N_mm")
 FIXTURE_KEYS = {"fixed": {"type", "faces", "at"}, "roller": {"type", "faces", "at"}, "pin": {"type", "faces", "at"},
-                "hold": {"type", "faces", "at", "directions", "direction"}}
+                "hold": {"type", "faces", "at", "directions", "direction"},
+                "displacement": {"type", "faces", "at", "vector"},
+                "spring": {"type", "faces", "at", *SPRING_KEYS}}
+CASE_KEYS = {"name", "loads"}
 LOAD_KEYS = {"force": {"type", "faces", "at", "vector", "magnitude", "direction"},
+             "moment": {"type", "faces", "at", "vector", "magnitude", "direction"},
+             "remote_force": {"type", "faces", "at", "vector", "magnitude", "direction", "point"},
+             "bearing": {"type", "faces", "at", "vector", "magnitude", "direction", "axis"},
              "pressure": {"type", "faces", "at", "value_MPa", "value"},
              "preload": {"type", "faces", "faces_b", "force_N", "force", "axis"},
              "gravity": {"type", "g", "direction"}}
@@ -134,18 +151,24 @@ def _strict(d, allowed, where: str) -> dict:
 
 def as_body(d: dict) -> dict:
     """A stored definition as a body clean() takes again (to change one input of a saved study)."""
-    loads = []
-    for ld in d.get("loads") or []:
-        if ld["type"] == "gravity":
-            v, g = ld["vector"], float(ld.get("g", 1.0))
-            n = math.sqrt(sum(x * x for x in v)) or 1.0
-            s = -1.0 if g < 0 else 1.0                  # the vector carries g's sign; the direction must not twice
-            loads.append({"type": "gravity", "g": g, "direction": [s * x / n for x in v] if any(v) else [0, 0, -1]})
-        else:
-            loads.append({k: v for k, v in ld.items()})
+    def body_loads(lds):
+        loads = []
+        for ld in lds or []:
+            if ld["type"] == "gravity":
+                v, g = ld["vector"], float(ld.get("g", 1.0))
+                n = math.sqrt(sum(x * x for x in v)) or 1.0
+                s = -1.0 if g < 0 else 1.0              # the vector carries g's sign; the direction must not twice
+                loads.append({"type": "gravity", "g": g, "direction": [s * x / n for x in v] if any(v) else [0, 0, -1]})
+            else:
+                loads.append({k: v for k, v in ld.items()})
+        return loads
     out = {"kind": d["kind"], "name": d.get("name") or "", "fixtures": [dict(f) for f in d.get("fixtures") or []],
-           "loads": loads, "material": d.get("material"), "materials": dict(d.get("materials") or {}),
+           "loads": body_loads(d.get("loads")), "material": d.get("material"), "materials": dict(d.get("materials") or {}),
            "mesh": dict(d.get("mesh") or {})}
+    if d.get("load_cases"):
+        out["load_cases"] = [{"name": c["name"], "loads": body_loads(c["loads"])} for c in d["load_cases"]]
+    if d.get("criterion"):
+        out["criterion"] = d["criterion"]
     for k in ("modes", "reference_C"):
         if d.get(k) is not None:
             out[k] = d[k]
@@ -154,6 +177,84 @@ def as_body(d: dict) -> dict:
     if d.get("layers"):
         out["layers"] = {k: v for k, v in d["layers"].items() if k in ("orientation", "sweep", "assume")}
     return out
+
+
+def _vector_of(ld: dict, what: str, unit: str) -> list:
+    """vector=[x, y, z], or magnitude and direction: the one given, never both."""
+    if ld.get("vector") is not None and (ld.get("magnitude") is not None or ld.get("direction") is not None):
+        raise _err(f"{what.capitalize()}: give vector, or magnitude and direction, not both.")
+    if ld.get("vector") is not None:
+        return _vec(ld["vector"], f"The vector of {what}")
+    if ld.get("magnitude") is not None and ld.get("direction") is not None:
+        d = _vec(ld["direction"], f"The direction of {what}")
+        n = math.sqrt(sum(x * x for x in d))
+        if n == 0:
+            raise _err(f"The direction of {what} is zero.")
+        return [_num(ld["magnitude"], f"The magnitude of {what}") * x / n for x in d]
+    raise _err(f"{what.capitalize()} needs vector=[x, y, z] in {unit}, or magnitude and direction.")
+
+
+def _load(ld, what: str, where: str) -> dict:
+    """One load of a study (or of a load case), read strictly."""
+    t = str((ld or {}).get("type") or "").lower()
+    if t not in LOADS:
+        raise _err(f"{what.capitalize()}: unknown type “{t}”.", "Types: " + ", ".join(LOADS) + ".")
+    try:
+        ld = _strict(ld, LOAD_KEYS[t], f"{where} ({t})")
+    except Exception as e:
+        if t == "force" and any(k in (ld or {}) for k in ("moment", "torque", "moment_Nmm")):
+            e.hint = ("A moment is its own load: {\"type\": \"moment\", \"faces\": [...], \"vector\": [Mx, My, Mz]} "
+                      "in N mm (a couple on the faces); a force acting off the part is {\"type\": \"remote_force\", "
+                      "\"vector\": [...], \"point\": [x, y, z]}. " + (e.hint or ""))
+        raise
+    if t == "force":
+        return {"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what),
+                "vector": _vector_of(ld, what + " (a force)", "newtons")}
+    if t == "moment":
+        vec = _vector_of(ld, what + " (a moment)", "N mm (1 N m = 1000 N mm)")
+        if not any(vec):
+            raise _err(f"{what.capitalize()} (a moment) is zero.")
+        return {"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what), "vector": vec}
+    if t == "remote_force":
+        if ld.get("point") is None:
+            raise _err(f"{what.capitalize()} (a remote force) needs point=[x, y, z]: where the force acts, in design "
+                       "millimetres.")
+        return {"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what),
+                "vector": _vector_of(ld, what + " (a remote force)", "newtons"), "point": _vec(ld["point"], f"The point of {what}")}
+    if t == "bearing":
+        item = {"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what),
+                "vector": _vector_of(ld, what + " (a bearing load)", "newtons")}
+        if not any(item["vector"]):
+            raise _err(f"{what.capitalize()} (a bearing load) is zero.")
+        if ld.get("axis") is not None:
+            item["axis"] = _vec(ld["axis"], f"The axis of {what}")
+            if not any(item["axis"]):
+                raise _err(f"The axis of {what} is zero.")
+        return item
+    if t == "pressure":
+        v = _one(ld, ("value_MPa", "value"), what)
+        if v is None:
+            raise _err(f"{what.capitalize()} (a pressure) needs value_MPa (1 MPa = 10 bar = 1 N/mm2).")
+        val = _num(v, f"The pressure of {what} (value_MPa)")
+        return {"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what), "value": val}
+    if t == "preload":
+        v = _one(ld, ("force_N", "force"), what)
+        if v is None:
+            raise _err(f"{what.capitalize()} (a preload) needs force_N, the bolt's clamping force.")
+        force = _num(v, f"The clamping force of {what} (force_N)", positive=True)
+        item = {"type": t, "faces": _faces(ld.get("faces"), f"{what} (under the head)"),
+                "faces_b": _faces(ld.get("faces_b"), f"{what} (under the nut, or the thread)"), "force": force}
+        if ld.get("axis") is not None:
+            item["axis"] = _vec(ld["axis"], f"The axis of {what}")
+        return item
+    d = _vec(ld.get("direction") or [0, 0, -1], f"The direction of {what}")
+    n = math.sqrt(sum(x * x for x in d))
+    if n == 0:
+        raise _err(f"The direction of {what} is zero.")
+    g = _num(ld.get("g", 1.0), f"The g of {what}")
+    if g == 0:
+        raise _err(f"{what.capitalize()} (gravity) has g = 0: no load.", "Give g in multiples of 9.81 m/s2, e.g. 1.")
+    return {"type": t, "vector": [g * G0 * x / n for x in d], "g": g}
 
 
 def clean(body: dict) -> dict:
@@ -171,9 +272,35 @@ def clean(body: dict) -> dict:
     for i, f in enumerate(body.get("fixtures") or []):
         t = str((f or {}).get("type") or "fixed").lower()
         if t not in FIXTURES:
-            raise _err(f"Support {i + 1}: unknown type “{t}”.", "Types: fixed, roller, pin, hold.")
+            raise _err(f"Support {i + 1}: unknown type “{t}”.", "Types: " + ", ".join(FIXTURES) + ".")
         f = _strict(f, FIXTURE_KEYS[t], f"fixtures[{i}] ({t})")
         item = {"type": t, "faces": _faces(_one(f, ("faces", "at"), f"fixtures[{i}]"), f"support {i + 1}")}
+        if t == "displacement":
+            v = f.get("vector")
+            if not isinstance(v, (list, tuple)) or len(v) != 3:
+                raise _err(f"Support {i + 1} (displacement) needs vector=[ux, uy, uz] in millimetres; null leaves that "
+                           "direction free, e.g. [0.5, null, null].")
+            vec = [None if x is None else _num(x, f"A component of the displacement of support {i + 1}") for x in v]
+            if all(x is None for x in vec):
+                raise _err(f"Support {i + 1} (displacement) holds nothing: every component is null.")
+            item["vector"] = vec
+        elif t == "spring":
+            per = [k for k in ("k_N_mm3", "k_tangent_N_mm3") if f.get(k) is not None]
+            tot = [k for k in ("stiffness_N_mm", "stiffness_tangent_N_mm") if f.get(k) is not None]
+            if per and tot:
+                raise _err(f"Support {i + 1} (spring): give the stiffness per area (k_N_mm3, k_tangent_N_mm3) or for "
+                           "the whole face (stiffness_N_mm, stiffness_tangent_N_mm), not both.")
+            if not per and not tot:
+                raise _err(f"Support {i + 1} (spring) needs a stiffness: k_N_mm3 (N per mm of movement per mm2 of face, "
+                           "across the face) and k_tangent_N_mm3 (along it), or stiffness_N_mm and "
+                           "stiffness_tangent_N_mm for the whole face.")
+            for k in per + tot:
+                v = _num(f[k], f"{k} of support {i + 1}")
+                if v < 0:
+                    raise _err(f"{k} of support {i + 1} = {v:g} cannot be negative.")
+                item[k] = v
+            if not any(item.get(k) for k in SPRING_KEYS):
+                raise _err(f"Support {i + 1} (spring) has zero stiffness: it holds nothing.")
         if t == "hold":
             if f.get("directions") is not None and f.get("direction") is not None:
                 raise _err(f"fixtures[{i}]: give directions or direction, not both.")
@@ -190,58 +317,28 @@ def clean(body: dict) -> dict:
                     raise _err(f"A direction of support {i + 1} is zero.")
                 item["directions"].append(v)
         fixtures.append(item)
-    loads = []
-    for i, ld in enumerate(body.get("loads") or []):
-        t = str((ld or {}).get("type") or "").lower()
-        what = f"load {i + 1}"
-        if t not in LOADS:
-            raise _err(f"{what.capitalize()}: unknown type “{t}”.", "Types: force, pressure, preload, gravity.")
-        try:
-            ld = _strict(ld, LOAD_KEYS[t], f"loads[{i}] ({t})")
-        except Exception as e:
-            if t == "force" and any(k in (ld or {}) for k in ("moment", "torque", "moment_Nmm")):
-                e.hint = ("A moment is not a force: it is not supported as a load yet. Model it as two opposite forces "
-                          "on faces a known distance apart (a couple), or as a force at its lever arm. " + (e.hint or ""))
-            raise
-        if t == "force":
-            if ld.get("vector") is not None and (ld.get("magnitude") is not None or ld.get("direction") is not None):
-                raise _err(f"{what.capitalize()}: give vector, or magnitude and direction, not both.")
-            if ld.get("vector") is not None:
-                vec = _vec(ld["vector"], f"The vector of {what}")
-            elif ld.get("magnitude") is not None and ld.get("direction") is not None:
-                d = _vec(ld["direction"], f"The direction of {what}")
-                n = math.sqrt(sum(x * x for x in d))
-                if n == 0:
-                    raise _err(f"The direction of {what} is zero.")
-                vec = [_num(ld["magnitude"], f"The magnitude of {what}") * x / n for x in d]
-            else:
-                raise _err(f"{what.capitalize()} (a force) needs vector=[Fx, Fy, Fz] in newtons, or magnitude and direction.")
-            loads.append({"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what), "vector": vec})
-        elif t == "pressure":
-            v = _one(ld, ("value_MPa", "value"), what)
-            if v is None:
-                raise _err(f"{what.capitalize()} (a pressure) needs value_MPa (1 MPa = 10 bar = 1 N/mm2).")
-            val = _num(v, f"The pressure of {what} (value_MPa)")
-            loads.append({"type": t, "faces": _faces(_one(ld, ("faces", "at"), what), what), "value": val})
-        elif t == "preload":
-            v = _one(ld, ("force_N", "force"), what)
-            if v is None:
-                raise _err(f"{what.capitalize()} (a preload) needs force_N, the bolt's clamping force.")
-            force = _num(v, f"The clamping force of {what} (force_N)", positive=True)
-            item = {"type": t, "faces": _faces(ld.get("faces"), f"{what} (under the head)"),
-                    "faces_b": _faces(ld.get("faces_b"), f"{what} (under the nut, or the thread)"), "force": force}
-            if ld.get("axis") is not None:
-                item["axis"] = _vec(ld["axis"], f"The axis of {what}")
-            loads.append(item)
-        else:
-            d = _vec(ld.get("direction") or [0, 0, -1], f"The direction of {what}")
-            n = math.sqrt(sum(x * x for x in d))
-            if n == 0:
-                raise _err(f"The direction of {what} is zero.")
-            g = _num(ld.get("g", 1.0), f"The g of {what}")
-            if g == 0:
-                raise _err(f"{what.capitalize()} (gravity) has g = 0: no load.", "Give g in multiples of 9.81 m/s2, e.g. 1.")
-            loads.append({"type": t, "vector": [g * G0 * x / n for x in d], "g": g})
+    loads = [_load(ld, f"load {i + 1}", f"loads[{i}]") for i, ld in enumerate(body.get("loads") or [])]
+    cases = []
+    if body.get("load_cases") is not None:
+        lc = body["load_cases"]
+        if not isinstance(lc, (list, tuple)) or not lc:
+            raise _err("load_cases is a list of cases: [{\"name\": \"lifting\", \"loads\": [...]}, ...].")
+        if len(lc) > MAX_CASES:
+            raise _err(f"At most {MAX_CASES} load cases.")
+        if kind != "static":
+            raise _err(f"Load cases are for a static study, not a {KIND_LABEL[kind]} one.")
+        names = set()
+        for j, c in enumerate(lc):
+            c = _strict(c, CASE_KEYS, f"load_cases[{j}]")
+            name = " ".join(str(c.get("name") or f"case {j + 1}").split())[:60]
+            if name in names:
+                raise _err(f"Two load cases are named “{name}”.")
+            names.add(name)
+            cl = [_load(ld, f"load {k + 1} of case “{name}”", f"load_cases[{j}].loads[{k}]")
+                  for k, ld in enumerate(c.get("loads") or [])]
+            if not cl and not loads:
+                raise _err(f"Load case “{name}” has no loads.")
+            cases.append({"name": name, "loads": cl})
     thermal = []
     for i, c in enumerate(body.get("thermal") or []):
         t = str((c or {}).get("type") or "").lower()
@@ -288,10 +385,23 @@ def clean(body: dict) -> dict:
         if not fixtures:
             raise _err(f"A {KIND_LABEL[kind]} study needs at least one support.",
                        "fixtures=[{\"type\": \"fixed\", \"faces\": [[x, y, z]]}]: a point on the face that is held.")
-        if not loads:
+        moved = kind == "static" and any(f["type"] == "displacement" and any(f["vector"]) for f in fixtures)
+        if not loads and not cases and not moved:
             raise _err(f"A {KIND_LABEL[kind]} study needs at least one load.",
                        "loads=[{\"type\": \"force\", \"faces\": [[x, y, z]], \"vector\": [0, 0, -100]}] (newtons).")
+    if kind == "buckling" and any(f["type"] in ("displacement", "spring") for f in fixtures):
+        raise _err("A buckling study takes rigid supports only (fixed, roller, pin, hold): springs and prescribed "
+                   "displacements are for a static study.")
     out["fixtures"], out["loads"] = ([] if kind == "thermal" else fixtures), ([] if kind in ("modal", "thermal") else loads)
+    if cases:
+        out["load_cases"] = cases
+    crit = body.get("criterion")
+    if crit is not None and crit != "auto":
+        from ..strict import strict_choice
+        strict_choice(crit, material_mod.CRITERIA, "strength_study criterion")
+        if kind not in ("static", "thermal_stress"):
+            raise _err(f"A failure criterion is for a static study, not a {KIND_LABEL[kind]} one.")
+        out["criterion"] = crit
     if kind == "modal" and loads:
         out["ignored"] = "Loads are ignored in a modal study (no prestress)."
     if kind == "thermal" and (loads or fixtures):
@@ -473,7 +583,13 @@ def materials_for(st, p: dict, d: dict, rev: int | None = None) -> dict:
                        "Give material=\"AL-6061\" (or the values with their source) with the study, or set the "
                        "design's material with set_appearance.")
         out[pid_] = material_mod.resolve(choice, NEED.get(d["kind"], material_mod.MECHANICAL))
+        out[pid_]["criterion"], out[pid_]["criterion_why"] = material_mod.criterion(out[pid_], d.get("criterion") or "auto")
     if d.get("layers"):
+        if any(m["criterion"] == "max_principal" for m in out.values()) and d.get("criterion") == "max_principal":
+            raise _err("A layered (printed) study judges the layers with their own strengths; the max-principal "
+                       "criterion is for a solid isotropic material.", "Leave criterion out, or study without layers.")
+        for m in out.values():
+            m["criterion"], m["criterion_why"] = "von_mises", "layered: the layers' own strengths"
         if len(out) != 1:
             raise _err("A layered (printed) study is for a design of one solid: this design has several parts.",
                        "Study the part on its own, or run the study without layers.")
@@ -527,8 +643,12 @@ def _engine_tag(cfg) -> list:
 def key(st, p: dict, d: dict, rev: int | None = None) -> str:
     mats = materials_for(st, p, d, rev)
     numbers = {k: [m["E"], m["nu"], m.get("density"), m.get("yield")] +
-               ([m.get("k"), m.get("cte")] if d["kind"] in NEED else []) for k, m in mats.items()}
+               ([m.get("k"), m.get("cte")] if d["kind"] in NEED else []) +
+               (["max_principal", m.get("uts"), m.get("ucs")] if m.get("criterion") == "max_principal" else [])
+               for k, m in mats.items()}
     core = {k: d.get(k) for k in ("kind", "fixtures", "loads", "modes", "mesh")}
+    if d.get("load_cases"):
+        core["load_cases"] = d["load_cases"]
     if d.get("layers"):
         (m,) = mats.values()
         ly = m["layers"]
@@ -683,6 +803,10 @@ def _headline(d: dict, r: dict) -> str:
                    "interlayer_shear": "in shear between the layers"}.get(lay.get("governing"), "")
             head = (head if sf else "no safety factor (no strength sourced)") + \
                 (f" {gov}" if sf and gov else "") + f", printed {lay.get('orientation_label') or 'as set'}"
+        if sf and "max_principal" in ((r.get("criterion") or {}).get("used") or []):
+            head += f" by the largest principal stress ({r.get('peak_max_principal_MPa', 0):.3g} MPa; brittle)"
+        if r.get("governing_case"):
+            head += f", load case “{r['governing_case']['name']}” governs (of {len(r.get('load_cases') or [])})"
         return (f"{head}; peak von Mises {r['peak_von_mises_MPa']:.3g} MPa ± {err:.1f} %, "
                 f"max displacement {r['max_displacement_mm']:.3g} mm")
     if r["kind"] == "modal":
@@ -708,6 +832,12 @@ def _engine_spec(d: dict, prep: dict, mats: dict) -> dict:
         item = {"type": f["type"], "faces": rs}
         if f["type"] == "hold":
             item["directions"] = f["directions"]
+        if f["type"] == "displacement":
+            item["vector"] = f["vector"]
+        if f["type"] == "spring":
+            total = f.get("stiffness_N_mm") is not None or f.get("stiffness_tangent_N_mm") is not None
+            item.update(k_normal=f.get("stiffness_N_mm" if total else "k_N_mm3") or 0.0,
+                        k_tangent=f.get("stiffness_tangent_N_mm" if total else "k_tangent_N_mm3") or 0.0, total=total)
         if f["type"] == "pin":
             bad = [r["_pick"] for r in rs if r["_pick"]["type"] != "cylinder"]
             if bad:
@@ -715,19 +845,30 @@ def _engine_spec(d: dict, prep: dict, mats: dict) -> dict:
                            f"{bad[0]['type']}.", "Use a roller on a flat face, or pick the wall of the hole.")
             item["axis"] = rs[0]["_pick"]["axis"]
         fixtures.append(item)
-    for ld in d["loads"]:
-        if ld["type"] == "gravity":
-            loads.append({"type": "gravity", "vector": ld["vector"]})
-            continue
-        item = {k: v for k, v in ld.items() if k not in ("faces", "faces_b")}
-        item["faces"] = refs(ld["faces"])
-        if ld["type"] == "preload":
-            item["faces_b"] = refs(ld["faces_b"])
-        loads.append(item)
+    def engine_loads(lds):
+        out = []
+        for ld in lds:
+            if ld["type"] == "gravity":
+                out.append({"type": "gravity", "vector": ld["vector"]})
+                continue
+            item = {k: v for k, v in ld.items() if k not in ("faces", "faces_b")}
+            item["faces"] = refs(ld["faces"])
+            if ld["type"] == "preload":
+                item["faces_b"] = refs(ld["faces_b"])
+            if ld["type"] == "bearing":
+                bad = [r["_pick"] for r in item["faces"] if r["_pick"]["type"] != "cylinder"]
+                if bad:
+                    raise _err(f"A bearing load needs a cylindrical face (a bore, or a shaft); the face at "
+                               f"{bad[0]['at']} is a {bad[0]['type']}.", "Pick the wall of the hole the pin sits in.")
+                item.setdefault("axis", item["faces"][0]["_pick"]["axis"])
+            out.append(item)
+        return out
+    loads = engine_loads(d["loads"])
+    cases = [{"name": c["name"], "loads": engine_loads(c["loads"])} for c in d.get("load_cases") or []]
     conditions = []
     for c in d.get("thermal") or []:
         conditions.append({**{k: v for k, v in c.items() if k != "faces"}, "faces": refs(c["faces"])})
-    for group in fixtures + loads + conditions:
+    for group in fixtures + loads + [x for c in cases for x in c["loads"]] + conditions:
         for k in ("faces", "faces_b"):
             for r in group.get(k) or []:
                 r.pop("_pick", None)
@@ -737,6 +878,8 @@ def _engine_spec(d: dict, prep: dict, mats: dict) -> dict:
         materials.append({**m, "centre": part["centre"], "part": part["id"]})
     spec = {"kind": ENGINE_KIND.get(d["kind"], d["kind"]), "materials": materials, "fixtures": fixtures, "loads": loads,
             "mesh": dict(d.get("mesh") or {})}
+    if cases:
+        spec["load_cases"] = cases
     if d["kind"] in NEED:
         spec["thermal"] = {"reference": d.get("reference_C", 20.0), "conditions": conditions}
     if d.get("modes"):
@@ -780,7 +923,7 @@ def _picks(d: dict) -> list:
     out = []
     for f in d["fixtures"]:
         out.extend(f["faces"])
-    for ld in d["loads"]:
+    for ld in d["loads"] + [x for c in d.get("load_cases") or [] for x in c["loads"]]:
         out.extend(ld.get("faces") or [])
         out.extend(ld.get("faces_b") or [])
     for c in d.get("thermal") or []:
@@ -930,9 +1073,11 @@ def _run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelle
         raise
     out.update({
         "id": sid, "name": d["name"], "key": k, "rev": rev["n"], "ts": time.time(), "wall_seconds": round(time.time() - t0, 2),
-        "definition": {x: d.get(x) for x in ("kind", "fixtures", "loads", "modes", "mesh", "thermal", "reference_C", "layers") if x in d},
-        "materials": {pid_ or "design": {x: m.get(x) for x in ("name", "key", "kind", "E", "nu", "density", "yield", "k", "cte",
-                                                                "strength_basis", "sources", "notes", "knockdown")}
+        "definition": {x: d.get(x) for x in ("kind", "fixtures", "loads", "modes", "mesh", "thermal", "reference_C", "layers",
+                                             "load_cases", "criterion") if x in d},
+        "materials": {pid_ or "design": {x: m.get(x) for x in ("name", "key", "kind", "E", "nu", "density", "yield", "uts", "ucs",
+                                                                "k", "cte", "strength_basis", "sources", "notes", "knockdown",
+                                                                "brittle", "criterion", "criterion_why")}
                       for pid_, m in mats.items()},
         "units": {"E": "MPa", "yield": "MPa", "density": "kg/m3", "length": "mm", "force": "N", "stress": "MPa",
                   "k": "W/(m K)", "cte": "1/K", "temperature": "deg C", "heat": "W"},
@@ -968,9 +1113,17 @@ def _run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelle
             sf["strength_source"] = {"design": ml_["how_known"].get({"across_layers": "S_z", "in_plane": "S_xy",
                                                                      "interlayer_shear": "S_shear"}.get(lay.get("governing")))}
     elif sf:
-        basis = sorted({m.get("strength_basis") or "yield strength" for m in mats.values()})
+        basis = sorted({("the largest principal stress against the ultimate tensile strength"
+                         + (", the smallest against the compressive strength" if m.get("ucs") else
+                            " (no compressive strength given: the tensile one is used in compression too, which is "
+                            "on the safe side)") + "; brittle: " + str(m.get("criterion_why") or ""))
+                        if m.get("criterion") == "max_principal" else (m.get("strength_basis") or "yield strength")
+                        for m in mats.values()})
         sf["against"] = "; ".join(basis)
-        sf["strength_source"] = {pid_ or "design": (m.get("sources") or {}).get("yield") for pid_, m in mats.items()}
+        sf["strength_source"] = {pid_ or "design": (m.get("sources") or {}).get("uts" if m.get("criterion") == "max_principal"
+                                                                                and (m.get("sources") or {}).get("uts")
+                                                                                else "yield")
+                                 for pid_, m in mats.items()}
     out["headline"] = headline(d, out)
     out["how_known"] = (f"{out['evidence']}: {out['model']}; mesh of {out['mesh']['tets']:,} quadratic tetrahedra "
                         f"({out['mesh']['unknowns']:,} unknowns, mean size {out['mesh']['h_mean_mm']:g} mm); "
@@ -992,8 +1145,13 @@ def _run(st, pid: str, sid: str, force: bool = False, on_progress=None, cancelle
     return False
 
 
-def pick_static(p: dict, sid: str = "") -> str:
-    """The static study a search uses as its strength constraint: the one named, else the design's only one."""
+def pick_static(p: dict, sid="") -> str | list:
+    """The static study a search uses as its strength constraint: the one named, else the design's only one. A list
+    of ids: those studies together, as load cases (the constraint reads the lowest safety factor)."""
+    if isinstance(sid, (list, tuple)):
+        if not 1 <= len(sid) <= 12:
+            raise _err("study=[...] names one to twelve static studies.")
+        return [pick_static(p, str(x)) for x in sid] if len(sid) > 1 else pick_static(p, str(sid[0]))
     if sid:
         d = get(p, sid)
         if d["kind"] != "static":

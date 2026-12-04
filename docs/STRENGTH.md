@@ -52,6 +52,8 @@ A face is picked as a point on it, `[x, y, z]` in design millimetres on the part
 | `roller` | Free to slide in the face, held across it: a part resting on a surface, or a symmetry plane |
 | `pin` | A cylindrical face that may turn about its axis and is held across and along it |
 | `hold` | No movement along the directions given (`"directions": [[0, 0, 1]]`), free in the others |
+| `displacement` | The face moved by `"vector": [ux, uy, uz]` mm (`null` leaves a direction free); `reactions` gives the force it takes |
+| `spring` | An elastic support: `k_N_mm3` across the face and `k_tangent_N_mm3` along it (N per mm of movement per mm² of face), or `stiffness_N_mm` / `stiffness_tangent_N_mm` for the whole face. A rubber foot, a soft mount, a joint that gives |
 
 | Load | Unit | Meaning |
 |---|---|---|
@@ -59,6 +61,24 @@ A face is picked as a point on it, `[x, y, z]` in design millimetres on the part
 | `pressure` | MPa | Pushes on the face along its normal |
 | `preload` | N | A bolt's clamping force: two equal and opposite forces pressing two face sets together. A modelled connector: the bolt's own stiffness is not in the model |
 | `gravity` | g | The part's own weight in a direction |
+| `moment` | N mm | A couple on the faces (`"vector": [Mx, My, Mz]`): a torque on a shaft's end, a bending moment on a beam's end. Spread as t = ω × r from the faces' centroid with ω = J⁻¹ M (J the faces' area inertia), so it adds no force: T r / J on a round face, M c / I on a flat one |
+| `remote_force` | N | A force acting at `"point": [x, y, z]` off the part (a lever, a handle, a load on an arm), carried by the faces as the force plus its couple (p − c) × F |
+| `bearing` | N | A pin pressing on a bore: p₀ cos θ on the half facing the load, none on the other, scaled to the force (p₀ = 4 F / (π d t) on a full bore). The axis is the bore's own unless `"axis"` is given; `loads[].peak_pressure_MPa` gives p₀ |
+
+**Load cases.** `"load_cases": [{"name": "lifting", "loads": [...]}, {"name": "dropped", "loads": [...]}]` solves
+each case alone, each refined to its own tolerance; `loads` are added to every case. The lowest safety factor (its
+lower value) governs: `safety_factor.case` and `governing_case` name it, `load_cases` lists every case's factor,
+peak stress and displacement, and the study is converged only when every case is. `get_strength_study(study=["a",
+"b"])` reads several saved static studies the same way, and a search's `fea.safety_factor` constraint takes them as
+`study=["a", "b"]` (the worst governs).
+
+**The failure criterion.** `"criterion": "auto"` (the default) judges a ductile material by von Mises against its
+yield strength, and a brittle one by Rankine's maximum normal stress: the largest principal stress against the
+ultimate tensile strength (`uts_MPa`), the smallest against the compressive strength (`ucs_MPa`; without it the
+tensile strength is used in compression too, on the safe side). Brittle is a material given with `"brittle": true`,
+or one whose name says cast iron, glass, ceramic, porcelain, alumina, zirconia, concrete, stone, graphite or resin
+(SLA prints). `"von_mises"` or `"max_principal"` asks for one. `criterion.side_by_side` gives both factors whenever
+both can be judged, and the refinement continues until the governing criterion's own peak settles.
 
 Loads act on faces, never on a point or an edge: a point load has no finite stress under it. A static or buckling
 study whose supports leave a rigid motion free is refused, with the number of motions that are free.
@@ -272,29 +292,58 @@ tolerance it must meet. `tests/test_fea_verification.py` runs the suite; this ta
 |  | largest displacement, printed on its side (bending in the layer plane) | Timoshenko beam: F L^3/(3 E I) + F L/(kappa G A), E along the beam, G of the bending plane; in the layers G = E_p / (2 (1 + nu_p)) | 1.5477 mm | 1.552 mm | 0.28 % | 1.5 % | PASS |
 |  | deflection standing / flat | ratio of the two | 1.2974 | 1.2974 | 0.00 % | 1.0 % | PASS |
 |  | bending stress near mid-span, top fibre (tension across the layers, standing) | M c / I at that node: statically determinate, the same for any material | 3.0399 MPa | 3.0402 MPa | 0.01 % | 2.0 % | PASS |
+| Round shaft in torsion (a couple) | peak von Mises stress, sqrt(3) T r / J | torsion of a round shaft: tau = T r / J, J = pi r^4 / 2 | 110.27 MPa | 111.34 MPa | 0.97 % | 3.0 % | PASS |
+|  | angle of twist at the free end | T L / (G J) | 0.007882 rad | 0.007882 rad | 0.00 % | 2.0 % | PASS |
+|  | the couple applied (moment of the nodal forces) | the moment given | 1e+05 N mm | 1e+05 N mm | 0.00 % | 0.0 % | PASS |
+| Cantilever under a pure moment | bending stress, top fibre at mid-span | M c / I | 60 MPa | 60 MPa | 0.00 % | 1.0 % | PASS |
+|  | peak von Mises stress | M c / I | 60 MPa | 60 MPa | 0.00 % | 2.0 % | PASS |
+|  | tip deflection under a pure moment | M L^2 / (2 E I) | 0.28571 mm | 0.28571 mm | 0.00 % | 1.0 % | PASS |
+| Remote force beyond a cantilever's end | tip deflection (force at the tip plus its couple) | F L^3/(3 E I) + F L/(kappa G A) + (F a) L^2/(2 E I) | 0.33448 mm | 0.33446 mm | 0.00 % | 1.5 % | PASS |
+|  | bending stress near mid-span, top fibre | F (L + a - x) c / I | 59.926 MPa | 59.924 MPa | 0.00 % | 2.0 % | PASS |
+| Bearing load on a bore | bearing load: resultant along the load | the force given | -2000 N | -2000 N | 0.00 % | 0.1 % | PASS |
+|  | bearing load: peak pressure | p0 = 4 F / (pi d t) for p0 cos(theta) on half the bore | 12.732 MPa | 12.732 MPa | 0.00 % | 1.0 % | PASS |
+|  | bearing load: no force across the load | 1 + |F_y| / F | 1 | 1 | 0.00 % | 0.1 % | PASS |
+| Bar on an elastic support (spring) | end movement: spring and bar in series | F / k + F L / (E A) | 1.0048 mm | 1.0048 mm | 0.00 % | 0.5 % | PASS |
+|  | reactions balance the load (springs count) | 1 + the force residual | 1 | 1 | 0.00 % | 0.0 % | PASS |
+| Bar stretched by a prescribed displacement | stress from a prescribed stretch | E dx / L | 210 MPa | 210 MPa | 0.00 % | 0.5 % | PASS |
+|  | force needed for it (the moved face's reaction) | E A dx / L | 21000 N | 21000 N | 0.00 % | 0.5 % | PASS |
+| Brittle shaft in torsion: max-principal beside von Mises | safety factor, largest principal stress (Rankine) | uts / tau (in pure shear the principal stresses are +tau and -tau) | 3.1416 | 3.0936 | 1.53 % | 3.0 % | PASS |
+|  | von Mises beside it | yield / (sqrt(3) tau) | 1.8138 | 1.8057 | 0.45 % | 3.0 % | PASS |
+|  | peak largest principal stress | tau | 63.662 MPa | 64.65 MPa | 1.55 % | 3.0 % | PASS |
+| Two load cases: the lower safety factor governs | governing case is the heavier one | the lowest safety factor governs | yes | yes |  |  | PASS |
+|  | study safety factor (the heavier case) | yield / (F / A) | 8.3333 | 8.3333 | 0.00 % | 0.5 % | PASS |
+|  | the lighter case's own safety factor | yield / (F / A) | 25 | 25 | 0.00 % | 0.5 % | PASS |
 
 | Case | Study | Refinements | Unknowns | Stated error | Converged | Time |
 |---|---|---|---|---|---|---|
-| Cantilever beam, end load | static | 3 | 4,380 | 0.5 % | yes | 0.26 s |
-| Plate with a hole in tension | static | 4 | 43,461 | 0.7 % | yes | 2.91 s |
-| Thick cylinder under internal pressure | static | 3 | 12,345 | 0.3 % | yes | 0.72 s |
+| Cantilever beam, end load | static | 3 | 4,380 | 0.5 % | yes | 0.28 s |
+| Plate with a hole in tension | static | 4 | 43,461 | 0.7 % | yes | 3.31 s |
+| Thick cylinder under internal pressure | static | 3 | 12,345 | 0.3 % | yes | 0.74 s |
 | Cantilever under its own weight | static | 3 | 2,574 | 0.1 % | yes | 0.1 s |
 | Two bonded solids in series | static | 3 | 3,996 | 0.1 % | yes | 0.18 s |
-| Block under a bolt preload | static | 3 | 27,339 | 0.1 % | yes | 1.49 s |
-| NAFEMS LE1: elliptic membrane | static | 4 | 27,453 | 0.6 % | yes | 1.72 s |
-| NAFEMS LE10: thick plate under pressure | static | 4 | 70,632 | 1.9 % | yes | 5.54 s |
+| Block under a bolt preload | static | 3 | 27,339 | 0.1 % | yes | 1.5 s |
+| NAFEMS LE1: elliptic membrane | static | 4 | 27,453 | 0.6 % | yes | 1.48 s |
+| NAFEMS LE10: thick plate under pressure | static | 4 | 70,632 | 1.9 % | yes | 5.52 s |
 | Natural frequencies of a cantilever | modal | 3 | 3,474 | 0.2 % | yes | 0.18 s |
 | Natural frequencies of a free beam | modal | 3 | 3,474 | 0.1 % | yes | 0.17 s |
 | Euler buckling of a column | buckling | 3 | 5,541 | 0.5 % | yes | 0.24 s |
-| Heat through a wall with convection | thermal | 3 | 15,379 | 0.1 % | yes | 1.42 s |
-| Heat through a pipe wall | thermal | 3 | 3,489 | 0.1 % | yes | 0.21 s |
+| Heat through a wall with convection | thermal | 3 | 15,379 | 0.1 % | yes | 1.31 s |
+| Heat through a pipe wall | thermal | 3 | 3,489 | 0.1 % | yes | 0.2 s |
 | Thermal stress in a bar that cannot expand | static | 3 | 5,418 | 0.1 % | yes | 0.26 s |
-| Thermal stress in a thick cylinder | static | 4 | 32,976 | 0.3 % | yes | 2.05 s |
+| Thermal stress in a thick cylinder | static | 4 | 32,976 | 0.3 % | yes | 2.03 s |
 | Sharp inside corner (singularity) | static | 5 | 105,135 | 4.5 % | yes | 7.22 s |
-| Layered material pulled at 30 degrees to its build direction | static | 3 | 38,457 | 0.1 % | yes | 2.01 s |
-| Cantilever of a layered material, three build directions | static | 3 | 4,563 | 0.6 % | yes | 0.3 s |
+| Layered material pulled at 30 degrees to its build direction | static | 3 | 38,457 | 0.1 % | yes | 2.1 s |
+| Cantilever of a layered material, three build directions | static | 3 | 4,563 | 0.6 % | yes | 0.33 s |
+| Round shaft in torsion (a couple) | static | 3 | 35,283 | 2.2 % | yes | 1.96 s |
+| Cantilever under a pure moment | static | 3 | 4,269 | 0.1 % | yes | 0.2 s |
+| Remote force beyond a cantilever's end | static | 3 | 4,380 | 0.4 % | yes | 0.19 s |
+| Bearing load on a bore | static | 4 | 49,590 | 1.2 % | yes | 2.92 s |
+| Bar on an elastic support (spring) | static | 3 | 2,862 | 0.1 % | yes | 0.14 s |
+| Bar stretched by a prescribed displacement | static | 3 | 3,609 | 0.1 % | yes | 0.18 s |
+| Brittle shaft in torsion: max-principal beside von Mises | static | 3 | 29,700 | 0.2 % | yes | 1.61 s |
+| Two load cases: the lower safety factor governs | static | 3 | 3,612 | 0.1 % | yes | 0.38 s |
 
-40 quantities in 18 cases, all within tolerance; 26.98 s in total. Run on 2026-11-28 with the Strength module's pinned libraries.
+61 quantities in 26 cases, all within tolerance; 34.73 s in total. Run on 2026-12-04 with Netgen 6.2.2608, scikit-fem 12.0.2, SciPy 1.18.1, PyAMG 5.4.1 and NumPy 2.5.5.
 <!-- verification:end -->
 
 The cases:
@@ -313,6 +362,17 @@ The cases:
 - **Two bonded solids.** Steel and aluminium end to end in tension: springs in series, and the weaker solid sets the
   safety factor.
 - **Bolt preload.** A block clamped by a preload: N L / (E A) and N / A.
+- **Shaft in torsion.** A round shaft fixed at one end with a torque as a couple on the other: von Mises √3 T r / J
+  and the twist T L / (G J) (Saint-Venant; round sections do not warp, so the fixed end is exact).
+- **Cantilever under a moment.** Pure bending: M c / I at mid-span and the tip deflection M L² / (2 E I).
+- **Remote force.** A force 50 mm beyond a cantilever's end, carried by the end face: Timoshenko's tip deflection
+  plus the couple's M L² / (2 E I), and the bending stress F (L + a − x) c / I.
+- **Bearing load.** 2 kN across a 20 mm bore 10 mm thick: the resultant and the peak pressure 4 F / (π d t).
+- **Spring support.** A bar on an elastic end support: F / k + F L / (E A), with the springs' forces in the balance.
+- **Prescribed displacement.** A bar stretched 0.1 mm: E Δ / L and the force at the moved face.
+- **Brittle shaft in torsion.** Grey cast iron in pure shear: the max-principal factor uts / τ and von Mises beside
+  it (Shigley, 5-9).
+- **Two load cases.** The heavier of two tension cases governs, and each case keeps its own factor.
 - **NAFEMS LE1, elliptic membrane.** The published benchmark (The Standard NAFEMS Benchmarks, 1990): a quarter of an
   elliptic plate 0.1 m thick with 10 MPa outward on its outer edge; the direct stress σyy at point D is 92.7 MPa.
 - **NAFEMS LE10, thick plate.** The same outline 0.6 m thick, 1 MPa on the upper face, held along the mid-plane edge
@@ -347,9 +407,9 @@ three 6 mm holes, fixed at the two base holes and loaded at the hole of the upri
 <!-- timings:begin -->
 | Study | Time | Unknowns | Tetrahedra | Refinements | Evidence | Result |
 |---|---|---|---|---|---|---|
-| static | 9.2 s | 106,110 | 22,470 | 3 | simulated (FEA, linear static, converged to 1.8 %) | peak von Mises 50.4 MPa, safety factor 5.48 |
-| modal | 9.4 s | 71,583 | 13,103 | 3 | simulated (FEA, modal, converged to 0.5 %) | first frequencies 925, 1357, 3154 Hz |
-| buckling | 10.8 s | 71,583 | 13,103 | 3 | simulated (FEA, linear buckling, converged to 0.4 %) | load factor 151.6 |
+| static | 9.3 s | 106,110 | 22,470 | 3 | simulated (FEA, linear static, converged to 1.8 %) | peak von Mises 50.4 MPa, safety factor 5.48 |
+| modal | 10.9 s | 71,583 | 13,103 | 3 | simulated (FEA, modal, converged to 0.5 %) | first frequencies 925, 1357, 3154 Hz |
+| buckling | 19.0 s | 71,583 | 13,103 | 3 | simulated (FEA, linear buckling, converged to 0.4 %) | load factor 151.6 |
 
 Machine: arm64, Darwin 27.3.0, 18 cores. The time is the whole study in the engine: every mesh, every solve, the stress recovery and the field data.
 <!-- timings:end -->

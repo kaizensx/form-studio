@@ -57,8 +57,16 @@ verification table: `references/strength.md`.
    finer mesh), pass it with `study="<id>"`: the study is changed and runs again.
 
 Every key of a support, a load, a thermal condition and a material is read or refused by name: when a call is refused,
-fix the key it names (`yield_MPa`, not `yield`), never drop it. A moment is not a load type: model it as two opposite
-forces a known distance apart.
+fix the key it names (`yield_MPa`, not `yield`), never drop it.
+
+Loads that are not a plain force: a torque or bending moment is `{"type": "moment", "faces": [...], "vector": [Mx,
+My, Mz]}` in N mm (never two forces); a force acting off the part (a lever, a handle, an arm) is `remote_force` with
+`"point"`; a pin in a hole is `bearing` on the bore (cosine pressure, not a force spread evenly). A support that gives
+is a `spring` (`stiffness_N_mm` for the face); a known movement is a `displacement` (then quote `reactions`).
+Several ways the part is used (lifted, dropped, clamped): `load_cases=[{"name", "loads"}]`, and quote the governing
+case with the lowest factor. A brittle material (cast iron, glass, ceramic, an SLA resin print) is judged by its
+largest principal stress against `uts_MPa` (`criterion` "auto" does it; give `ucs_MPa` for compression): quote
+`criterion.used` and both factors in `criterion.side_by_side`, never von Mises alone for a brittle part.
 
 Other kinds: `modal` (natural frequencies; no supports means a free body), `buckling` (the factor on the loads at
 which a slender part buckles; a real part buckles earlier), `thermal` (steady temperatures and heat flow from

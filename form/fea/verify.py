@@ -27,6 +27,10 @@ The reference formulas and where they are from:
   1/E = cos^4/E_z + sin^4/E_p + (1/G_zp - 2 nu_zp/E_z) sin^2 cos^2 (Lekhnitskii, Theory of Elasticity of an
   Anisotropic Body, 1963; Jones, Mechanics of Composite Materials, 2nd ed., eq. 2.97); the Timoshenko beam with the
   modulus along the beam and the shear modulus of the bending plane.
+* Torsion of a round shaft: tau = T r / J, J = pi r^4 / 2, twist T L / (G J) (Saint-Venant; Timoshenko and Goodier,
+  Theory of Elasticity, art. 101). Pure bending: sigma = M c / I, tip deflection M L^2 / (2 E I). A pin bearing's
+  cosine pressure on half the bore: p0 = 4 F / (pi d t). Rankine's maximum normal stress criterion for brittle
+  materials (Shigley's Mechanical Engineering Design, 5-9).
 * NAFEMS LE1 and LE10: The Standard NAFEMS Benchmarks, NAFEMS (1990), linear elastic tests 1 and 10; the target
   values are the published ones (92.7 MPa and -5.38 MPa for the direct stress yy at point D).
 """
@@ -501,13 +505,188 @@ def layered_cantilever():
     return shape, spec, check
 
 
+def shaft_torsion(L: float = 100.0):
+    """A round steel shaft, 20 mm across and 100 mm long, fixed at one end, 100 N m of torque on the other as a couple
+    on the end face. Circular sections do not warp, so the fixed end is exact (Saint-Venant)."""
+    from netgen.occ import Cylinder, Pnt, Z
+    R, T = 10.0, 100000.0
+    shape = Cylinder(Pnt(0, 0, 0), Z, r=R, h=L)
+    spec = {"kind": "static", "materials": _mat(), "mesh": {"tol_stress": 0.03},
+            "fixtures": [{"type": "fixed", "faces": [_face((0, 0, 0))]}],
+            "loads": [{"type": "moment", "faces": [_face((0, 0, L))], "vector": [0, 0, T]}]}
+
+    def check(res, keep):
+        J = math.pi * R ** 4 / 2
+        G = STEEL["E"] / (2 * (1 + STEEL["nu"]))
+        tau = T * R / J
+        X, u = keep["model"].sp.X, keep["u"]
+        rim = (X[:, 2] > L - 1e-6) & (np.hypot(X[:, 0], X[:, 1]) > R - 1e-3)
+        twist = float(((X[rim][:, 0] * u[rim][:, 1] - X[rim][:, 1] * u[rim][:, 0]) / R ** 2).mean())
+        mres = res["loads"][0]["moment_about_centroid_Nmm"][2]
+        return [_row("peak von Mises stress, sqrt(3) T r / J", math.sqrt(3) * tau, res["peak_von_mises_MPa"], 0.03, "MPa",
+                     "torsion of a round shaft: tau = T r / J, J = pi r^4 / 2"),
+                _row("angle of twist at the free end", T * L / (G * J), twist, 0.02, "rad", "T L / (G J)"),
+                _row("the couple applied (moment of the nodal forces)", T, mres, 1e-6, "N mm", "the moment given")]
+    return shape, spec, check
+
+
+def cantilever_moment():
+    """Cantilever 100 x 10 x 10 mm, nu = 0, a bending moment of 10 N m on the free end as a couple (pure bending)."""
+    from netgen.occ import Box, Pnt
+    L, b, h, M, E = 100.0, 10.0, 10.0, 10000.0, 210000.0
+    shape = Box(Pnt(0, 0, 0), Pnt(L, b, h))
+    spec = {"kind": "static", "materials": _mat(nu=0.0),
+            "fixtures": [{"type": "fixed", "faces": [_face((0, 5, 5))]}],
+            "loads": [{"type": "moment", "faces": [_face((L, 5, 5))], "vector": [0, M, 0]}]}
+
+    def check(res, keep):
+        I = b * h ** 3 / 12
+        tip = -float(keep["u"][keep["model"].sp.X[:, 0] > L - 1e-6][:, 2].mean())
+        k = _probe(keep, (L / 2, b / 2, h))
+        z = keep["model"].sp.X[k][2]
+        return [_row("bending stress, top fibre at mid-span", M * (z - h / 2) / I, float(keep["stress"][k, 0]), 0.01, "MPa",
+                     "M c / I"),
+                _row("peak von Mises stress", M * (h / 2) / I, res["peak_von_mises_MPa"], 0.02, "MPa", "M c / I"),
+                _row("tip deflection under a pure moment", M * L ** 2 / (2 * E * I), tip, 0.01, "mm", "M L^2 / (2 E I)")]
+    return shape, spec, check
+
+
+def remote_force():
+    """The cantilever 100 x 10 x 10 mm (nu = 0) with 100 N downwards acting 50 mm beyond its free end, carried by the
+    end face as a remote force (the force plus its couple)."""
+    from netgen.occ import Box, Pnt
+    L, b, h, F, E, a = 100.0, 10.0, 10.0, 100.0, 210000.0, 50.0
+    shape = Box(Pnt(0, 0, 0), Pnt(L, b, h))
+    spec = {"kind": "static", "materials": _mat(nu=0.0),
+            "fixtures": [{"type": "fixed", "faces": [_face((0, 5, 5))]}],
+            "loads": [{"type": "remote_force", "faces": [_face((L, 5, 5))], "vector": [0, 0, -F], "point": [L + a, 5, 5]}]}
+
+    def check(res, keep):
+        I, A, G = b * h ** 3 / 12, b * h, E / 2
+        tip_want = F * L ** 3 / (3 * E * I) + F * L / ((10.0 / 12.0) * G * A) + F * a * L ** 2 / (2 * E * I)
+        tip = -float(keep["u"][keep["model"].sp.X[:, 0] > L - 1e-6][:, 2].mean())
+        k = _probe(keep, (L / 2, b / 2, h))
+        x, _, z = keep["model"].sp.X[k]
+        return [_row("tip deflection (force at the tip plus its couple)", tip_want, tip, 0.015, "mm",
+                     "F L^3/(3 E I) + F L/(kappa G A) + (F a) L^2/(2 E I)"),
+                _row("bending stress near mid-span, top fibre", F * (L + a - x) * (z - h / 2) / I, float(keep["stress"][k, 0]),
+                     0.02, "MPa", "F (L + a - x) c / I")]
+    return shape, spec, check
+
+
+def bearing_load():
+    """A steel lug 60 x 40 x 10 mm with a 20 mm bore, fixed at its far end, 2 kN across the bore as a bearing load."""
+    from netgen.occ import Box, Cylinder, Pnt, Z
+    W, H, t, d, F = 60.0, 40.0, 10.0, 20.0, 2000.0
+    shape = Box(Pnt(0, 0, 0), Pnt(W, H, t)) - Cylinder(Pnt(20, 20, -1), Z, r=d / 2, h=t + 2)
+    spec = {"kind": "static", "materials": _mat(),
+            "fixtures": [{"type": "fixed", "faces": [_face((W, 20, 5))]}],
+            "loads": [{"type": "bearing", "faces": [_face((20 - d / 2, 20, 5))], "vector": [-F, 0, 0], "axis": [0, 0, 1]}]}
+
+    def check(res, keep):
+        ld = res["loads"][0]
+        return [_row("bearing load: resultant along the load", -F, ld["resultant_N"][0], 1e-3, "N", "the force given"),
+                _row("bearing load: peak pressure", 4 * F / (math.pi * d * t), ld["peak_pressure_MPa"], 0.01, "MPa",
+                     "p0 = 4 F / (pi d t) for p0 cos(theta) on half the bore"),
+                _row("bearing load: no force across the load", 0.0 + 1.0, 1.0 + abs(ld["resultant_N"][1]) / F, 1e-3, "",
+                     "1 + |F_y| / F")]
+    return shape, spec, check
+
+
+def spring_support():
+    """A steel bar 100 x 10 x 10 mm (nu = 0) on an elastic support at one end (1 kN/mm along and across the face, as
+    the face's whole stiffness), pulled with 1 kN at the other: the spring and the bar in series."""
+    from netgen.occ import Box, Pnt
+    L, a, F, E, k = 100.0, 10.0, 1000.0, 210000.0, 1000.0
+    shape = Box(Pnt(0, 0, 0), Pnt(L, a, a))
+    spec = {"kind": "static", "materials": _mat(nu=0.0),
+            "fixtures": [{"type": "spring", "faces": [_face((0, 5, 5))], "k_normal": k, "k_tangent": k, "total": True}],
+            "loads": [{"type": "force", "faces": [_face((L, 5, 5))], "vector": [F, 0, 0]}]}
+
+    def check(res, keep):
+        X = keep["model"].sp.X
+        end = float(keep["u"][X[:, 0] > L - 1e-6][:, 0].mean())
+        return [_row("end movement: spring and bar in series", F / k + F * L / (E * a * a), end, 0.005, "mm",
+                     "F / k + F L / (E A)"),
+                _row("reactions balance the load (springs count)", 1.0, 1.0 + res["equilibrium"]["force_residual"], 1e-6, "",
+                     "1 + the force residual")]
+    return shape, spec, check
+
+
+def prescribed_displacement():
+    """A steel bar 100 x 10 x 10 mm (nu = 0) on three symmetry planes, its far end moved 0.1 mm along the bar."""
+    from netgen.occ import Box, Pnt
+    L, a, dx, E = 100.0, 10.0, 0.1, 210000.0
+    shape = Box(Pnt(0, 0, 0), Pnt(L, a, a))
+    spec = {"kind": "static", "materials": _mat(nu=0.0),
+            "fixtures": [{"type": "roller", "faces": [_face((0, 5, 5))]}, {"type": "roller", "faces": [_face((50, 0, 5))]},
+                         {"type": "roller", "faces": [_face((50, 5, 0))]},
+                         {"type": "displacement", "faces": [_face((L, 5, 5))], "vector": [dx, None, None]}],
+            "loads": []}
+
+    def check(res, keep):
+        s = E * dx / L
+        return [_row("stress from a prescribed stretch", s, res["peak_von_mises_MPa"], 0.005, "MPa", "E dx / L"),
+                _row("force needed for it (the moved face's reaction)", s * a * a, res["reactions"][3]["force_N"][0], 0.005, "N",
+                     "E A dx / L")]
+    return shape, spec, check
+
+
+def brittle_torsion():
+    """The round shaft (20 mm across, 30 mm long) in torsion (pure shear) of a brittle material (cast iron, uts 200
+    MPa, ucs 600 MPa): the max-principal criterion gives uts / tau, von Mises yield / (sqrt(3) tau); both are
+    reported."""
+    shape, spec, _ = shaft_torsion(30.0)
+    spec["materials"] = [{**STEEL, "name": "grey cast iron (verification)", "E": 110000.0, "nu": 0.26, "yield": 200.0,
+                          "uts": 200.0, "ucs": 600.0, "criterion": "max_principal"}]
+
+    def check(res, keep):
+        R, T = 10.0, 100000.0
+        tau = T * R / (math.pi * R ** 4 / 2)
+        side = {c["criterion"]: c for c in res["criterion"]["side_by_side"]}
+        return [_row("safety factor, largest principal stress (Rankine)", 200.0 / tau, res["safety_factor"]["value"], 0.03, "",
+                     "uts / tau (in pure shear the principal stresses are +tau and -tau)"),
+                _row("von Mises beside it", 200.0 / (math.sqrt(3) * tau), side["von_mises"]["safety_factor"], 0.03, "",
+                     "yield / (sqrt(3) tau)"),
+                _row("peak largest principal stress", tau, res["peak_max_principal_MPa"], 0.03, "MPa", "tau")]
+    return shape, spec, check
+
+
+def load_cases():
+    """A steel bar 100 x 10 x 10 mm (nu = 0) on three symmetry planes, two load cases along it (1 kN and 3 kN): the
+    heavier case governs and its safety factor is the study's."""
+    from netgen.occ import Box, Pnt
+    L, a = 100.0, 10.0
+    shape = Box(Pnt(0, 0, 0), Pnt(L, a, a))
+    end = [_face((L, 5, 5))]
+    spec = {"kind": "static", "materials": _mat(nu=0.0),
+            "fixtures": [{"type": "roller", "faces": [_face((0, 5, 5))]}, {"type": "roller", "faces": [_face((50, 0, 5))]},
+                         {"type": "roller", "faces": [_face((50, 5, 0))]}],
+            "loads": [],
+            "load_cases": [{"name": "light", "loads": [{"type": "force", "faces": end, "vector": [1000.0, 0, 0]}]},
+                           {"name": "heavy", "loads": [{"type": "force", "faces": end, "vector": [3000.0, 0, 0]}]}]}
+
+    def check(res, keep):
+        sf = {c["name"]: c["safety_factor"]["value"] for c in res["load_cases"]}
+        return [_row("governing case is the heavier one", True, res["governing_case"]["name"] == "heavy", 0.0, "",
+                     "the lowest safety factor governs"),
+                _row("study safety factor (the heavier case)", 250.0 / 30.0, res["safety_factor"]["value"], 0.005, "",
+                     "yield / (F / A)"),
+                _row("the lighter case's own safety factor", 250.0 / 10.0, sf["light"], 0.005, "", "yield / (F / A)")]
+    return shape, spec, check
+
+
 CASES = {"cantilever": cantilever, "plate_with_hole": plate_with_hole, "thick_cylinder": thick_cylinder,
          "self_weight": self_weight, "bonded_bar": bonded_bar, "preload_block": preload_block,
          "nafems_le1": nafems_le1, "nafems_le10": nafems_le10,
          "modal_cantilever": modal_cantilever, "modal_free": modal_free, "euler_column": euler_column,
          "thermal_slab": thermal_slab, "thermal_cylinder": thermal_cylinder, "thermal_stress_bar": thermal_stress_bar,
          "thermal_stress_cylinder": thermal_stress_cylinder, "sharp_corner": sharp_corner,
-         "layered_tension": layered_tension, "layered_cantilever": layered_cantilever}
+         "layered_tension": layered_tension, "layered_cantilever": layered_cantilever,
+         "shaft_torsion": shaft_torsion, "cantilever_moment": cantilever_moment, "remote_force": remote_force,
+         "bearing_load": bearing_load, "spring_support": spring_support,
+         "prescribed_displacement": prescribed_displacement, "brittle_torsion": brittle_torsion,
+         "load_cases": load_cases}
 TITLES = {"cantilever": "Cantilever beam, end load", "plate_with_hole": "Plate with a hole in tension",
           "thick_cylinder": "Thick cylinder under internal pressure", "self_weight": "Cantilever under its own weight",
           "bonded_bar": "Two bonded solids in series", "preload_block": "Block under a bolt preload",
@@ -518,7 +697,13 @@ TITLES = {"cantilever": "Cantilever beam, end load", "plate_with_hole": "Plate w
           "thermal_stress_bar": "Thermal stress in a bar that cannot expand",
           "thermal_stress_cylinder": "Thermal stress in a thick cylinder",
           "layered_tension": "Layered material pulled at 30 degrees to its build direction",
-          "layered_cantilever": "Cantilever of a layered material, three build directions"}
+          "layered_cantilever": "Cantilever of a layered material, three build directions",
+          "shaft_torsion": "Round shaft in torsion (a couple)", "cantilever_moment": "Cantilever under a pure moment",
+          "remote_force": "Remote force beyond a cantilever's end", "bearing_load": "Bearing load on a bore",
+          "spring_support": "Bar on an elastic support (spring)",
+          "prescribed_displacement": "Bar stretched by a prescribed displacement",
+          "brittle_torsion": "Brittle shaft in torsion: max-principal beside von Mises",
+          "load_cases": "Two load cases: the lower safety factor governs"}
 
 
 def bracket():

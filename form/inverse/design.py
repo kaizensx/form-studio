@@ -113,7 +113,8 @@ def clean(st, p: dict, body: dict | None) -> dict:
     if fea_used:
         fea_con.check_names([(m, None, None) for m in fea_used])
         out["study"] = fea_study.pick_static(p, body.get("study") or "")
-        fea_study.materials_for(st, p, fea_study.get(p, out["study"]))
+        for sid_ in (out["study"] if isinstance(out["study"], list) else [out["study"]]):
+            fea_study.materials_for(st, p, fea_study.get(p, sid_))
     elif body.get("study"):
         out["study"] = fea_study.pick_static(p, body["study"])
     if any(m.startswith("modal.") for m in used):
@@ -243,6 +244,7 @@ def _density(st, p, sid) -> tuple:
     from ..fea import study as fea_study
     try:
         if sid:
+            sid = sid[0] if isinstance(sid, list) else sid
             m = next(iter(fea_study.materials_for(st, p, fea_study.get(p, sid)).values()))
             if m.get("density"):
                 return m["density"] / 1000.0, _source_text(m, "the study's material")
