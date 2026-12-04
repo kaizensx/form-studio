@@ -72,6 +72,13 @@ def _options(st, preset, finish, color, fast, layer_lines, view=None, azimuth=No
                                              elevation is not None else view or "iso")}
 
 
+def design_colour(p) -> str:
+    """The colour a photo gives the faces no zone names, when none is asked for: the design's own (a colour set on it,
+    else its material's: form/materials.py LOOK_RULE, as the viewport shows it), else the photo's default."""
+    from . import materials
+    return materials.resolved(p, "").get("color") or bl.DEFAULT_COLOR
+
+
 def zones(st, p) -> list:
     """The design's material zones for photos (Recipe.appearance, form/appearance.py), [] when it declares none or
     they cannot be read (the photo then uses one material, and says so)."""
@@ -134,7 +141,7 @@ def state(st, p) -> dict:
     return {"blender": blender(st.cfg), "label": bl.LABEL,
             "presets": [{"id": k, **v} for k, v in bl.PRESETS.items()],
             "finishes": [{"id": k, "label": v["label"]} for k, v in bl.FINISHES.items()],
-            "swatches": bl.SWATCHES, "default_color": bl.DEFAULT_COLOR, "layer": layer_height(st),
+            "swatches": bl.SWATCHES, "default_color": design_colour(p), "layer": layer_height(st),
             "latest": next((m for m in rs if m["current"]), None), "current": [m for m in rs if m["current"]][:12],
             "stale": len([m for m in rs if not m["current"]]), "busy": p["id"] in _busy}
 
@@ -147,7 +154,7 @@ def render(st, p, preset="studio", finish="matte", color=None, fast=False, layer
     b = blender(st.cfg, refresh=True)
     if not b["available"]:
         raise StudioError("Blender is not available, so Form Studio cannot render.", b["reason"], status=409)
-    o = _options(st, preset, finish, color, fast, layer_lines, view, azimuth, elevation)
+    o = _options(st, preset, finish, color or design_colour(p), fast, layer_lines, view, azimuth, elevation)
     o["zones"] = zones(st, p) if use_zones else []
 
     def say(frac, text):
@@ -237,7 +244,7 @@ def start(st, pid: str, body: dict) -> dict:
     b = blender(st.cfg)
     if not b["available"]:
         raise StudioError("Blender is not available, so Form Studio cannot render.", b["reason"], status=409)
-    o = _options(st, args["preset"], args["finish"], args.get("color"), args.get("fast", False), args.get("layer_lines", True),
+    o = _options(st, args["preset"], args["finish"], args.get("color") or design_colour(p), args.get("fast", False), args.get("layer_lines", True),
                  args.get("view"), args.get("azimuth"), args.get("elevation"))
     o["zones"] = zones(st, p)
     if args.get("samples") is not None:

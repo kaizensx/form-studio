@@ -217,9 +217,10 @@ def appearance(p: dict) -> dict:
     return {"color": p.get("color"), "material": p.get("material"), "parts": parts}
 
 
-LOOK_RULE = ("Looks, most specific first: the colour set on a part; then the colour set on the whole design; then "
-             "the appearance() zone naming the feature; then the material's colour (the part's, else the design's); "
-             "else clay.")
+LOOK_RULE = ("Looks, most specific first: the colour set on a part; then the appearance() zone naming the feature, on "
+             "that zone's faces (and the look a mesh texture implies); then the colour set on the whole design; then "
+             "the material's colour (the part's, else the design's); else clay. Zones are on faces, the design's colour "
+             "is under them: a whole-design colour never hides a zone.")
 
 
 def look_color(a: dict, part: str = "", zone: dict | None = None) -> str | None:
@@ -231,7 +232,7 @@ def look_color(a: dict, part: str = "", zone: dict | None = None) -> str | None:
 
     def mat(m):
         return (info(_key(m)) or {}).get("color") if m and _key(m) else None
-    return (own.get("color") or a.get("color") or (zone or {}).get("color") or mat(own.get("material"))
+    return (own.get("color") or (zone or {}).get("color") or a.get("color") or mat(own.get("material"))
             or mat(a.get("material")))
 
 

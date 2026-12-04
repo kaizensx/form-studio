@@ -2865,11 +2865,14 @@ QtObject {
     // { color, material, own } as drawn and printed. With a feature and the engine view (view.looks: the design's
     // appearance zones and the looks its mesh textures imply, form/appearance.py), a colour the person set still wins,
     // then the feature's look (a carbon texture is carbon), then the material's colour.
+    // the colour a face is drawn in, most specific first (form/materials.py LOOK_RULE, the same in render() and photos):
+    // the part's own colour, then the appearance() zone naming the feature, then the whole design's colour, then the
+    // material's. A colour set on the whole design lies under the zones; it never hides them.
     function look(part, feature, view) {
         var a = appearance, own = part && a.parts ? (a.parts[part] || {}) : {}
         var mat = material(own.material) || material(a.material)
         var z = feature && view && view.looks ? view.looks[feature] : null
-        return { color: own.color || a.color || (z && z.color) || (mat ? mat.color : null), material: mat ? mat.id : null,
+        return { color: own.color || (z && z.color) || a.color || (mat ? mat.color : null), material: mat ? mat.id : null,
                  own: !!(own.color || own.material), finish: z ? z.finish || null : null }
     }
     function setLook(part, color, material) {  // undefined keeps, null clears

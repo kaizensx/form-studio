@@ -1018,7 +1018,8 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 | ![Blender render: desk scene, matte blue PLA](images/render-desk-blue.webp) | ![Share card](images/share-card.webp) |
 | **Photoreal render** with Blender: studio, desk or dark scenes, matte, PETG, silk, gloss paint, carbon twill, smoked polycarbonate, rubber or metal, any colour, from any angle, layer lines at the slicer's layer height. A design that declares material zones gets each its own material (a smoked visor, rubber trim, a carbon shell). | **Share card**: the part with its dimensions, print time, filament, checks and fit, each labelled with its evidence. |
 
-- **Engine renders** in any view or as a four-view sheet, coloured by feature, for agents to look at their work.
+- **Engine renders** in any view or as a four-view sheet, in the design's looks as the viewport shows them (or one colour per feature with `colour="features"`), for agents to look at their work.
+- **One rule for looks**, the same in the viewport, renders, refine pictures and photos: a part's own colour, then the `appearance()` zone on its faces, then the whole design's colour, then the material's colour, else clay. A whole-design colour lies under the zones and never hides them. STEP and GLB carry the source's zones; a 3MF carries one colour per printed body (the part's, else the design's, else the material's).
 - **Turntable videos:** Release › Share › **Turntable…** renders the part turning once as MP4, PNG frames, WebP or GIF. `form turntable`; MCP `turntable`.
 - **Turntables and revision morphs** as GIF or WebP (`form animate`, `form history --gif`).
 - **Hatched illustrations.** The part in ink on paper, with hatching that follows the light: on the share card, from

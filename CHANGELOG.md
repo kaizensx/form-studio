@@ -6,6 +6,10 @@
 
 - `render` (every view, the sheet, assembled and exploded), the six-view sheet a build returns, the four-view sheet of the Overview and the release package's pictures are drawn in the design's looks, as the viewport shows them: the colours and materials set with `set_appearance` and the source's `appearance()` zones. A design with none is coloured by feature as before, and `render(colour="features")` (CLI `form render --colour features`) keeps one colour per feature for telling features apart. A changed colour names a new picture; the renderer's version is 6, and the Bench pictures were drawn again.
 
+### One rule for looks
+
+- Which colour a face is drawn in is the same everywhere it is drawn: the colour set on a part, then the `appearance()` zone naming the feature on its faces, then the colour set on the whole design, then the material's colour, else clay. A colour on the whole design used to hide the zones in the viewport and in pictures, so a "Material zones" proposal on such a design looked like the head; it now lies under them, as photos already had it. A photo gives the faces no zone names the design's colour (else its material's) unless another is asked for. STEP and GLB carry the source's zones; a 3MF keeps one colour per printed body.
+
 ### Memory after a design closes, measured right on Windows
 
 - Leaving a design gives memory back on Windows the way it does on Linux and macOS: besides the C runtime's heap, every serialised heap of the process (the graphics driver's and Qt's own, low-fragmentation heaps only) is compacted once the workspace is gone.
