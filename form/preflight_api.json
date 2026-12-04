@@ -4160,6 +4160,18 @@
 "pos": 8
 }
 },
+"bottle_envelope": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"volume_ml",
+"diameter",
+"neck"
+],
+"pos": 3
+}
+},
 "bottle_profile": {
 "kind": "function",
 "sig": {
@@ -4526,6 +4538,19 @@
 "pos": 2
 }
 },
+"helmet_envelope": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"size",
+"kind",
+"layers",
+"cephalic"
+],
+"pos": 4
+}
+},
 "helmet_fullface": {
 "kind": "function",
 "sig": {
@@ -4858,6 +4883,17 @@
 },
 "meshtex": {
 "kind": "module"
+},
+"mouse_envelope": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"hand_length",
+"hand_breadth"
+],
+"pos": 2
+}
 },
 "mouse_form": {
 "kind": "function",
@@ -5774,6 +5810,9 @@
 "pos": 6
 }
 },
+"FINE_PITCHES": {
+"kind": "value"
+},
 "GearPair": {
 "kind": "class",
 "sig": {
@@ -5818,6 +5857,9 @@
 "INSTALL_HINT": {
 "kind": "value"
 },
+"ISO_261": {
+"kind": "value"
+},
 "ISO_273": {
 "kind": "value"
 },
@@ -5825,6 +5867,9 @@
 "kind": "value"
 },
 "MASS_SOURCE": {
+"kind": "value"
+},
+"NOT_METRIC": {
 "kind": "value"
 },
 "NUTS": {
@@ -5895,6 +5940,9 @@
 "kind": "value"
 },
 "TAP_DRILL": {
+"kind": "value"
+},
+"TAP_RULE": {
 "kind": "value"
 },
 "TAP_SOURCE": {
@@ -6206,6 +6254,17 @@
 "math": {
 "kind": "module"
 },
+"metric_thread": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"size",
+"pitch_ok"
+],
+"pos": 2
+}
+},
 "nominal_lengths": {
 "kind": "function",
 "sig": {
@@ -6395,6 +6454,17 @@
 "pressure_angle"
 ],
 "pos": 6
+}
+},
+"tap_drill": {
+"kind": "function",
+"sig": {
+"kw": false,
+"params": [
+"size",
+"material"
+],
+"pos": 2
 }
 },
 "tap_hole": {

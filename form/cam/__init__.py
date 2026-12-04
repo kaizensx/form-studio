@@ -36,7 +36,7 @@ import numpy as np
 
 from . import feeds, motion, posts as post_mod, tools as tools_mod
 
-VERSION = 1
+VERSION = 2
 VIEW_FORMAT = "form-cam-view/1"
 LABEL = post_mod.LABEL
 PROVEN = "proven on a machine: a physical result is recorded"
@@ -109,31 +109,70 @@ def _setup_name(up) -> str:
 
 # ---- options -----------------------------------------------------------------------------------------------------
 
+OPTION_KEYS = ("tools", "material", "origin", "zero", "cell", "sim_cell", "tolerance", "leftover_tolerance",
+               "clearance", "through", "scallop", "chamfer", "machine", "stock", "setups", "ops", "feeds", "cutout",
+               "tabs")
+STOCK_KEYS = ("margin_xy", "margin_top", "size")
+FEED_KEYS = ("rpm", "feed", "plunge")
+OP_COMMON = ("op", "tool", "feeds")
+OP_KEYS = {"face": ("z", "stepover", "stepdown"),
+           "adaptive": ("stepover", "stepdown", "radial_allowance", "axial_allowance", "levels"),
+           "finish": ("stepover", "levels"),
+           "contour": ("stepdown", "tabs", "tab_width", "tab_height"),
+           "drill": ("holes", "match", "peck_over", "z", "peck"),
+           "bore": ("holes",),
+           "chamfer": ("width", "offset", "levels"),
+           "raster": ("stepover", "scallop", "step", "region", "all", "direction", "floor", "chord"),
+           "waterline": ("stepdown", "region", "min_slope", "all", "top", "bottom")}
+ZEROS = ("top", "bottom")
+ORIGINS = ("corner", "center", "centre")
+
+
 def clean(options: dict | None) -> dict:
-    """The options a plan is keyed by: what was given, in a fixed form."""
-    o = {k: v for k, v in (options or {}).items() if v not in (None, "", [], {})}
+    """The options a plan is keyed by: what was given, in a fixed form. Read strictly: a key, an operation
+    parameter, a stock, machine or feeds field this planner does not know is refused and named (form/strict.py),
+    never dropped, so a number the agent states is the number the plan uses."""
+    from ..strict import strict_choice, strict_keys
+    o = {k: v for k, v in strict_keys(options, OPTION_KEYS, "cam options").items() if v not in (None, "", [], {})}
     out: dict = {}
     if "tools" in o:
         t = o["tools"]
         out["tools"] = [t] if isinstance(t, (str, dict)) else list(t)
+        from .tools import library
+        library(out["tools"])                         # every tool read here, at once: a name or key it does not know
     for k in ("material", "origin", "zero"):
         if k in o:
             out[k] = str(o[k]).strip().lower()
+    if "zero" in out:
+        strict_choice(out["zero"], ZEROS, "cam options zero (Z0 at the stock's top or its underside)")
+    if "origin" in out:
+        strict_choice(out["origin"], ORIGINS, "cam options origin (X0 Y0 at the stock's front-left corner or centre)")
     for k in ("cell", "sim_cell", "tolerance", "leftover_tolerance", "clearance", "through", "scallop", "chamfer"):
         if k in o:
             out[k] = float(o[k])
     if "machine" in o:
-        out["machine"] = dict(o["machine"])
+        out["machine"] = motion.machine_spec(o["machine"])
     if "stock" in o:
-        s = dict(o["stock"])
+        s = strict_keys(o["stock"], STOCK_KEYS, "cam options stock")
         out["stock"] = {k: ([float(x) for x in v] if isinstance(v, (list, tuple)) else float(v)) for k, v in s.items()}
     if "setups" in o:
         s = o["setups"]
         out["setups"] = "auto" if s == "auto" else [list(_up(x)) for x in ([s] if isinstance(s, str) else s)]
     if "ops" in o and o["ops"] != "auto":
-        out["ops"] = [({"op": x} if isinstance(x, str) else dict(x)) for x in o["ops"]]
+        ops = []
+        for i, x in enumerate(o["ops"]):
+            x = {"op": x} if isinstance(x, str) else dict(x)
+            kind = strict_choice(x.get("op"), list(OP_KEYS), f"cam options ops[{i}].op")
+            strict_keys(x, OP_COMMON + OP_KEYS[kind], f"cam options ops[{i}] ({kind})")
+            if "feeds" in x:
+                x["feeds"] = strict_keys(x["feeds"], FEED_KEYS, f"cam options ops[{i}].feeds")
+            ops.append(x)
+        out["ops"] = ops
     if "feeds" in o:
-        out["feeds"] = {str(k): dict(v) for k, v in dict(o["feeds"]).items()}
+        fd = o["feeds"]
+        if not isinstance(fd, dict):
+            raise _err("cam options feeds is {tool_id or operation: {rpm, feed, plunge}}.")
+        out["feeds"] = {str(k): strict_keys(v, FEED_KEYS, f"cam options feeds[{k!r}]") for k, v in fd.items()}
     for k in ("cutout", "tabs"):
         if k in o:
             out[k] = o[k]
@@ -227,7 +266,14 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
     tol = float(o.get("tolerance", 0.05))
     plan = {"version": VERSION, "name": name, "label": LABEL, "evidence": "planned; nothing here is simulated yet",
             "options": o, "tolerance_mm": tol, "material": o.get("material"), "machine": mach,
-            "tools": [t.public() for t in tools], "setups": [], "notes": [], "assumed": []}
+            "tools": [t.public() for t in tools], "setups": [], "notes": [], "assumed": [], "warnings": []}
+    for k in (o.get("feeds") or {}):
+        if k not in by_id and k not in paths.OPS:
+            from ..strict import strict_choice
+            strict_choice(k, list(by_id) + list(paths.OPS), "cam options feeds key (a tool id of this plan or an operation)")
+    if mach.get("kind_assumed"):
+        plan["notes"].append("machine kind not stated: speeds, feeds and depths are for a rigid machining centre "
+                             "(machine={kind: \"router\"} for a gantry router)")
     if o.get("material") and not feeds.material(o["material"]):
         plan["notes"].append(f"material “{o['material']}” has no row in the speeds and feeds table: every speed and "
                              "feed is assumed until given (feeds={tool_id: {rpm, feed, plunge}})")
@@ -302,11 +348,34 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
             ae = float(spec.get("stepover") or 0.2 * tool.d) if kind == "adaptive" else None
             fs = feeds.for_op(tool, o.get("material"), mach, given, ae=ae, thin=kind == "adaptive")
             prm = {k: v for k, v in spec.items() if k not in ("op", "tool", "feeds")}
+            depth = None
+            if kind in ("adaptive", "contour"):
+                lim, why = feeds.axial_limit(tool, o.get("material"), mach, slot=kind == "contour")
+                if prm.get("stepdown") not in (None, "", 0):
+                    sd = float(prm["stepdown"])
+                    depth = {"mm": sd, "provenance": "specified", "limit_mm": round(lim, 3), "limit": why}
+                    if sd > lim + 1e-9:
+                        w = (f"operation {n} ({kind}, {tool.id}): stepdown {sd:g} mm is deeper than the {lim:g} mm "
+                             f"this material and machine take ({why}); lower it or confirm it on the machine")
+                        plan["warnings"].append(w)
+                        plan["assumed"].append(w)
+                else:
+                    dflt = min(tool.flute_l * 0.9, tool.d) if kind == "adaptive" else 0.5 * tool.d
+                    prm["stepdown"] = min(dflt, lim)
+                    depth = {"mm": round(prm["stepdown"], 4), "provenance": "assumed", "limit_mm": round(lim, 3),
+                             "limit": why}
+            if kind in ("adaptive", "finish", "face", "contour") and fs["provenance"].get("feed") == "specified" \
+                    and fs.get("material_feed") and fs["feed"] > 1.5 * fs["material_feed"]:
+                plan["warnings"].append(f"operation {n} ({kind}, {tool.id}): the feed given, {fs['feed']:g} mm/min, is "
+                                        f"over 1.5 × the {fs['material_feed']:g} mm/min the speeds table gives for "
+                                        f"{o.get('material')}")
             res = paths.OPS[kind](job, tool, prm, fs)
             ev = res["events"]
             info = dict(res["info"])
             rec = {"n": n, "op": kind, "label": paths.LABELS[kind], "tool": tool.id, "T": tool.number,
-                   "feeds": fs, "info": info, "moves": len(ev)}
+                   "feeds": fs, "info": info, "moves": len(ev), **({"stepdown": depth} if depth else {})}
+            if info.get("tabs_dropped"):
+                plan["warnings"].append(f"operation {n} ({kind}): {info['tabs_dropped']}")
             if not ev:
                 rec["skipped"] = info.get("skipped", "nothing to cut")
                 ops_out.append(rec)
@@ -349,6 +418,15 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
     if len(plan["setups"]) > 1 and not any("earlier setup removed" in n for n in plan["notes"]):
         plan["notes"].append("each setup is planned and simulated from the blank as that side sees it: of what an "
                              "earlier setup removed, only holes drilled or bored through are carried into a later one")
+    from . import access
+    un = access.analyse(tri, [list(u) for u in ups], holes)
+    plan["unreached"] = un
+    if un["regions"]:
+        plan["warnings"].append(
+            f"{len(un['regions'])} feature(s) of the design no setup of this plan reaches ({un['area_mm2']:g} mm²): "
+            + "; ".join(access.text(g) for g in un["regions"][:6])
+            + (f". Add the setup(s) {', '.join(un['proposed_setups'])} (setups=[...])" if un["proposed_setups"] else "")
+            + ". The program does not make them, and its simulation is not a pass while they remain.")
     plan["assumed"] = sorted(set(plan["assumed"]))
     plan["choices"] = ["stepovers, stepdowns, allowances, the 3° helix and the peck rule are rules of thumb where not "
                        "given per operation; they shape the path, and the simulation measures the result"]
@@ -486,12 +564,20 @@ def simulate_setup(plan: dict, setup: dict, tri, gcode: str | None = None, diale
                     "seconds": round(ct["per_op"].get(n, 0.0), 3), **v})
     res["ops"] = per
     del res["cycle_time"]["per_op"]
+    trav = (plan.get("machine") or {}).get("travel")
+    if trav and len(segs["a"]):
+        allp = np.concatenate([segs["a"], segs["b"]])
+        span = allp.max(axis=0) - allp.min(axis=0)
+        over = [f"{'XYZ'[i]} {span[i]:.1f} mm (travel {trav[i]:g})" for i in range(3) if span[i] > float(trav[i]) + 1e-6]
+        res["travel"] = {"span_mm": [round(float(v), 3) for v in span], "machine_mm": list(trav)}
+        if over:
+            res["fails"].append("the program moves further than the machine travels: " + ", ".join(over))
     if gcode is not None:
         if out["gcode"]["problems"]:
             res["fails"].append(f"{len(out['gcode']['problems'])} thing(s) the controller would not accept: " + out["gcode"]["problems"][0])
         if not out["gcode"]["same_motion_as_plan"]:
             res["fails"].append("the file's motion is not the plan's: " + out["gcode"].get("difference", ""))
-        res["verdict"] = "fail" if res["fails"] else "pass"
+    res["verdict"] = "fail" if res["fails"] else "pass"
     arrays = {k: res.pop(k) for k in ("_left", "_over", "_domain", "_pen") if k in res}
     out.update(res)
     out["label"] = LABEL
@@ -583,13 +669,27 @@ def view(plan: dict, sims: list) -> dict:
     return out
 
 
-def summary_sim(sims: list) -> dict:
-    """The measurements of every setup in one place."""
-    fails = [f"setup {s['setup']}: {f}" for s in sims for f in s.get("fails", [])]
+def unreached_fails(plan: dict | None) -> list:
+    """The fail lines for the features no setup of the plan reaches (form/cam/access.py)."""
+    from . import access
+    un = (plan or {}).get("unreached") or {}
+    if not un.get("regions"):
+        return []
+    return [f"{len(un['regions'])} feature(s) not machined: no setup reaches them ("
+            + "; ".join(access.text(g) for g in un["regions"][:4]) + ")"
+            + (f"; add setup(s) {', '.join(un['proposed_setups'])}" if un.get("proposed_setups") else "")]
+
+
+def summary_sim(sims: list, plan: dict | None = None) -> dict:
+    """The measurements of every setup in one place; with the plan, what no setup reaches fails it too."""
+    fails = [f"setup {s['setup']}: {f}" for s in sims for f in s.get("fails", [])] + unreached_fails(plan)
     g = [s["gouge"]["max_mm"] for s in sims if s.get("gouge", {}).get("max_mm") is not None]
     return {"verdict": "fail" if fails else "pass", "fails": fails, "evidence": "simulated", "label": LABEL,
             "gouge_max_mm": max(g) if g else None,
             "leftover_mm3": round(sum(s["leftover"]["above_tolerance_mm3"] for s in sims), 3),
+            "unreached": [{k: g[k] for k in ("at", "area_mm2", "faces", "reached_by") if k in g} | (
+                {"hole": g["hole"]} if g.get("hole") else {}) for g in ((plan or {}).get("unreached") or {}).get("regions", [])],
+            "proposed_setups": ((plan or {}).get("unreached") or {}).get("proposed_setups", []),
             "leftover_max_mm": max((s["leftover"]["max_mm"] for s in sims), default=0.0),
             "left": any(s.get("left") for s in sims),
             "rapid_collisions": sum(s["rapid_collisions"] for s in sims),

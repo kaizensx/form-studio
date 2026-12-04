@@ -62,6 +62,16 @@
 - design_guide's core is a 5k quick start; the full contract (topic "contract") and FreeCAD files (topic "freecad") are their own topics. A brief now names at most two guides to read besides it: a lamp base read 61k characters of guides before its first build, now 26k.
 - A premium look is one pass when the person asks for it: one photo, one critique, one fix, the scores said. It was a mandatory loop of at least two critiques and three photos per pass.
 - Effort is raised by facts: a mesh attached, or a long request on a design whose source is complex. A one-line edit of a hinge no longer runs at high effort because of the word "hinge".
+### What a tool is given reaches the result
+
+- CNC: a feature no setup reaches is named, never passed. A block with a pocket on its underside and a hole through its side planned from +Z simulated as a pass with no leftover; the plan now lists every such feature (where, how big, a hole by its size and axis) under unreached with the setups that would reach it (proposed_setups, e.g. −Z and +X), and the simulation's verdict fails while one remains.
+- CNC: leftover fails the verdict (material beyond leftover_tolerance in a patch of three cells or more; one- and two-cell patches beside a wall are the grid's resolution and only reported). Square inside corners a round cutter cannot reach now read as what they are.
+- CNC: every option is read strictly. An unknown key in the options, the machine, the stock, a tool, an operation's parameters (step_down for stepdown), the per-operation feeds, or a feeds key that is not a tool id or an operation is refused with the accepted names; zero and origin take only their values (zero="part_top" put Z0 at the stock's underside).
+- CNC: the clearing stepdown is held to the material and the machine: half the diameter in steel (it ran at 6 mm with a 6 mm cutter), less in stainless, half again on a router (machine kind "router"; its feed is 0.6 × the table's, assumed). A deeper stepdown given is a warning that blocks a release; a feed given over 1.5 × the table's is a warning. machine.travel is checked against the program's moves.
+- CNC: tabs that do not fit a short outline are fitted as many as fit and said, never dropped silently.
+- Units: units and scale reach every path into a design: one file, files=[...], a project's reference and a zip of meshes (they were used on one file only). import_reference takes units and scale, keeps the mesh in millimetres and, with "auto", flags a part 0.08 across with the one question to ask. The mesh drawn beside a reconstructed design is scaled like the design.
+- Drawings: a DXF's $INSUNITS is read; an inch DXF becomes the same model as its millimetre twin.
+- Open in slicer keeps the orientation set for the design (print_orient, set_print_setup) instead of choosing again, writes the design's print overrides (set_print_setup, Make it lighter: they never reached the project file) and takes settings (layer, walls, top, bottom, infill, pattern, support, brim, seam, load_bearing) written as given and checked in the file; an unknown key is refused. A part is treated as load-bearing (4 walls, 40% gyroid) only when that is given or computed (a load check, a strength study), not because its name says "bracket". set_print_setup takes print_overrides and export_quality.
 
 ### Boards and their enclosures
 

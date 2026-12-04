@@ -77,6 +77,33 @@ def chipload_in(m: dict, d_mm: float) -> tuple[float | None, str]:
     return rows[0][1], f"the source's {rows[0][0]:g} in column"
 
 
+# Axial depth of cut for clearing, as a share of the cutter's diameter, by class of material. Rules of thumb for a
+# rigid machining centre (a full-diameter depth at a light radial cut is usual in aluminium and plastics; hard and
+# work-hardening alloys take about half); a router takes half of that again. Not from the cited table: stated in the
+# plan as the limit it used, and a stepdown given above it is a warning that blocks a release until lowered.
+AXIAL_SHARE = {"aluminum_wrought": 1.0, "aluminum_cast": 1.0, "brass": 1.0, "copper_alloy": 0.75, "polycarbonate": 1.0,
+               "acrylic": 1.0, "cast_iron_gray": 0.75, "steel_low_alloy": 0.5, "tool_steel": 0.4,
+               "steel_high_strength": 0.4, "stainless_austenitic": 0.4, "stainless_free_machining": 0.5,
+               "stainless_ph": 0.4}
+ROUTER_AXIAL = 0.5          # a router's share of the machining centre's depth (rule of thumb)
+ROUTER_FEED = 0.6           # and of its feed per tooth (rule of thumb)
+
+
+def axial_limit(tool, material_name: str | None, machine: dict, slot: bool = False) -> tuple[float, str]:
+    """The deepest stepdown (mm) this planner uses for clearing with `tool` in the material on the machine, and
+    why. slot: a full-width cut (a contour), half the depth of a light radial cut."""
+    m = material(material_name)
+    share = AXIAL_SHARE.get(m["id"], 0.5) if m else 0.5
+    why = [f"{share:g} × D for {m['label'] if m else 'a material with no row (taken as steel)'}"]
+    if (machine or {}).get("kind") == "router":
+        share *= ROUTER_AXIAL
+        why.append(f"× {ROUTER_AXIAL:g} on a router")
+    if slot:
+        share *= 0.5
+        why.append("× 0.5 in a full-width slot")
+    return share * tool.d, ", ".join(why) + " (rule of thumb)"
+
+
 def thinning(ae: float, d: float) -> float:
     """Radial chip thinning: with a radial cut ae under half the diameter the chip is thinner than the feed per
     tooth by sqrt(1 − (1 − 2·ae/D)²) (geometry of the cutter's arc), so the feed that keeps the chip load is the
@@ -122,6 +149,12 @@ def for_op(tool, material_name: str | None, machine: dict, given: dict | None = 
                     calc.append(f"× {k:.3f} for chip thinning at a radial cut of {ae:g} mm (geometry) = {feed:.0f} mm/min")
         else:
             assumed.append(f"feed: {how}")
+        if feed is not None and (machine or {}).get("kind") == "router":
+            feed *= ROUTER_FEED
+            prov["feed"] = "assumed"
+            calc.append(f"× {ROUTER_FEED:g} on a router (lighter than the machining centre the source is for) = {feed:.0f} mm/min")
+            assumed.append(f"feed: {ROUTER_FEED:g} × the source's chip load for a router, a rule of thumb")
+    computed_feed = feed
     if "rpm" in given:
         rpm, prov["rpm"] = float(given["rpm"]), "specified"
     if "feed" in given:
@@ -155,4 +188,5 @@ def for_op(tool, material_name: str | None, machine: dict, given: dict | None = 
     return {"rpm": round(rpm), "feed": round(feed, 1), "plunge": round(plunge, 1),
             "chipload_mm": round(cl_mm, 5) if cl_mm else None, "sfm": sfm, "provenance": prov,
             "source": source_text(src) if src else None, "material": m["id"] if m else None,
-            "calc": "; ".join(calc), "assumed": assumed}
+            "calc": "; ".join(calc), "assumed": assumed,
+            **({"material_feed": round(computed_feed, 1)} if computed_feed else {})}

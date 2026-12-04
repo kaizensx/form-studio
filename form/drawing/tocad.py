@@ -249,7 +249,7 @@ def dimensions(sh: dict) -> tuple[list, str | None, float | None]:
         p = check.parse(ln["s"])
         if p:
             p.update(read={"pdf": "pdf text", "svg": "svg text", "dxf": "dxf text"}[sh["format"]], box=ln["box"])
-            rows.append(p)
+            rows.append(SR.scale_row(p, float(sh.get("value_factor") or 1.0)))   # an inch DXF's numbers, in mm
     have = {(r["value"], r["kind"]) for r in rows}
     for r in sh.get("dimensions") or []:              # DXF DIMENSION entities, unless their text is already read
         if (r["value"], r["kind"]) not in have:
@@ -1150,7 +1150,8 @@ def convert(path: str, title: str | None = None, page: int = 1, out_dir: Path | 
                 out["why_not_built"] = str(e)
             return out
         return {"status": "unreadable", "reason": str(e), "hint": e.hint, "source_file": str(path)}
-    facts = {"format": sh["format"], "sheet_mm": [round(x, 2) for x in sh["size"]], "lines": len(sh["prims"])}
+    facts = {"format": sh["format"], "sheet_mm": [round(x, 2) for x in sh["size"]], "lines": len(sh["prims"]),
+             **({"units": sh["units"]} if sh.get("units") else {})}
     try:
         cl = clusters(sh)
         arr = arrange(cl, sh["lines"])

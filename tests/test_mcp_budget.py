@@ -202,6 +202,16 @@ class ThroughTheServer(unittest.TestCase):
         self.assertEqual(rec.call_count, 1)               # recorded once, by _run
 
 
+class TextContent(unittest.TestCase):
+    def test_a_list_of_text_stays_text_blocks(self):
+        # edit_design(look=False) returns [its JSON]: each string is a text block, never the JSON of a list of strings
+        with mock.patch.object(mcp_budget, "active", return_value=True):
+            out = mcp_budget.budget("edit_design", {}, ['{\n "head": 2,\n "changed": []\n}'])
+        self.assertEqual(len(out), 1)
+        self.assertIsInstance(out[0], str)
+        self.assertEqual(json.loads(out[0])["head"], 2)
+
+
 class Toolsets(unittest.TestCase):
     def build(self, toolset: str):
         with mock.patch.dict(os.environ, {"FORM_TOOLSET": toolset}):

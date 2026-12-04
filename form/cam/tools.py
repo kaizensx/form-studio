@@ -192,6 +192,10 @@ def _err(msg, hint=""):
     return StudioError(msg, hint)
 
 
+TOOL_KEYS = ("kind", "d", "flutes", "flute_l", "length", "corner_r", "angle", "tip_d", "shank_d", "holder_d",
+             "holder_l", "material", "id", "number", "provenance")
+
+
 def make(spec, number: int = 0, provenance: str = "specified") -> Tool:
     """A tool from what the person gave: a dict (kind, d, flutes, flute_l, length, corner_r, angle, tip_d, shank_d,
     holder_d, holder_l, material, id, number) or a short name ("6mm-flat", "3mm-ball", "6mm-bull-r1", "5mm-drill",
@@ -209,7 +213,9 @@ def make(spec, number: int = 0, provenance: str = "specified") -> Tool:
         if m.group(3):
             spec["corner_r" if spec["kind"] == "bull" else "angle"] = float(m.group(3))
         assumed = True
-    s = dict(spec)
+    from ..strict import strict_keys
+    s = strict_keys(spec, TOOL_KEYS, f"tool {spec.get('id') or spec.get('kind') or ''}".strip()
+                    if isinstance(spec, dict) else "tool")
     kind = str(s.get("kind", "")).lower()
     if kind not in KINDS:
         raise _err(f"Unknown tool kind “{s.get('kind')}”.", "Kinds: " + ", ".join(KINDS) + ".")

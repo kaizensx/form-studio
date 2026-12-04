@@ -366,8 +366,14 @@ def budget(name: str, args: dict, result: Any) -> Any:
 
 
 def _has_blocks(x) -> bool:
-    """A list that holds images or content blocks (a tool's mixed result), not data."""
-    return isinstance(x, list) and any(not isinstance(v, (dict, list, str, int, float, bool, type(None))) for v in x)
+    """A list that holds images or content blocks (a tool's mixed result), not data. A list of text alone is content
+    too (each string one text block: edit_design(look=False) returns [its JSON]); it is budgeted item by item, never
+    turned into the JSON of a list of strings."""
+    if not isinstance(x, list):
+        return False
+    if x and all(isinstance(v, str) for v in x):
+        return True
+    return any(not isinstance(v, (dict, list, str, int, float, bool, type(None))) for v in x)
 
 
 def _cap_text(text: str) -> str:

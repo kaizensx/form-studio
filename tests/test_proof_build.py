@@ -349,7 +349,9 @@ class Preflight(unittest.TestCase):
         self.assertEqual(rules, [("finish_order", "warn")])
         self.assertEqual(r["findings"][0]["features"], ["post", "holes"])
         parts_ = canon.lift(PLAIN)["source"].replace("@feature('Post', role='structure')", "@feature('Post', role='structure', parts=2)")
-        self.assertIn(("parts", "error"), self.rules(parts_)[1])
+        # solids follows the parts= of the features (a skeleton without parts= is one body): a later feature's
+        # parts= never refuses the design
+        self.assertNotIn(("parts", "error"), self.rules(parts_)[1])
         self.assertEqual(self.rules("def x(:\n")[1], [("syntax", "error")])
 
     def test_only_what_an_edit_introduces_blocks_it(self):
@@ -594,7 +596,9 @@ class OverMcp(unittest.TestCase):
         self.assertEqual(([x["feature"] for x in last["changed"]], last["reused"]), (["edges"], 3))
         steps = {s["tool"]: s for s in got["steps"] if not s["error"]}
         self.assertLess(steps["edit_design"]["input_chars"], 0.1 * steps["create_design"]["input_chars"])
-        self.assertTrue(next(s for s in got["steps"] if s["tool"] == "create_design")["error"])   # the trap brief
+        # the trap brief: code is never refused for its brief; it is built and the conflict is said with it
+        self.assertTrue(got["trap_build"]["built"])
+        self.assertIn("1.40 mm", got["trap_build"]["brief_conflicts"])
 
     def test_tools_refuse_before_the_kernel_and_read_one_feature(self):
         asyncio.run(self._tools())

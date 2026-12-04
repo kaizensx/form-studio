@@ -121,6 +121,34 @@ def _dxf_kind(e, doc) -> str:
     return _kind_from_stroke(lw / 100.0 if lw and lw > 0 else None, 0)
 
 
+# $INSUNITS: the drawing's units, to millimetres (AutoCAD's codes; 0 is "unitless", read as millimetres and said)
+INSUNITS = {0: (1.0, "unitless"), 1: (25.4, "in"), 2: (304.8, "ft"), 4: (1.0, "mm"), 5: (10.0, "cm"), 6: (1000.0, "m"),
+            8: (25.4e-6, "microinch"), 9: (0.0254, "mil"), 10: (914.4, "yd"), 13: (1e-3, "micron"),
+            14: (100.0, "dm")}
+
+
+def _to_mm(p: dict, f: float) -> dict:
+    q = dict(p)
+    for k in ("a", "b", "c"):
+        if k in q:
+            q[k] = (q[k][0] * f, q[k][1] * f)
+    if "r" in q:
+        q["r"] = q["r"] * f
+    return q
+
+
+def scale_row(r: dict, f: float) -> dict:
+    """A dimension row read in drawing units, in millimetres (lengths, diameters, radii and their limits)."""
+    if abs(f - 1.0) < 1e-15 or r.get("kind") not in ("linear", "diameter", "radius"):
+        return r
+    r = dict(r)
+    for k in ("value", "upper", "lower"):
+        if r.get(k) is not None:
+            r[k] = round(float(r[k]) * f, 6)
+    r["units_from"] = f"× {f:g} to mm"
+    return r
+
+
 def read_dxf(path: str) -> dict:
     import ezdxf
     from . import check
@@ -166,6 +194,18 @@ def read_dxf(path: str) -> dict:
             row = row or {"text": f"{v:g}", "value": round(v, 6), "kind": kind, "count": 1}
             row.update(read="dxf dimension")
             dims.append(row)
+    code = int(doc.header.get("$INSUNITS", 0) or 0)
+    f, uname = INSUNITS.get(code, (1.0, f"code {code}"))
+    units = {"insunits": code, "name": uname, "factor": f, "source": "$INSUNITS in the DXF header"}
+    if code not in INSUNITS:
+        units["note"] = f"$INSUNITS {code} is not a length unit Form Studio knows: read as millimetres"
+    elif code == 0:
+        units["note"] = "the DXF says no units ($INSUNITS 0): read as millimetres"
+    if abs(f - 1.0) > 1e-15:                         # everything in millimetres from here: an inch DXF reads as mm
+        prims = [_to_mm(q, f) for q in prims]
+        for ln in lines_:
+            ln["box"] = [round(v * f, 4) for v in ln["box"]]
+        dims = [scale_row(r, f) for r in dims]
     ext = [p for p in prims]
     if ext:
         boxes = np.array([bbox(p) for p in ext])
@@ -173,7 +213,7 @@ def read_dxf(path: str) -> dict:
     else:
         size = [0.0, 0.0]
     return {"format": "dxf", "size": size, "prims": prims, "words": [], "lines": lines_, "dimensions": dims,
-            "text_layer": True}
+            "text_layer": True, "units": units, "value_factor": f}
 
 
 # ── SVG ────────────────────────────────────────────────────────────────────

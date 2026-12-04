@@ -910,7 +910,8 @@ def make_handler(st: Studio):
                         raise StudioError(f"There is no reference part {', '.join(bad)} in this project.",
                                           "Import the meshes first (Brief > Import part).")
                     try:
-                        out = multipart.reconstruct_parts(st, [st.dir(pid) / "references" / f for f in files], **kw)
+                        out = multipart.reconstruct_parts(st, [st.dir(pid) / "references" / f for f in files],
+                                                          units=str(body.get("units") or "mm"), **kw)
                     finally:
                         with _RECON_LOCK:
                             _RECON_PROGRESS.pop(pid, None)

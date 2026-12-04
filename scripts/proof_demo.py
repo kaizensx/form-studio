@@ -107,9 +107,12 @@ async def run(out: dict) -> None:
             out["audit_trap"] = au
             out["brief_goal"] = brief["goal"]
             out["contract_trap"] = [x["text"] for x in b["contract"]["assertions"]]
-            refused = await call("create_design", {"name": "Bolted flange", "source": SOURCE, "plan": b["brief"],
-                                                   "run": False})
-            print("   building from it is refused:", str(refused).splitlines()[0][:110])
+            trap = await call("create_design", {"name": "Bolted flange", "source": SOURCE, "plan": b["brief"],
+                                                "purpose": "model", "run": False, "refine": "off"})
+            adv = (trap.get("staged_advice") or {}) if isinstance(trap, dict) else {}
+            out["trap_build"] = {"built": isinstance(trap, dict) and "project" in trap,
+                                 "brief_conflicts": adv.get("brief_conflicts", "")}
+            print("   built as written, with the conflict said:", (adv.get("brief_conflicts") or str(trap))[:110])
             print("2. The brief, corrected to the outside diameter the audit computed")
             brief["goal"] = brief["goal"].replace("Ø68", "Ø70")
             b = await call("design_brief", brief)

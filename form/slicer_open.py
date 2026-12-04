@@ -7,12 +7,16 @@
 
 What it does, in order:
 
-1. Orientation: the orientation finder's first choice (form/analysis.py, a computed ranking). A part of several
-   solids keeps the orientation set for each part (the plate plan).
+1. Orientation: the orientation set for the design (print_orient, set_print_setup or the app) is kept as it is;
+   only a design nobody oriented takes the orientation finder's first choice (form/analysis.py, a computed
+   ranking). A part of several solids keeps the orientation set for each part (the plate plan).
 2. Settings: layer height, walls, top and bottom layers, infill, supports, brim, seam, filament and the speed profile
    (which of the printer's own process presets to start from). Each decision says what it is, why, and how that is
-   known: "computed" (measured on the geometry or arithmetic from it) or "heuristic" (a rule of thumb applied to
-   computed inputs). Nothing is a physical result.
+   known: "computed" (measured on the geometry or arithmetic from it), "heuristic" (a rule of thumb applied to
+   computed inputs) or "specified" (given: the `settings` of the call, and the design's print overrides from
+   set_print_setup or "Make it lighter", which always win over a choice made here). A part is treated as
+   load-bearing only when that is given (settings load_bearing) or computed (a check that models a load, a strength
+   study with a result), never from words in its name. Nothing is a physical result.
 3. Starts from the slicer's own process preset for the printer at the chosen layer height and overrides only the keys
    decided here, and only keys that preset already has, with values from the slicer's own vocabulary. Numbers come
    from the printer's presets (layer heights) or are counts and percentages the slicer accepts.
@@ -74,6 +78,10 @@ WORDS = {
     "bbl": {"tree": "tree(auto)", "normal": "normal(auto)", "back": "back", "outer": "outer_only"},
     "prusa": {"tree": "organic", "normal": "grid", "back": "rear", "outer": "outer_only"},
 }
+
+SETTINGS_KEYS = ("layer", "walls", "top", "bottom", "infill", "pattern", "support", "brim", "seam", "load_bearing")
+SEAMS = ("back", "nearest", "aligned", "random")
+SUPPORTS = ("off", "normal", "tree")
 
 LOAD_WORDS = re.compile(r"\b(loads?|weight|heavy|holds?|holding|bears?|bearing|brackets?|hooks?|hang(s|er|ing)?|mounts?|"
                         r"clamps?|strong|strength|shel(f|ves)|structural|tension|torque|lever|handle)\b", re.I)
@@ -180,7 +188,8 @@ def choose(i: dict) -> dict:
             "computed", walls != walls_pre)
     else:
         walls = max(walls_pre, 2)
-        add("walls", "Walls", str(walls), "no stated load: the preset's walls are enough", "heuristic", walls != walls_pre)
+        add("walls", "Walls", str(walls), "no load given or computed: the preset's walls are enough"
+            + (f" ({load['hint']})" if load.get("hint") else ""), "heuristic", walls != walls_pre)
     if walls != walls_pre:
         want["walls"] = walls
 
@@ -246,8 +255,8 @@ def choose(i: dict) -> dict:
 
     # seam
     if cos.get("is"):
-        want["seam"] = "back"
-        add("seam", "Seam", "back", f"a part people look at ({cos.get('why')}): the seam goes to the back", "heuristic", True)
+        add("seam", "Seam", _s(pre.get("seam")) or "the preset's", f"the preset's seam stays ({cos.get('why')} suggests "
+            "a part people look at: give settings seam=\"back\" to hide it)", "heuristic", False)
     else:
         add("seam", "Seam", _s(pre.get("seam")) or "the preset's", "a functional part: the preset's seam stays", "heuristic", False)
     return {"want": want, "decisions": out}
@@ -292,11 +301,13 @@ def overrides(kind: str, want: dict, data: dict) -> tuple[dict, list]:
             put("support_style", words[v])
         elif setting == "brim":
             if fam == "bbl" or "brim_type" in data:
-                put("brim", words["outer"])
+                put("brim", words["outer"] if v else "no_brim")
+            elif not v:
+                put("brim_width", "0")
         elif setting == "brim_width":
             put("brim_width", f"{v:g}")
         elif setting == "seam":
-            put("seam", words[v])
+            put("seam", words.get(v, v))
     # nothing that equals the preset already
     out = {k: v for k, v in out.items() if _s(v) != _s(data.get(k))}
     return out, skipped
@@ -411,15 +422,33 @@ def _thin_wall(checks: dict | None):
     return None
 
 
-def _load(st, p, checks) -> dict:
+def _load(st, p, checks, given: bool | None = None) -> dict:
+    """Whether the part bears a load, from what is given or computed only: settings load_bearing, a check that
+    models a load, a strength study with a result (its recommendation: the walls and infill of a loaded part). A word
+    in the name ("bracket", "hook") is a hint the decision mentions, never a reason to change the settings."""
+    if given is not None:
+        return {"bearing": bool(given), "why": "given (settings load_bearing)", "evidence": "specified"}
     for c in (checks or {}).get("checks", []):
         if c.get("evidence") == "model" and LOAD_CHECKS.search(str(c.get("label") or "")):
-            return {"bearing": True, "why": f"its “{c['label']}” check models a load"}
-    text = " ".join([p.get("name") or "", (p.get("brief") or {}).get("text") or "", st.rid(p)])
-    m = LOAD_WORDS.search(text.replace("_", " "))
-    if m:
-        return {"bearing": True, "why": f"“{m.group(0)}” in the design's name or brief"}
-    return {"bearing": False, "why": ""}
+            return {"bearing": True, "why": f"its “{c['label']}” check models a load", "evidence": "computed"}
+    try:
+        from .fea import study as fea_study
+        for d in fea_study.definitions(p):
+            if d.get("kind", "static") != "static":
+                continue
+            r = (fea_study.result(st, p, d["id"], stale_ok=False) or {}).get("result") or {}
+            if r.get("converged"):
+                sf = r.get("safety_factor")
+                return {"bearing": True, "evidence": "computed",
+                        "why": f"the strength study “{d.get('name') or d['id']}” loads it"
+                               + (f" (safety factor {sf:.3g}, computed)" if isinstance(sf, (int, float)) else "")
+                               + ": its recommendation is the walls and infill of a loaded part"}
+    except Exception:                                   # noqa: BLE001 - no study, or one that cannot be read: no load
+        pass
+    text = " ".join([p.get("name") or "", (p.get("brief") or {}).get("text") or ""]).replace("_", " ")
+    m = LOAD_WORDS.search(text)
+    return {"bearing": False, "why": "", **({"hint": f"“{m.group(0)}” in the name or brief suggests a load: give "
+                                                      "settings load_bearing=true, or run a strength study"} if m else {})}
 
 
 def _cosmetic(st, p) -> dict:
@@ -443,7 +472,8 @@ def _printer(st, p, printer: str | None) -> dict:
             if pick:
                 fil, src = pick, f"the {filaments.MATERIALS[mat]['label']} set for this design"
         return {"kind": kind, "machine": machine, "filament": fil, "filament_source": src, "default_process": c["process"]}
-    s = st.slicer_info(p=p)
+    # the printer's own presets as it ships them: the design's print overrides are written by plan() as given
+    s = st.slicer_info(p={k: v for k, v in p.items() if k != "print_overrides"})
     if not s.get("available"):
         raise _err(s.get("reason") or "No slicer is set up.", "Install a slicer (Settings › Modules) and choose a printer (Settings › Printing).")
     pr = s["presets"]
@@ -478,10 +508,102 @@ def base_process(st, kind: str, machine: str, layer_target: float, load: bool, n
     return pick, best_h, heights
 
 
+def clean_settings(settings: dict | None) -> dict:
+    """The print settings given for this call, read strictly (form/strict.py): layer (mm), walls, top, bottom
+    (counts), infill (%), pattern (the slicer's word: gyroid, grid, ...), support ("off", "normal", "tree"), brim (mm
+    outside; 0 for none), seam ("back", "nearest", "aligned", "random"), load_bearing (true or false)."""
+    from .strict import strict_choice, strict_keys, strict_positive
+    s = strict_keys(settings, SETTINGS_KEYS, "settings")
+    out: dict = {}
+    for k, v in s.items():
+        if v is None or v == "":
+            continue
+        if k == "layer":
+            out[k] = strict_positive(v, "settings.layer")
+            if not 0.04 <= out[k] <= 0.6:
+                raise _err(f"settings.layer {v} is out of range.", "A layer height in mm, 0.04 to 0.6.", 400)
+        elif k in ("walls", "top", "bottom"):
+            n = strict_positive(v, f"settings.{k}", allow_zero=k != "walls")
+            if n != int(n) or n > 50:
+                raise _err(f"settings.{k} {v} is not a count.", "A whole number of layers or walls.", 400)
+            out[k] = int(n)
+        elif k == "infill":
+            out[k] = strict_positive(v, "settings.infill", allow_zero=True)
+            if out[k] > 100:
+                raise _err("settings.infill is a percentage, 0 to 100.", "", 400)
+        elif k == "pattern":
+            allowed = sorted(ENUMS["bbl"]["pattern"] | ENUMS["prusa"]["pattern"])
+            out[k] = strict_choice(str(v).strip().lower(), allowed, "settings.pattern")
+        elif k == "support":
+            out[k] = "off" if v is False else "normal" if v is True else strict_choice(str(v).lower(), SUPPORTS, "settings.support")
+        elif k == "brim":
+            out[k] = 0.0 if v is False else strict_positive(v, "settings.brim (mm outside; 0 for none)", allow_zero=True)
+        elif k == "seam":
+            out[k] = strict_choice(str(v).strip().lower(), SEAMS, "settings.seam")
+        elif k == "load_bearing":
+            if not isinstance(v, bool):
+                raise _err("settings.load_bearing is true or false.", "", 400)
+            out[k] = v
+    return out
+
+
+def apply_given(d: dict, given: dict, source: dict) -> None:
+    """Write the given settings over the choices (they always win), each decision then `specified`."""
+    want = d["want"]
+    labels = {"layer": "Layer height", "walls": "Walls", "top": "Top layers", "bottom": "Bottom layers",
+              "infill": "Infill", "pattern": "Infill", "support": "Supports", "brim": "Brim", "seam": "Seam"}
+    shown = {}
+    for k, v in given.items():
+        if k == "load_bearing":
+            continue
+        if k == "support":
+            want["support"] = v != "off"
+            if v != "off":
+                want["support_style"] = v
+            else:
+                want.pop("support_style", None)
+            shown[k] = "off" if v == "off" else f"on, {v}"
+        elif k == "brim":
+            want["brim"] = v > 0
+            if v > 0:
+                want["brim_width"] = v
+            else:
+                want.pop("brim_width", None)
+            shown[k] = f"{v:g} mm outside" if v > 0 else "none"
+        else:
+            want[k] = v
+            shown[k] = (f"{v:g} mm" if k == "layer" else f"{v:g}%" if k == "infill" else str(v))
+    for k, txt in shown.items():
+        dec_id = "infill" if k == "pattern" else k
+        why = f"given ({source.get(k, 'settings')})"
+        for x in d["decisions"]:
+            if x["id"] == dec_id:
+                x.update(value=(f"{x['value']}, {txt}" if k == "pattern" and "infill" in given else txt), why=why,
+                         evidence="specified", changed=True)
+                break
+        else:
+            d["decisions"].append({"id": dec_id, "label": labels[k], "value": txt, "why": why, "evidence": "specified",
+                                   "changed": True})
+
+
 def _orientation(st, p) -> dict:
-    """The orientation to print in: the orientation finder's first choice that fits (computed ranking)."""
+    """The orientation to print in: the one set for the design (print_orient, set_print_setup or the app: a
+    decision of kind "orientation") is kept; a design nobody oriented takes the orientation finder's first choice
+    that fits (computed ranking)."""
     from . import analysis
     r = analysis.orientations(st, p)
+    set_by = next((x for x in reversed(p.get("decisions") or []) if x.get("kind") == "orientation"), None)
+    if set_by is not None:
+        cur = next((c for c in r["candidates"] if c.get("current")), None)
+        row = {k: cur[k] for k in ("height_mm", "footprint_mm", "contact_mm2", "steep_mm2", "ceiling_mm2", "support_mm3")} \
+            if cur else None
+        best = r["candidates"][0] if r["candidates"] else None
+        why = f"set for this design ({set_by.get('text', '').rstrip('.')}): kept as it is"
+        if best is not None and cur is not None and cur is not best and best.get("score") is not None:
+            why += (f"; the orientation finder ranks “{best.get('label') or analysis.orientation_label(best['id'])}” "
+                    f"first (score {best['score']:.2f} against {cur['score']:.2f})")
+        return {"id": p["orientation"], "label": analysis.orientation_label(p["orientation"]), "why": why,
+                "evidence": "specified", "changed": False, **({"row": row} if row else {})}
     cands = [c for c in r["candidates"] if c.get("fits")] or r["candidates"]
     best = cands[0]
     cur = next((c for c in r["candidates"] if c.get("current")), None)
@@ -495,8 +617,10 @@ def _orientation(st, p) -> dict:
             "row": {k: best[k] for k in ("height_mm", "footprint_mm", "contact_mm2", "steep_mm2", "ceiling_mm2", "support_mm3")}}
 
 
-def plan(st, p, printer: str | None = None, *, _orient: dict | None = None, _stl: Path | None = None) -> dict:
-    """Decide everything without slicing: printer, orientation, inputs, decisions, the process preset, the overrides."""
+def plan(st, p, printer: str | None = None, *, _orient: dict | None = None, _stl: Path | None = None,
+         settings: dict | None = None) -> dict:
+    """Decide everything without slicing: printer, orientation, inputs, decisions, the process preset, the overrides.
+    settings (clean_settings) and the design's print_overrides (infill, walls, layer) are written as given."""
     from . import capabilities, filaments, printers, purpose
     if not capabilities.has(st.cfg, "print"):
         raise _err("3D printing is off.", "Turn it on in Settings (Set up for › 3D printing).")
@@ -510,7 +634,12 @@ def plan(st, p, printer: str | None = None, *, _orient: dict | None = None, _stl
     pr = _printer(st, p, printer)
     multi = getattr(st.recipe(p), "solids", 1) > 1
     checks = st.read(p, "checks", keys["checks"])
-    load, cos = _load(st, p, checks), _cosmetic(st, p)
+    given = clean_settings(settings)
+    po = {k: v for k, v in (p.get("print_overrides") or {}).items() if k in ("infill", "walls", "layer")}
+    source = {k: "the design's print settings (set_print_setup, Make it lighter)" for k in po}
+    source.update({k: "settings of this call" for k in given})
+    given = {**{k: (int(v) if k == "walls" else float(v)) for k, v in po.items()}, **given}
+    load, cos = _load(st, p, checks, given.get("load_bearing")), _cosmetic(st, p)
     mat_key = filaments.stated(p) or filaments.material_of_preset(pr["filament"])
     mat = dict(filaments.info(mat_key), key=mat_key) if mat_key else None
     orient = _orient if _orient is not None else (None if multi else _orientation(st, p))
@@ -532,8 +661,8 @@ def plan(st, p, printer: str | None = None, *, _orient: dict | None = None, _stl
               "material": mat and {"key": mat["key"], "warp": mat.get("warp"), "flexible": mat.get("flexible", False)},
               "orientation": orient and {k: v for k, v in orient.items() if k != "row"}}
     first = choose(dict(inputs, layer_options=[]))          # the layer height it would like, before the presets
-    proc, proc_h, heights = base_process(st, pr["kind"], pr["machine"], first["want"]["layer"], load["bearing"], nozzle,
-                                         pr["default_process"])
+    proc, proc_h, heights = base_process(st, pr["kind"], pr["machine"], given.get("layer", first["want"]["layer"]),
+                                         load["bearing"], nozzle, pr["default_process"])
     choice = {"kind": pr["kind"], "machine": pr["machine"], "process": proc, "filament": pr["filament"]}
     res = printers.resolve(st.cfg, choice)
     if not res.get("available"):
@@ -542,6 +671,7 @@ def plan(st, p, printer: str | None = None, *, _orient: dict | None = None, _stl
     inputs["layer_options"] = heights
     inputs["preset"] = preset_summary(pr["kind"], data)
     d = choose(inputs)
+    apply_given(d, given, source)
     changes, skipped = overrides(pr["kind"], d["want"], data)
     d["decisions"].append({"id": "filament", "label": "Filament", "value": pr["filament"],
                            "why": f"set by {pr['filament_source']}" + (f"; read as {mat['label']}" if mat else ""),
@@ -556,7 +686,7 @@ def plan(st, p, printer: str | None = None, *, _orient: dict | None = None, _stl
             x["why"] += f" (over the preset's {proc_h:g} mm)"
     return {"printer": pr, "choice": choice, "resolved": res, "inputs": inputs, "decisions": d["decisions"],
             "want": d["want"], "changes": changes, "skipped": skipped, "multi": multi, "orientation": orient,
-            "keys": keys, "exports": ex}
+            "keys": keys, "exports": ex, "given": given}
 
 
 def _with_changes(res: dict, changes: dict) -> dict:
@@ -622,7 +752,7 @@ def _plate_names(plan: dict) -> dict:
     return {x["n"]: [q["label"] for q in x["parts"]] for x in plan["plates"]}
 
 
-def run(st, p, printer: str | None = None, open_app: bool = True, copies: int = 1) -> dict:
+def run(st, p, printer: str | None = None, open_app: bool = True, copies: int = 1, settings: dict | None = None) -> dict:
     """Choose, slice for real, write and check the project 3MF, and open it in the slicer. See the module docstring.
 
     Parts that do not fit one plate (a design of several parts, or `copies` of it) are packed onto as many plates as
@@ -651,7 +781,7 @@ def run(st, p, printer: str | None = None, open_app: bool = True, copies: int = 
     ex_dir = st.apath(p, "exports", keys["exports"])
     whole = _plates(st, p, ex_dir, ex, orient, keys, work)[0] if not multi else ex_dir / ex["files"]["stl"]["name"]
     parts = _part_rows(st, p, multi, whole, work)
-    pl = plan(st, p, printer, _orient=orient, _stl=Path(parts[0]["stl"]) if multi else whole)
+    pl = plan(st, p, printer, _orient=orient, _stl=Path(parts[0]["stl"]) if multi else whole, settings=settings)
     res = _with_changes(pl["resolved"], pl["changes"])
     layout = _layout(st, p, res, parts, copies)
     bed = layout["bed_mm"]
@@ -750,6 +880,12 @@ def run(st, p, printer: str | None = None, open_app: bool = True, copies: int = 
     if not ok:
         result["warning"] = (result.get("warning", "") + " Some settings were not found in the project file: "
                              "see plates[].verified.").strip()
+    lost = [s for s in pl["skipped"] if s["setting"] in pl["given"] or (s["setting"] == "support_style" and "support" in pl["given"])
+            or (s["setting"] == "brim_width" and "brim" in pl["given"])]
+    if lost:
+        result["given_not_written"] = lost
+        result["warning"] = (result.get("warning", "") + " Given settings this slicer's preset has no key or value for "
+                             "(not in the project): " + ", ".join(f"{s['setting']} ({s['why']})" for s in lost) + ".").strip()
     if len(projects) > 1:
         result["other_plates"] = (f"{label} takes one plate per project: each plate is its own project, and each opens "
                                   "in its own window." + (" Every plate is also in one 3MF for PrusaSlicer 2.9 or later: "

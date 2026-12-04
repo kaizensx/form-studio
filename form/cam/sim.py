@@ -34,7 +34,8 @@ import numpy as np
 
 from .motion import FEED, RAPID
 
-VERSION = 1
+VERSION = 2
+LEFTOVER_MIN_CELLS = 3     # a leftover patch smaller than this many cells is the grid's resolution, not a fail
 EPS = 1e-6
 
 
@@ -407,6 +408,21 @@ def simulate(segs: dict, tools: dict, stock: Stock, target: np.ndarray, samples=
         fails.append(f"{out['holder_collisions']} move(s) where the shank or holder meets stock")
     if below > through + 1e-6:
         fails.append(f"cuts {below:g} mm below the stock's underside (allowed {through:g})")
+    # leftover fails the verdict. A patch of one or two cells is at the grid's own resolution beside a wall (the
+    # method above says what a cell cannot see): reported, not failed; three cells or more is material left.
+    from scipy import ndimage
+    lab, nlab = ndimage.label(lmask)
+    real = np.zeros_like(lmask)
+    if nlab:
+        sizes = ndimage.sum(lmask, lab, index=np.arange(1, nlab + 1))
+        big = np.nonzero(sizes >= LEFTOVER_MIN_CELLS)[0] + 1
+        real = np.isin(lab, big)
+        out["leftover"]["grid_cells_ignored"] = int(lmask.sum() - real.sum())
+    if real.any():
+        fails.append(f"leftover: {float(left[real].sum()) * stock.c ** 2:.3g} mm³ of material above the part beyond "
+                     f"the {leftover_tol:g} mm tolerance, up to {float(left[real].max()):.4g} mm, in "
+                     f"{int(len(np.unique(lab[real])))} place(s): the part is not cut to size there (a smaller or "
+                     "other tool, or leftover_tolerance if it is meant)")
     if missing:
         fails.append("moves with a tool the plan does not have: T" + ", T".join(str(t) for t in sorted(missing)))
     out["verdict"] = "fail" if fails else "pass"

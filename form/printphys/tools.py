@@ -24,6 +24,9 @@ def _printing(st, p: dict) -> None:
 
 def orient_call(st, project: str, cosmetic=None, study: str = "", load_direction=None, weights=None, level: int = 2,
                 calibrate="auto", verify: int = 0, critical_deg=None, pick: str = "", top: int = 8, free: bool = False) -> dict:
+    if weights:                                   # read strictly before the project is opened
+        from ..strict import strict_keys
+        strict_keys(weights, orient_mod.OBJECTIVES, "print_orient weights")
     p = st.load(project)
     _printing(st, p)
     if pick:

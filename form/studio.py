@@ -2984,7 +2984,8 @@ class Studio:
     def _refs_fp(self, p: dict) -> str:
         return H(sorted((r["file"], r.get("sha256")) for r in self.references(p)))
 
-    def _import_zip(self, p: dict, src: Path | None, name: str | None, data: bytes | None) -> dict:
+    def _import_zip(self, p: dict, src: Path | None, name: str | None, data: bytes | None, units: str = "auto",
+                    scale: float = 1.0) -> dict:
         """Every 3D part in a zip as a reference of its own (form/formats.py unpacks it safely). Returns the first
         part's record with {"archive": {"imported", "skipped"}}."""
         import tempfile
@@ -3009,7 +3010,7 @@ class Studio:
                     skipped.append({"name": f["name"], "why": f"a {f['kind']}, not a 3D part"})
                     continue
                 try:
-                    recs.append(self.import_reference(p, Path(f["path"]), Path(f["name"]).name))
+                    recs.append(self.import_reference(p, Path(f["path"]), Path(f["name"]).name, units=units, scale=scale))
                 except StudioError as e:
                     skipped.append({"name": f["name"], "why": str(e)[:200]})
         if not recs:
@@ -3031,15 +3032,47 @@ class Studio:
                 cache[rid] = False
         return cache[rid]
 
-    def import_reference(self, p: dict, src: Path, name: str | None = None, data: bytes | None = None) -> dict:
+    def import_reference(self, p: dict, src: Path, name: str | None = None, data: bytes | None = None,
+                         units: str = "auto", scale: float = 1.0) -> dict:
         """Copy a STEP or STL into the project's references, measure it in the kernel, keep a display mesh.
 
         The part is drawn as a blueprint companion in its own coordinates (the design's frame), and a design can
         read it with self.reference(name). Re-importing the same name replaces the file.
+
+        units ("auto", "mm", "cm", "m", "in") and scale say what a mesh's numbers are: a mesh given in other units is
+        kept as an STL in millimetres (STEP, IGES and BREP state their own units: refused there). With "auto", a
+        mesh whose size makes no sense in millimetres (0.08 across) is imported as it is, with units_check carrying
+        the warning and the one question to ask before designing around it.
         """
         from . import formats
+        from .recon import project as recon_project
+        factor = recon_project.units_factor(units, scale)
         if (Path(name or "").suffix.lower() == ".zip" or (src and src.suffix.lower() == ".zip")):
-            return self._import_zip(p, src, name, data)
+            return self._import_zip(p, src, name, data, units=units, scale=scale)
+        if abs(factor - 1.0) > 1e-12:
+            from .recon.mesh import FORMATS as MESH_FORMATS
+            suffix = Path(name or "").suffix.lower() or (src.suffix.lower() if src else "")
+            if suffix not in MESH_FORMATS:
+                raise StudioError(f"units/scale apply to meshes; {suffix or 'this file'} states its own units.",
+                                  "Import STEP, IGES or BREP without units or scale.")
+            import tempfile
+            with tempfile.TemporaryDirectory(prefix="ref-units-", dir=self.root) as tmp:
+                srcf = src
+                if data is not None:
+                    srcf = Path(tmp) / ("in" + suffix)
+                    srcf.write_bytes(data)
+                try:
+                    out = recon_project.scaled_copy(srcf, factor, Path(tmp) / "scaled")
+                except (ValueError, OSError) as e:
+                    raise StudioError(f"Could not read {Path(name or srcf).name} as a mesh to scale: {e}",
+                                      "Export it as STL, OBJ or 3MF, or import it without units.") from None
+                data = out.read_bytes()
+            stem = Path(name).stem if name else (src.stem if src else "part")
+            name, src = stem + ".stl", None
+            rec = self.import_reference(p, Path(name), name, data=data)
+            rec["units_check"] = {"units": units, "factor": factor, "source": "the call",
+                                  "note": f"the mesh's numbers × {factor:g} = millimetres; kept as an STL in mm"}
+            return rec
         if name and src and Path(name).suffix.lower() not in REF_FORMATS and src.suffix.lower() in REF_FORMATS:
             name += src.suffix.lower()          # a label ("Original base") for a .stl: keep the file's format
         asked = name or src.name
@@ -3087,6 +3120,11 @@ class Studio:
                "triangles": info.get("triangles_in_file", info.get("triangles")), "evidence": "computed",
                "imported_from": origin, **({"renamed_from": renamed} if renamed else {}),
                **({"surface_from_points": info["pointcloud"]} if info.get("pointcloud") else {}), **({"drawn": info["drawn"]} if info.get("drawn") else {})}
+        if rec["format"] not in ("step", "stp", "iges", "igs", "brep") and info.get("bbox"):
+            uc = recon_project.units_check(target, "auto", 1.0, size=[b - a for a, b in zip(*info["bbox"])])
+            if not uc.get("plausible", True):
+                rec["units_check"] = {k: uc[k] for k in ("units", "source", "plausible", "likely", "why", "ask", "size_mm")
+                                      if k in uc}
         with self.lock(p["id"]):
             p = self.load(p["id"])
             refs = [r for r in p["brief"]["references"] if not (r.get("kind") == "part" and r["file"] == name)]

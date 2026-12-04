@@ -20,7 +20,10 @@ coupons and the selected slicer profile win.
 3. Orientation. `suggest_orientation()` ranks the ways the part can lie on the plate; `print_orient()` searches every
    direction over support, time, strength, surface and tip-over and returns the Pareto front (`pick=` writes the
    choice, `verify=N` slices the best). Choose for the load path first (no small layer-bonded root in peel under
-   sustained load), then visible faces and removable supports. `set_print_setup(orientation=...)` applies one.
+   sustained load), then visible faces and removable supports. `set_print_setup(orientation=...)` applies one, and
+   `open_in_slicer()` keeps it. Print settings you decide go in as given: `set_print_setup(print_overrides=
+   {infill, walls, layer})` for every slice, or `open_in_slicer(settings={layer, walls, infill, pattern, support,
+   brim, seam, load_bearing})`; a part is load-bearing there only when you say so or a strength study loads it.
 4. Walls: with a 0.4 mm nozzle start at 1.2–1.6 mm for low load and check the slice gives continuous perimeters
    (`min_wall_mm` in checks; `analyze(map="thickness")` shows where). Overhangs: 45° from vertical is a heuristic,
    not a limit; prefer chamfers and 45° ceilings. No sealed cavities that need support. Keep fit-critical features

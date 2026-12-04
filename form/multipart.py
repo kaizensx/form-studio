@@ -210,13 +210,17 @@ def interior_point(path: Path, depth: float = 0.02) -> list[float] | None:
 
 def reconstruct_parts(st, srcs: list, name: str | None = None, tolerance: float = 0.02, layer: int = 2,
                       purpose: str | None = None, budget_s: float = 240.0, on_progress=None,
-                      labels: list[str] | None = None) -> dict:
+                      labels: list[str] | None = None, units: str = "auto", scale: float = 1.0,
+                      route: str = "auto") -> dict:
     """Several meshes of one product as ONE design with one part per mesh, in the positions the files give.
 
     Each mesh is reconstructed exactly as `reconstruct` does it for one (the kernel's "reconstruct" op, form/recon).
     A part whose Layer 2 feature tree verifies keeps its parameters; the others keep their verified solid (Layer 1 or
     0) as a reference the part's code reads. A part that cannot be reconstructed at all is reported in "failed" and
     the others go on. Every mesh is imported as a reference part, for comparison in the viewport.
+    units and scale apply to every mesh, as for one (a part whose size makes no sense in millimetres with units
+    "auto" refuses the whole call with the one question to ask); route is "auto" or "parametric" (each part is
+    reconstructed parametrically; the organic routes take one mesh at a time).
     Returns {"project", "name", "parts": [{"id", "label", "from", "summary"}], "failed", "folder"}."""
     from .recon import project as recon
     from .recon.mesh import FORMATS
@@ -236,6 +240,20 @@ def reconstruct_parts(st, srcs: list, name: str | None = None, tolerance: float 
         raise StudioError("The tolerance must be between 0.0005 and 5 mm.")
     if int(layer) not in (0, 1, 2):
         raise StudioError("The layer must be 0, 1 or 2.")
+    from .strict import strict_choice
+    if route not in ("auto", "parametric"):
+        strict_choice(route, ("auto", "parametric"), "route for several meshes (surface and mesh bodies take one "
+                      "mesh per call)")
+    factor = recon.units_factor(units, scale)
+    checks = []
+    for s in paths:
+        u = recon.units_check(s, units, scale)
+        if u.get("ask"):
+            raise StudioError(u["ask"]["question"],
+                              "Put this one question to the person (ask_user, choices: " + ", ".join(u["ask"]["choices"])
+                              + "), then call reconstruct again with files=[...] and units=\"m\" (or \"cm\", "
+                              "\"in\"; \"mm\" when they confirm millimetres).", next="ask_units", ask=u["ask"])
+        checks.append(u)
     labels = list(labels or [])
     names = [(labels[i] if i < len(labels) and labels[i] else re.sub(r"^[0-9a-f]{6}-", "", s.stem)).strip()
              for i, s in enumerate(paths)]
@@ -264,8 +282,9 @@ def reconstruct_parts(st, srcs: list, name: str | None = None, tolerance: float 
             sub = work / q["id"]
             sub.mkdir()
             try:
+                mesh_in = recon.scaled_copy(q["src"], factor, work / "scaled" / q["id"])
                 rep = st._k("reconstruct", timeout=float(budget_s) * 1.5 + 120, on_progress=prog,
-                            path=str(q["src"].resolve()), out_dir=str(sub), name=q["id"], tolerance=float(tolerance),
+                            path=str(Path(mesh_in).resolve()), out_dir=str(sub), name=q["id"], tolerance=float(tolerance),
                             layer=int(layer), budget_s=float(budget_s))
             except StudioError as e:
                 failed.append({"part": q["id"], "label": q["label"], "from": q["src"].name, "error": str(e)})
@@ -284,7 +303,7 @@ def reconstruct_parts(st, srcs: list, name: str | None = None, tolerance: float 
                                             summary=f"Part {q['label']} of {title}, reconstructed from {q['src'].name}.")
                 refs = [sub / res["step"]]
             built.append({**q, "code": code, "refs": refs, "summary": summ, "rep": rep, "dir": sub,
-                          "point": interior_point(q["src"])})
+                          "point": interior_point(mesh_in)})
             st.activity(None, "reconstruct", f"{q['label']}: {res.get('editable_pct') or 0:g}% editable, "
                         f"{res['hausdorff_mm']:.3g} mm from the mesh (Layer {res['layer']}, computed)", by="engine",
                         part=q["id"])
@@ -328,7 +347,7 @@ def reconstruct_parts(st, srcs: list, name: str | None = None, tolerance: float 
                     shutil.copyfile(f, dest / f.name)
                     files.append(f.name)
             try:
-                st.import_reference(p, b["src"], b["src"].name)
+                st.import_reference(p, b["src"], b["src"].name, units=units, scale=scale)
             except StudioError:
                 pass
             out_parts.append({"id": b["id"], "label": b["label"], "from": b["src"].name, "summary": b["summary"],
@@ -342,6 +361,9 @@ def reconstruct_parts(st, srcs: list, name: str | None = None, tolerance: float 
             st.save(p)
         st.activity(p["id"], "reconstruct", brief[:400], by="engine")
         return {"project": p["id"], "name": p["name"], "parts": out_parts, "failed": failed, "folder": str(keep),
+                "units": {"given": units, "factor": factor, "parts": [
+                    {"from": q["src"].name, "size_mm": u["size_mm"], **({"warning": u["warning"]} if u.get("warning") else {})}
+                    for q, u in zip(plan, checks)]},
                 "seconds": round(time.time() - t0, 1)}
     finally:
         shutil.rmtree(work, ignore_errors=True)

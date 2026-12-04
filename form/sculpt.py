@@ -282,10 +282,9 @@ def make(st, src, name: str | None = None, route: str = "mesh_body", tolerance: 
                 continue                                 # the body is already a reference part of the design
             shutil.copyfile(f, keep / f.name)
             files.append(f.name)
-        try:                                             # the file itself, drawn in blueprint for comparison
-            if abs(float(scale) - 1.0) < 1e-12:
-                st.import_reference(p, src)
-        except StudioError:
+        try:                                             # the file itself, drawn in blueprint for comparison, in mm
+            st.import_reference(p, src, scale=float(scale))
+        except (StudioError, ValueError, OSError):
             pass
         with st.lock(p["id"]):
             p = st.load(p["id"])

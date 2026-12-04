@@ -37,9 +37,13 @@ CNC (3-axis unless the person has more)
     cam_plan(project, tools=["6mm-flat", "4.5mm-drill"], material="aluminum")
       operations from the shape, speeds and feeds from a cited table; "assumed" lists what has no source (drill
       feeds, plunge rates, a tool's stick-out, the machine's limits). Each assumed item blocks a release.
+      machine={kind: "router"|"vmc", travel: [x, y, z]} sets the class of feeds and depths and the envelope; the
+      clearing stepdown is held to the material (half the diameter in steel). "unreached" lists every feature no
+      setup reaches (an underside pocket, a side hole) with proposed_setups: add them (setups=["+Z", "-Z", "+X"]).
     cam_post(project, machine="grbl" | "linuxcnc" | "fanuc" | "haas" | "marlin")
       writes the G-code, reads it back as that controller would and runs it on a stock model: gouge, leftover,
-      rapids through stock, holder collisions, cycle time. Always "simulated, not proven on a machine".
+      rapids through stock, holder collisions, cycle time. Always "simulated, not proven on a machine". The verdict
+      fails on leftover beyond leftover_tolerance, on an unreached feature and on a move beyond machine.travel.
     cam_simulate(project) says whether that simulation is still current after a change.
 
   Worked block (built as written)

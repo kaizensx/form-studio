@@ -482,7 +482,8 @@ def to_cad(st, mesh: str, label: str, size_mm: float = DEFAULT_SIZE_MM, toleranc
         res = st.reconstruct(Path(files[0]), name=nm, tolerance=tolerance, on_progress=on_progress)
     else:                                   # several: one design, each part by the parametric reconstruction, which
         # keeps a part it cannot make parametric (an organic one) as its verified Layer 1 surfaces or Layer 0 solid
-        res = multipart.reconstruct_parts(st, files, name=nm, tolerance=tolerance, labels=labels, on_progress=on_progress)
+        res = multipart.reconstruct_parts(st, files, name=nm, tolerance=tolerance, labels=labels, on_progress=on_progress,
+                                          units="mm")       # scaled to size_mm above
         for row, b in zip(rows, res.get("parts") or []):
             sm = b.get("summary") or {}
             row.update({"layer": sm.get("layer"), "editable_pct": sm.get("editable_pct"),

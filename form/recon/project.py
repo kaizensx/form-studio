@@ -112,6 +112,64 @@ ROUTES = ("auto", "parametric", "surface_body", "mesh_body")
 UNITS = {"auto": 1.0, "mm": 1.0, "cm": 10.0, "m": 1000.0, "in": 25.4}
 
 
+def units_factor(units: str = "auto", scale: float = 1.0) -> float:
+    """The factor from the file's numbers to millimetres: scale × the units' (validated; never dropped)."""
+    from ..studio import StudioError
+    from ..strict import strict_choice
+    strict_choice(units, list(UNITS), "units (what the file's numbers are)")
+    try:
+        f = float(scale) * UNITS[units]
+    except (TypeError, ValueError):
+        raise StudioError(f"scale {scale!r} is not a number.") from None
+    if not (1e-6 <= f <= 1e6):
+        raise StudioError("The scale must be a positive number (metres to millimetres: 1000).")
+    return f
+
+
+def units_check(src: Path, units: str = "auto", scale: float = 1.0, size=None) -> dict:
+    """Whether the mesh's size makes sense as given. With units "auto" and no scale: the triage's guess (a format
+    that states its units was converted on read); a size that makes no sense in millimetres comes back with
+    plausible False and the one question ("ask"). With units or a scale given: the size after them, and a warning
+    when that is implausible too (a 0.08 m part given as metres is 80 mm; given as millimetres it is a speck)."""
+    from .. import triage as triage_mod
+    from . import mesh as meshmod
+    f = units_factor(units, scale)
+    info = {}
+    if size is None:
+        T, info = meshmod.read_triangles(Path(src))
+        pts = T.reshape(-1, 3)
+        size = (pts.max(axis=0) - pts.min(axis=0)).tolist()
+    given = units != "auto" or abs(f - 1.0) > 1e-12
+    if not given:
+        u = triage_mod.units_guess(size, info.get("units"), info.get("units_source"))
+    else:
+        u = triage_mod.units_guess([v * f for v in size])
+        u.update({"units": units if units != "auto" else "mm", "source": "the call", "factor": f})
+    u["size_mm"] = [round(v * f, 4) for v in size]
+    if not u.get("plausible", True):
+        q = {"question": f"{Path(src).name} is {max(size):g} units in its largest dimension"
+                         + (f" ({max(size) * f:g} mm as given)" if given else "") + f". Are its units {u['likely']}, "
+                         "or really millimetres?",
+             "choices": [u["likely"].split(" or ")[0].capitalize(), "Millimetres"],
+             "why": "The size decides every dimension of the result.",
+             "then": "call again with units=\"m\" (or \"cm\", \"in\"; \"mm\" when they confirm millimetres)."}
+        u["ask" if not given else "warning"] = q if not given else q["question"]
+    return u
+
+
+def scaled_copy(src: Path, factor: float, folder: Path) -> Path:
+    """The mesh with its coordinates multiplied by factor, as an STL in folder (the file itself when factor is 1)."""
+    from . import mesh as meshmod
+    if abs(factor - 1.0) < 1e-12:
+        return Path(src)
+    T, _info = meshmod.read_triangles(Path(src))
+    V, F, _w = meshmod.weld(T * factor, 1e-6 * max(1.0, factor))
+    folder.mkdir(parents=True, exist_ok=True)
+    dst = folder / (re.sub(r"[^A-Za-z0-9_\-]+", "_", Path(src).stem).strip("_")[:50] + ".stl")
+    meshmod.write_stl(dst, V, F, "Form Studio scaled mesh")
+    return dst
+
+
 def reconstruct(st, src, name: str | None = None, tolerance: float = 0.02, layer: int = 2, purpose: str | None = None,
                 budget_s: float = 240.0, on_progress=None, route: str = "auto", scale: float = 1.0,
                 units: str = "auto") -> dict:
@@ -142,7 +200,8 @@ def reconstruct(st, src, name: str | None = None, tolerance: float = 0.02, layer
         elif len(meshes) > 1:
             from .. import multipart
             return multipart.reconstruct_parts(st, meshes[:12], name=name, tolerance=tolerance, layer=layer,
-                                               purpose=purpose, budget_s=budget_s, on_progress=on_progress)
+                                               purpose=purpose, budget_s=budget_s, on_progress=on_progress,
+                                               units=units, scale=scale, route=route)
         else:
             raise StudioError(f"{src.name} holds no mesh or scan to reconstruct.",
                               "triage(path) lists what it holds; a STEP in it is already CAD (import_reference).")
@@ -158,12 +217,7 @@ def reconstruct(st, src, name: str | None = None, tolerance: float = 0.02, layer
         raise StudioError("The layer must be 0, 1 or 2.")
     if route not in ROUTES:
         raise StudioError(f"Unknown route “{route}”.", "Use one of: " + ", ".join(ROUTES) + ".")
-    if units not in UNITS:
-        raise StudioError(f"Unknown units “{units}”.", "Use one of: " + ", ".join(UNITS) + ".")
-    if units != "auto":
-        scale = float(scale) * UNITS[units]
-    if not (1e-6 <= float(scale) <= 1e6):
-        raise StudioError("The scale must be a positive number (metres to millimetres: 1000).")
+    scale = units_factor(units, scale)
     say = on_progress or (lambda d: None)
     say({"stage": "triage", "text": f"Looking at {src.name}", "fraction": 0.0})
     try:
@@ -273,7 +327,7 @@ def _bodies(st, src, tri, name, tolerance, layer, purpose, budget_s, on_progress
             meshmod.write_stl(f, V[used], remap[Fi], "Form Studio body")
             files.append(f)
         out = multipart.reconstruct_parts(st, files, name=name, tolerance=tolerance, layer=layer, purpose=purpose,
-                                          budget_s=budget_s, on_progress=on_progress)
+                                          budget_s=budget_s, on_progress=on_progress, units="mm")   # scaled above
         out["split"] = {"from": src.name, "bodies": len(files), "repairs": [r["repair"] for r in repairs]}
         return out
     finally:
@@ -288,7 +342,7 @@ def _parametric(st, src, tri, name, tolerance, layer, purpose, budget_s, on_prog
     prep = Path(tempfile.mkdtemp(prefix="prep-", dir=st.root / ".recon"))
     try:
         src, prepared = _prepared(orig, tri, float(tolerance), float(scale), prep)
-        out = _run(st, src, orig, name, tolerance, layer, purpose, budget_s, on_progress)
+        out = _run(st, src, orig, name, tolerance, layer, purpose, budget_s, on_progress, float(scale))
         if prepared:
             out["summary"]["prepared"] = prepared
             out["summary"]["repairs"] = prepared + list(out["summary"].get("repairs") or [])
@@ -297,7 +351,7 @@ def _parametric(st, src, tri, name, tolerance, layer, purpose, budget_s, on_prog
         shutil.rmtree(prep, ignore_errors=True)
 
 
-def _run(st, src, orig, name, tolerance, layer, purpose, budget_s, on_progress) -> dict:
+def _run(st, src, orig, name, tolerance, layer, purpose, budget_s, on_progress, scale: float = 1.0) -> dict:
     from ..studio import StudioError
     stem = re.sub(r"[^A-Za-z0-9_\-]+", "_", src.stem).strip("_")[:50] or "mesh"
     (st.root / ".recon").mkdir(parents=True, exist_ok=True)
@@ -331,9 +385,9 @@ def _run(st, src, orig, name, tolerance, layer, purpose, budget_s, on_progress) 
         for f in sorted(work.iterdir()):
             shutil.copyfile(f, keep / f.name)
             files.append(f.name)
-        try:                                           # the mesh itself, drawn in blueprint for comparison
-            st.import_reference(p, orig)
-        except StudioError:
+        try:                                           # the mesh itself, drawn in blueprint for comparison, in mm
+            st.import_reference(p, orig, scale=float(scale))
+        except (StudioError, ValueError, OSError):
             pass
         with st.lock(p["id"]):
             p = st.load(p["id"])

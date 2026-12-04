@@ -47,7 +47,6 @@ PROBES = {
 }
 
 B = "B (strict FEA, cost, sheet)"
-C = "C (strict CAM, units, print)"
 D = "D (strict tolerances, drawing, motion, docs)"
 ENCLOSURE = "board enclosure (board import flow)"
 OPEN = "not assigned yet: strict reading, or a project fixture in PROBES"
@@ -57,8 +56,6 @@ MARKS = {
     "strength_study": B, "print_strength": B, "optimize.vary": B, "estimate_cost": B, "cost_compare": B,
     "cost_rates": B, "flat_pattern": B, "bend_order": B, "manufacturability": B, "apply_fix": B, "cut_file_check": B,
     "inverse_design": B,
-    # C
-    "cam_plan": C, "cam_post": C, "print_orient": C,
     # D
     "tolerance_stack": D, "drawing": D, "check_drawing": D, "compare_drawing.rows": D, "motion_study": D,
     "robot_files": D, "linkage_synthesis": D,

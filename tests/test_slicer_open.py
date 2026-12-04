@@ -72,7 +72,25 @@ class Chooser(unittest.TestCase):
         d = so.choose(inputs(sloped_share=0.6, cosmetic={"is": True, "why": "“vase” in the design's name or brief"}))
         self.assertEqual(d["want"]["layer"], 0.16)
         self.assertIn("60% of the surface", by_id(d)["layer"]["why"])
-        self.assertEqual(d["want"]["seam"], "back")
+        # a word in the name is a hint, not a setting: the seam stays the preset's, and the decision says how to move it
+        self.assertNotIn("seam", d["want"])
+        self.assertIn('seam="back"', by_id(d)["seam"]["why"])
+
+    def test_given_settings_win_and_are_specified(self):
+        d = so.choose(inputs())
+        so.apply_given(d, so.clean_settings({"infill": 15, "pattern": "gyroid", "walls": 3, "support": "tree",
+                                             "brim": 0, "seam": "back", "layer": 0.12}), {})
+        w = d["want"]
+        self.assertEqual((w["infill"], w["pattern"], w["walls"], w["support"], w["support_style"], w["brim"], w["seam"],
+                          w["layer"]), (15, "gyroid", 3, True, "tree", False, "back", 0.12))
+        for k in ("infill", "walls", "support", "brim", "seam", "layer"):
+            self.assertEqual(by_id(d)[k]["evidence"], "specified", k)
+
+    def test_unknown_or_bad_settings_are_refused(self):
+        for bad in ({"infil": 15}, {"infill": 150}, {"seam": "left"}, {"support": "maybe"}, {"walls": 2.5},
+                    {"load_bearing": "yes"}):
+            with self.assertRaises(StudioError, msg=bad):
+                so.clean_settings(bad)
 
     def test_layer_is_one_the_printer_offers(self):
         d = so.choose(inputs(sloped_share=0.6, layer_options=[0.1, 0.2, 0.3]))
@@ -246,6 +264,46 @@ class OpenInSlicer(unittest.TestCase):
         again = so.run(self.st, self.st.load(self.p["id"]), open_app=False)  # cached: same file, not opened
         self.assertEqual(again["file"], r["file"])
         self.assertNotIn("opened", again)
+
+    def test_given_settings_and_print_overrides_reach_the_project_file(self):
+        # settings of the call and the design's own print overrides (set_print_setup, Make it lighter) are written
+        p = self.st.settings(self.st.load(self.p["id"]), {"print_overrides": {"walls": 3}})
+        try:
+            r = so.run(self.st, p, open_app=False, settings={"infill": 15})
+            got = so.read_project_settings(Path(r["file"]))
+            self.assertEqual((got["sparse_infill_density"], got["wall_loops"]), ("15%", "3"))
+            dec = {d["id"]: d for d in r["decisions"]}
+            self.assertEqual((dec["infill"]["evidence"], dec["walls"]["evidence"]), ("specified", "specified"))
+            self.assertIn("print settings", dec["walls"]["why"])
+            with self.assertRaises(StudioError):
+                so.run(self.st, p, open_app=False, settings={"infil": 15})
+        finally:
+            self.st.settings(self.st.load(self.p["id"]), {"print_overrides": {}})
+
+    def test_the_orientation_set_for_the_design_is_kept(self):
+        from form import analysis
+        p = self.st.load(self.p["id"])
+        best = analysis.orientations(self.st, p)["candidates"][0]["id"]
+        other = next(o for o in ("on_back", "on_left", "on_front", "inverted") if o != best and o != p["orientation"])
+        p = self.st.settings(p, {"orientation": other})
+        try:
+            self.st.run_sync(p["id"])
+            o = so._orientation(self.st, self.st.load(p["id"]))
+            self.assertEqual((o["id"], o["evidence"], o["changed"]), (other, "specified", False))
+            r = so.run(self.st, self.st.load(p["id"]), open_app=False)
+            self.assertEqual(next(d for d in r["decisions"] if d["id"] == "orientation")["evidence"], "specified")
+            ex = self.st.read(self.st.load(p["id"]), "exports", self.st.keys(self.st.load(p["id"]))["exports"])
+            self.assertEqual(ex.get("orientation"), other)              # the STL sliced is the one exported so
+        finally:
+            self.st.settings(self.st.load(self.p["id"]), {"orientation": "as_modelled"})
+            self.st.run_sync(self.p["id"])
+
+    def test_a_name_alone_does_not_make_a_part_load_bearing(self):
+        p = dict(self.st.load(self.p["id"]), name="Wall hook bracket", strength={})
+        got = so._load(self.st, p, {"checks": []})
+        self.assertFalse(got["bearing"])
+        self.assertIn("load_bearing", got["hint"])
+        self.assertTrue(so._load(self.st, p, {"checks": []}, True)["bearing"])
 
     def test_a_3d_model_is_not_opened_in_a_slicer(self):
         p = self.st.settings(self.st.load(self.p["id"]), {"purpose": "model"})

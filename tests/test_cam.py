@@ -403,6 +403,12 @@ def simulate(events, shape, tool=None, cell=0.25, tol=0.05, top=0.0, as_part=Fal
     return res
 
 
+def only_leftover(r) -> bool:
+    """The verdict fails, and only because material is left (the square corners a round cutter cannot reach, cusps):
+    no gouge, no collision. Leftover fails a simulation; it never passes as cut to size."""
+    return r["verdict"] == "fail" and r["fails"] and all(f.startswith("leftover") for f in r["fails"])
+
+
 class Simulation(unittest.TestCase):
     def test_a_slot_removes_its_volume(self):
         ev = [("tool", 1), ("rapid", -10, 0, 5), ("feed", -10, 0, -2, 200), ("feed", 10, 0, -2, 600), ("rapid", 10, 0, 5)]
@@ -413,7 +419,7 @@ class Simulation(unittest.TestCase):
 
     def test_a_pocket_cut_to_size(self):
         r = simulate(pocket_moves(), pocket_shape())
-        self.assertEqual(r["verdict"], "pass", r["fails"])
+        self.assertTrue(only_leftover(r), r["fails"])                         # the four corners are left: not a pass
         self.assertEqual(r["gouge"]["gouged_samples"], 0)
         self.assertLess(r["gouge"]["max_mm"], 1e-6)
         self.assertEqual(r["rapid_collisions"], 0)
@@ -443,7 +449,7 @@ class Simulation(unittest.TestCase):
         self.assertEqual(r["verdict"], "fail")
         ok = simulate(pocket_moves(dx=0.03), pocket_shape(), cell=0.25)       # inside the 0.05 tolerance: measured, not failed
         self.assertAlmostEqual(ok["gouge"]["max_mm"], 0.03, delta=0.005)
-        self.assertEqual(ok["verdict"], "pass")
+        self.assertTrue(only_leftover(ok), ok["fails"])
 
     def test_a_planted_gouge_in_the_floor_is_found(self):
         r = simulate(pocket_moves(dz=0.3), pocket_shape())
@@ -499,7 +505,7 @@ class Operations(unittest.TestCase):
         body = Box(60, 40, 20) - Pos(0, 0, 5) * Box(40, 24, 10)
         plan, s, g, r = run(body, {"tools": [FLAT], "material": "aluminum"})
         self.assertEqual([o["op"] for o in s["ops"]], ["face", "adaptive", "finish"])
-        self.assertEqual(r["verdict"], "pass", r["fails"])
+        self.assertTrue(only_leftover(r), r["fails"])                         # square corners: left, and it says so
         self.assertTrue(r["gcode"]["same_motion_as_plan"])
         self.assertLess(r["gouge"]["max_mm"], 0.05)
         self.assertEqual(r["collisions"], [])
@@ -587,7 +593,7 @@ class Operations(unittest.TestCase):
         plan, s, g, r = run(body, opts)
         ch = next(o for o in s["ops"] if o["op"] == "chamfer")["info"]
         self.assertAlmostEqual(ch["edge_mm"], 2 * (40 + 30) + 2 * (20 + 14), delta=6.0)   # the outline and the pocket's rim
-        self.assertEqual(r["verdict"], "pass", r["fails"])
+        self.assertTrue(only_leftover(r), r["fails"])                         # the pocket's square corners only
         self.assertEqual(r["gouge"]["gouged_samples"], 0)
         self.assertAlmostEqual(r["edge_break"]["max_mm"], 0.5 * math.sin(math.radians(45)), delta=0.03)
         # the same moves with no declaration are a gouge
@@ -599,7 +605,7 @@ class Operations(unittest.TestCase):
         body = Box(50, 50, 10) + (Pos(0, 0, 5 - 30) * Sphere(40) & Pos(0, 0, 15) * Box(50, 50, 20))
         plan, s, g, r = run(body, {"tools": [FLAT, BALL], "material": "aluminum", "scallop": 0.02})
         self.assertIn("raster", [o["op"] for o in s["ops"]])
-        self.assertEqual(r["verdict"], "pass", r["fails"])
+        self.assertTrue(only_leftover(r), r["fails"])                         # cusps over 0.05 mm on the steep side
         self.assertLess(r["gouge"]["max_mm"], 0.05)
         ra = next(o for o in s["ops"] if o["op"] == "raster")["info"]
         self.assertAlmostEqual(ra["stepover_mm"], paths.scallop_stepover(3.0, 0.02), delta=0.02)
@@ -691,14 +697,16 @@ class Operations(unittest.TestCase):
         s = plan["setups"][0]
         self.assertEqual(s["name"], "−Z")
         r = cam.simulate_setup(plan, s, tri, cam.post_setup(plan, s, "grbl"), "grbl")
-        self.assertEqual(r["verdict"], "pass", r["fails"])
+        self.assertTrue(only_leftover(r), r["fails"])                         # its square corners
+        self.assertEqual(plan["unreached"]["regions"], [])                    # from −Z the pocket is reached
+        self.assertEqual(top[0]["unreached"]["proposed_setups"], ["−Z"])      # from +Z it is not, and −Z is proposed
         self.assertAlmostEqual(r["removed_mm3"], (16 * 10 - 4 * 9 * (1 - math.pi / 4)) * 4, delta=12)
 
 
 # ---- the project: keys, staleness, release ---------------------------------------------------------------------
 
 DESIGN = '''
-from build123d import Box, Pos
+from build123d import Box, Pos, RectangleRounded, extrude
 from form.featureprog import FeatureDesign, feature
 from form.recipes.base import Param
 
@@ -713,7 +721,8 @@ class Design(FeatureDesign):
 
     @feature("Pocket")
     def pocket(self, v, body):
-        return body - Pos(0, 0, 5 - v["depth"] / 2) * Box(20, 14, v["depth"])
+        # corners rounder than the Ø6 cutter: the pocket can be cut to size (square corners are leftover, a fail)
+        return body - Pos(0, 0, 5 - v["depth"]) * extrude(RectangleRounded(20, 14, 4), amount=v["depth"])
 '''
 OPTS = {"tools": [FLAT], "material": "aluminum"}
 CONFIRMED = {**OPTS, "feeds": {"6mm-flat": SPEC}, "machine": MACH}
@@ -857,8 +866,7 @@ class Project(unittest.TestCase):
         self.assertEqual(cam.status(st, self.load())["physical"], [])         # nor for the new one
         self.assertEqual(out["status"]["label"], "simulated, not proven on a machine")
         # the pocket is a millimetre deeper, and the simulation measured that solid
-        corner = 9 * (1 - math.pi / 4)
-        want = 40 * 30 * 1 + (20 * 14 - 4 * corner) * 5
+        want = 40 * 30 * 1 + (20 * 14 - (4 - math.pi) * 16) * 5             # the facing and the rounded pocket
         self.assertAlmostEqual(out["simulation"]["summary"]["removed_mm3"], want, delta=0.01 * want)
 
     def test_7_cam_tools_over_mcp_with_a_sized_stock(self):

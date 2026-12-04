@@ -246,7 +246,7 @@ FORM_ERRORS = frozenset((
     "ApiError", "AppError", "ArchiveError", "Ask", "AskError", "BackupError", "BenchError", "BlenderFailed",
     "BlenderMissing", "BooleanError", "BuildError", "BundleError", "CacheError", "CacheTooNew", "CalcError",
     "CommandTooLong", "CompareError", "CompatError", "ConfigError", "ContainerError", "ContractError", "ConversationError", "DataError",
-    "DrawingError", "EngineError", "FcstdError", "FeatureTimeout", "FitError", "GLBError", "GameError",
+    "DrawingError", "EjectError", "EngineError", "FcstdError", "FeatureTimeout", "FitError", "GLBError", "GameError",
     "GenerateError", "InstallError", "Iso286Error", "JobError", "KernelCrash", "KernelFailure", "KernelTimeout",
     "KitError", "KnowledgeError", "LatticeError", "LibraryError", "LinkageError", "LintError", "LiveError", "LockError",
     "LoopError", "MCPError", "MakeError", "MaterialError", "MeshError", "MirrorError", "MotionError",
