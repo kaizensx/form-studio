@@ -7,6 +7,7 @@
 - Leaving a design gives memory back on Windows the way it does on Linux and macOS: besides the C runtime's heap, every serialised heap of the process (the graphics driver's and Qt's own, low-fragmentation heaps only) is compacted once the workspace is gone.
 - The workspace_freed journey judges Windows by private bytes, the memory the process has committed, instead of the working set, which the memory manager trims on its own: on the runners it swung by 100 MB from one trip into a design to the next and then sat level, and read as 2.9 and 9.9 MB a cycle on two runs of one build. Every cycle now also writes the heaps' bytes in use and committed, handles, GDI and USER objects and threads (Windows), Python's allocated blocks and objects and every QObject under the window, and at the end which Python types and QObject classes grew, so a growth on a runner says where it is.
 - The journey counts QObjects through children(), not findChildren: PySide keeps one Python object per QObject that findChildren returns for as long as the window lives, dead ones included (about 2,800 a cycle when tried).
+- busy_feedback no longer races its own slow action: the work ends when the journey has read the spinner and the activity bar, not after a fixed 1.6 s. On a Windows runner (machine speed 2.65) the bar's "…" label lasted about 1.3 s and was already the finished one when the journey first read it. Work held past 3 s is checked for its "done" toast instead of none.
 
 ### Boards that come out clean
 
