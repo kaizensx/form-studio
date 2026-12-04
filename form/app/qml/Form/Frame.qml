@@ -37,6 +37,7 @@ QtObject {
     property var tabs: []                  // [{ key, kind, id, title, full, icon }] of the design in front; the model is not in it
     property string _pid: ""
     property string _pending: ""           // the tab that was in front when the design was last open, put back once the Bench is in
+    property string _pendingStage: ""      // the mode when the design opened: another one since is the person's choice
     readonly property string active: {
         if (Store.compare) return "compare:" + Store.compare.rev
         if (Results.on && Results.id) return "result:" + Results.id
@@ -68,7 +69,9 @@ QtObject {
         return { key: key, kind: key.indexOf("doc:") === 0 ? "doc" : "result", id: id, title: _short(id, e), full: e ? e.label : id, icon: _icon(e) }
     }
     onActiveChanged: {
-        if (active === "design" || !Store.pid || _pid !== Store.pid) return
+        if (!Store.pid || _pid !== Store.pid) return
+        // the model in front is remembered too: a tab left behind is not put back in front the next time
+        if (active === "design") { _save(); return }
         for (var i = 0; i < tabs.length; i++) if (tabs[i].key === active) { _save(); return }
         tabs = tabs.concat([_describe(active)])
         _save()
@@ -132,12 +135,19 @@ QtObject {
             var s = fr._pid ? fr._read()[fr._pid] : null
             fr.tabs = s && s.tabs ? s.tabs : []
             fr._pending = s && s.active && s.active !== "design" ? s.active : ""
+            fr._pendingStage = Store.stage
         }
         function onBenchChanged() {                     // the Bench of the design is in: its titles, and the tab to put back
             if (!Store.bench || !fr._pid) return
             var t = fr.tabs.map(function (x) { var d = x.kind === "compare" ? x : fr._describe(x.key); return d })
             if (JSON.stringify(t) !== JSON.stringify(fr.tabs)) fr.tabs = t
-            if (fr._pending) { var k = fr._pending; fr._pending = ""; if (fr.find(k)) fr.activate(k) }
+            // put back only while the person has not gone anywhere since the design opened: the Bench arrives a
+            // moment after the design, and a tab put back then changes the mode, which closes a Bench sheet, the
+            // Overview or a mode they already chose (the sheet shut under its Run, 12-04)
+            if (fr._pending) {
+                var k = fr._pending; fr._pending = ""
+                if (fr.find(k) && !Store.benchOpen && !Store.overview && !Store.sheet && !Store.compare && Store.stage === fr._pendingStage) fr.activate(k)
+            }
         }
     }
     Component.onCompleted: { railOpen = _mem.railOpen; _pid = Store.pid || ""; var s = _pid ? _read()[_pid] : null; tabs = s && s.tabs ? s.tabs : [] }

@@ -181,6 +181,42 @@ class Headless(unittest.TestCase):
         names = {t.name for t in asyncio.run(m.list_tools())}
         self.assertTrue({"list_studies", "run_study", "get_study"} <= names)
 
+    def test_run_study_survives_a_job_cleared_while_waited_for(self):
+        """A job cleared while run_study waits (a newer run, the store trimmed) answers with the stored entry and
+        state unknown, never a KeyError (as get_job and _wait_job, f4c1149)."""
+        import anyio
+        from unittest import mock
+
+        class FakeMCP:
+            def __init__(self):
+                self.fns = {}
+
+            def tool(self, name, annotations=None):
+                return lambda fn: self.fns.setdefault(name, fn)
+
+        class FakeStudio:
+            def __init__(self):
+                self.jobs = {"j1": {"id": "j1", "state": "running", "steps": []}}
+
+            def load(self, pid):
+                return {"id": pid}
+
+        st, m = FakeStudio(), FakeMCP()
+
+        async def run(fn):
+            return fn()
+
+        async def clear_soon(*_a):
+            st.jobs.clear()                 # the job is gone at the first wait
+
+        studies.register_mcp(m, lambda: st, run)
+        with mock.patch.object(studies, "start", return_value={"job": "j1"}), \
+                mock.patch.object(studies, "show", return_value={"id": "report", "state": "never"}), \
+                mock.patch.object(anyio, "sleep", clear_soon):
+            out = asyncio.run(m.fns["run_study"]("p", "report", wait_s=5))
+        self.assertEqual(out["job"], {"id": "j1", "state": "unknown"})
+        self.assertEqual(out["entry"]["state"], "never")
+
     def test_cli_lists_and_refuses_unknown(self):
         with tempfile.TemporaryDirectory() as d:
             env = dict(os.environ, FORM_DATA=d, PYTHONPATH=str(ROOT))

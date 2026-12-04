@@ -9,6 +9,8 @@
 - The 3MF of a lattice made as a mesh body is written from its own triangles, as its STL is, in seconds. It was tessellated face by face: 2 minutes for an octet block, and a gyroid block's 3MF ran past its 5-minute limit and failed, holding a geometry worker all that time, so the next design opened waited for its view.
 - The STL, OBJ and GLB of a mesh body with sealed voids (a sheet gyroid with a skin) wind the voids inward. They were wound like the outside, so the file held about three times the part's volume.
 - A design without a STEP because it is a mesh no longer says OpenSCAD made it when a lattice or an imported mesh did.
+- The Bench sheet opened while a design is still loading stays open. When the Bench arrived a moment later, the tab that was in front the last time (the Report, say) was put back, which changed the mode and shut the sheet under your click. A tab is put back now only when you have not opened anything or changed the mode meanwhile, and going back to the model is remembered, so a tab you left is not brought to the front next time.
+- A Bench job the engine no longer knows (cleared, or replaced by a newer run) never leaves its row on Running…: the Bench is read again and shows the row's real state. run_study answers with the stored entry when its job is cleared while it waits, instead of failing.
 
 ### Statistics
 
