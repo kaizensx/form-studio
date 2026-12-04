@@ -20,8 +20,9 @@ manufacturability overlay of 660,000 vertices never passes through QML as text. 
         a scan aligned onto the design (form-scan-view/1): UV0.x = its signed deviation, diverging about the field
         shader's 0.6 midpoint (lo..0 below it, 0..hi above).
 
-PathGeometry draws a setup's toolpaths as lines: colour per operation, UV0 = (seconds at the segment's end, 1 for a
-rapid), so the scrubber moves a uniform and never the buffer.
+PathGeometry draws a setup's toolpaths in one draw, each segment a screen-facing quad (shaders/campath.vert, like
+WideLineGeometry's): colour per operation, UV1 = (seconds at the segment's end, 1 for a rapid), so the scrubber moves
+a uniform and never the buffer.
 """
 from __future__ import annotations
 
@@ -36,7 +37,7 @@ from PySide6.QtGui import QVector3D
 from PySide6.QtQml import QmlElement
 from PySide6.QtQuick3D import QQuick3DGeometry
 
-from .geometry import smooth_normals
+from .geometry import smooth_normals, wide_quads
 from .qmlfree import free_on_destroy
 
 QML_IMPORT_NAME = "FormNative"
@@ -308,7 +309,8 @@ class ResultGeometry(QQuick3DGeometry):
 
 @QmlElement
 class PathGeometry(QQuick3DGeometry):
-    """A CNC setup's toolpaths as line segments (form-cam-view/1). `source`: {"file", "setup": i}."""
+    """A CNC setup's toolpaths, one screen-facing quad a segment in one buffer (form-cam-view/1). `source`:
+    {"file", "setup": i}."""
     changed = Signal()
 
     def __init__(self, parent=None):
@@ -329,7 +331,11 @@ class PathGeometry(QQuick3DGeometry):
         self._segs = self._t = None
         self._dur, self._count = 0.0, 0
         tps = (ss[i].get("toolpaths") if 0 <= i < len(ss) else None) or []
-        P, C, U, T = [], [], [], []
+        # One buffer, one draw: each segment a quad of four corners carrying both its ends (wide_quads: position,
+        # normal, (side, end) in UV0), its operation's colour and (seconds, rapid) in UV1. It was a line list drawn
+        # four times, a fraction of a pixel aside, to read two pixels wide: four draws and eight vertices a segment
+        # where this is one draw and four
+        S, C, U, T = [], [], [], []
         for tp in tps:
             seg = _b64(tp.get("positions"), "<f4").reshape(-1, 2, 3)
             t = _b64(tp.get("t"), "<f4")
@@ -338,19 +344,24 @@ class PathGeometry(QQuick3DGeometry):
             h = str(tp.get("color") or "#cccccc").lstrip("#")
             rgb = np.array([int(h[k:k + 2], 16) for k in (0, 2, 4)] + [255], np.uint8).reshape(1, 4)
             rapid = 1.0 if tp.get("kind") == "rapid" else 0.0
-            P.append(seg.reshape(-1, 3))
-            C.append(np.repeat(_linear(rgb), 2 * len(seg), axis=0))
-            U.append(np.stack([np.repeat(t, 2), np.full(2 * len(seg), rapid, np.float32)], axis=1))
+            S.append(seg.reshape(-1, 6))
+            C.append(np.repeat(_linear(rgb), 4 * len(seg), axis=0))
+            U.append(np.stack([np.repeat(t, 4), np.full(4 * len(seg), rapid, np.float32)], axis=1))
             T.append((seg, t))
-        if P:
-            buf = np.hstack([np.vstack(P), np.vstack(C), np.vstack(U)]).astype(np.float32)
-            self.setStride(36)
+        if S:
+            quad, idx = wide_quads(np.vstack(S))
+            buf = np.hstack([quad, np.vstack(C), np.vstack(U)]).astype(np.float32)
+            self.setStride(56)
             self.setVertexData(QByteArray(buf.tobytes()))
-            self.setPrimitiveType(QQuick3DGeometry.PrimitiveType.Lines)
+            self.setIndexData(QByteArray(idx.tobytes()))
+            self.setPrimitiveType(QQuick3DGeometry.PrimitiveType.Triangles)
             self.addAttribute(A.PositionSemantic, 0, A.F32Type)
-            self.addAttribute(A.ColorSemantic, 12, A.F32Type)
-            self.addAttribute(A.TexCoord0Semantic, 28, A.F32Type)
-            allp = np.vstack(P)
+            self.addAttribute(A.NormalSemantic, 12, A.F32Type)
+            self.addAttribute(A.TexCoord0Semantic, 24, A.F32Type)
+            self.addAttribute(A.ColorSemantic, 32, A.F32Type)
+            self.addAttribute(A.TexCoord1Semantic, 48, A.F32Type)
+            self.addAttribute(A.IndexSemantic, 0, A.U32Type)
+            allp = np.vstack(S).reshape(-1, 3)
             self.setBounds(QVector3D(*map(float, allp.min(axis=0))), QVector3D(*map(float, allp.max(axis=0))))
             segs = np.vstack([x[0] for x in T]).astype(np.float64)
             ts = np.concatenate([x[1] for x in T]).astype(np.float64)

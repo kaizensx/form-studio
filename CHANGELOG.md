@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### CNC results turn as lightly as the part
+
+- The simulated stock of a CNC result is drawn with a fraction of its triangles: what is flat (the faced top, a pocket's floor) goes as a few rectangles, and every vertex where the stock is not flat keeps its neighbours, so the shape, the colours and the shading are the grid's own (a pocket plate: 63 282 triangles down to about 4 000). Drawn on the processor, turning the view with the result shown cost the app 16.1 ms a frame against the part's 4.8; it now costs 5.4 against 3.7 (Linux, software renderer).
+- The toolpaths are one draw, each segment a two-pixel band, where they were drawn four times a fraction of a pixel aside.
+- The results journey turns the view twice as long when the processor draws it, so one frame the runner holds back no longer decides the mean.
+
 ### Manufacturability checks run from the Bench again
 
 - The Bench's CNC, moulding and printing checks no longer fail at once with "unknown key 'open'". The window starts a study with its own "open the result" flag, and the manufacturability entry passed that flag on as a process option, which the strict option check now refuses. The entry reads only the options given to it; a test runs the CNC entry the way the window starts it, and the interface journey stops at a failed entry with its error instead of waiting out the clock.
