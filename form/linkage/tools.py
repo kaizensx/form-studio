@@ -80,7 +80,7 @@ def register_tools(mcp, studio, run_async, RO, RW, origin) -> None:
                                 alternatives: int = 3, build: bool = False, name: str = "", purpose: str = "",
                                 full: bool = False) -> dict:
         """Find a four-bar linkage from what it must do, check it and play it. mode "motion": three poses of the
-        coupler, poses=[{"at": [x, y], "angle": deg}, ...] (Burmester's three-position synthesis in dyad form; the
+        coupler, poses=[{"at": [x, y], "angle": deg}, ...] ("deg" is accepted for "angle"; any other key is refused) (Burmester's three-position synthesis in dyad form; the
         free choices are searched on a grid of `steps` per turn, links up to max_size times the poses' spread;
         require_crank=True keeps only linkages whose crank turns fully). mode "function": three pairs of input and
         output angles, pairs=[[phi, psi], ...] in degrees from the ground line, ground= its length (Freudenstein's

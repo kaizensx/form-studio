@@ -1817,8 +1817,9 @@ def build() -> MCPServer:
                             provenance: dict[str, dict] | None = None, run: bool = True, ctx: Context = None) -> dict:
         """Save a change as a new revision (history is never rewritten). Pass expect_head from get_project/preview_change
         so a concurrent edit is refused instead of overwritten.
-        provenance: {param: {"source": "measured"|"specified"|"calibrated"|"assumed", "sigma": mm, "instrument": str, "note": str}}.
-        Use "measured" only for numbers the user measured and gave you. With run=True outputs are regenerated."""
+        provenance: {param: {"source": "measured"|"specified"|"calibrated"|"assumed", "sigma": mm, "instrument": str, "note": str,
+        "tolerance": ±t | [lower, upper]}} (tolerance_stack uses a recorded tolerance before sigma). A parameter the
+        design does not have, or a key not listed here, is refused by name. Use "measured" only for numbers the user measured and gave you. With run=True outputs are regenerated."""
         st = studio()
         def go():
             p = st.load(project)
@@ -2919,7 +2920,7 @@ def build() -> MCPServer:
 
     # -- engineering drawings, PMI and drawing checks (form/drawing) ------------------------------------------
     @mcp.tool(annotations=RW)
-    async def drawing(project: str, sheet: str = "A3", projection: str = "first", rev: int | None = None,
+    async def drawing(project: str, sheet: str | None = None, projection: str | None = None, rev: int | None = None,
                       spec: dict | None = None, prove: bool = True, kind: str = "part", dwg: bool = False) -> dict:
         """Make the engineering drawing. A shop drawing made from the solid: views by OCCT hidden-line removal (first or third angle, a
         section through the bores, a detail of small features, an isometric), the largest ISO scale that fits the sheet
@@ -2927,10 +2928,20 @@ def build() -> MCPServer:
         size parameter is bound to the dimension it is (proved by a nudged rebuild when prove=True); the report says
         "N of N size parameters dimensioned, 0 twice", what each unshown parameter drives, and each dimension's param
         (change it with commit_change). spec adds what the person states (stored with the design): {"datums": [{"letter":
-        "A", "at": selector}], "gdt": [{"type": "flatness"|"position"|..., "value": mm, "datums": [...], "at": selector}],
-        "fits": [{"class": "H7", "at": selector}], "surface": [{"ra": 1.6, "at": selector}], "general": "m",
-        "holes": "baseline"|"chain", "notes": [...]}; selector: {"feature": id, "normal": [x,y,z]}, {"feature": id,
-        "cylinder": true, "d": mm}, {"param": key} or {"face": i}. GD&T is drawn only where declared. Returns the PDF,
+        "A", "at": selector}], "gdt": [{"type": "flatness"|"position"|..., "value": mm, "datums": [...] (in frame order; "AM", "AL" carry
+        a material modifier), "diameter": true (a cylindrical zone), "modifier": "M"|"L", "at": selector}],
+        "fits": [{"class": "H7", "at": selector}], "surface": [{"ra": 1.6, "process": "removal"|"no_removal"|"any",
+        "lay": "=", "at": selector}], "tolerances": [{"param": key | "dim": dimension id, "tol": ±t | [lower,
+        upper]}] (one size's own tolerance, mm), "general": "f"|"m"|"c"|"v" (ISO 2768; written only when stated),
+        "geometric": "H"|"K"|"L", "holes": "baseline"|"chain", "notes": [...], "sheet", "projection", "scale": "1:2"
+        (an ISO 5455 scale, else the largest that fits), "units": "mm"|"inch", "standard": "iso"|"asme" (asme: third
+        angle and ANSI B unless stated, the Y14.5 note), "section": false (no section), "placement"}; each entry may
+        carry "id". A declaration of the same thing (a datum letter; a frame of the same type, a fit, a surface or a
+        tolerance on the same face or size; the same id) replaces the earlier one. Unknown keys are refused by name.
+        selector: {"feature": id, "normal": [x,y,z]}, {"feature": id,
+        "cylinder": true, "d": mm}, {"param": key} or {"face": i}. sheet and projection: an argument wins; left
+        out, the spec's, then A3 and first angle. A tapped hole (a hole feature with standard tapped) is written
+        as its thread with the drill and depth ("M3, drill Ø2.5 depth 6"), not as a bare Ø. GD&T is drawn only where declared. Returns the PDF,
         SVG, DXF, PNG previews (paper and night) and the sheet scene (JSON) paths, and the report; report.dropped lists
         the dimensions left out when the sheet crowds (the scale never goes more than one ISO step below the one the
         views fit at). kind="assembly" (a design with several parts): sheet 1 with views, a section (shafts, pins,
@@ -2939,7 +2950,8 @@ def build() -> MCPServer:
         6201-2Z ISO 15 or ISO 8734 5×20) and only overall and interface sizes; sheet 1 goes up to two sheet sizes
         when the parts list would push the views below the scale that suits the assembly (report.sheet_note); then
         one dimensioned sheet per made item (its parameters bound by the faces their features made), none for bought
-        parts; kind="assembly_only": sheet 1 alone. Freeform parts are projected on their mesh (seconds, not
+        parts; kind="assembly_only": sheet 1 alone; for these, spec takes only sheet and projection (other keys are
+        refused: an assembly sheet carries no GD&T). Freeform parts are projected on their mesh (seconds, not
         minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
         sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
         it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
@@ -2949,10 +2961,21 @@ def build() -> MCPServer:
             from . import drawing as D
             p = st.load(project)
             try:
-                if kind in ("assembly", "assembly_only"):
-                    return D.build_assembly(st, p, rev, sheet=sheet, projection=projection, parts=kind == "assembly")
-                if kind != "part":
+                if kind not in ("part", "assembly", "assembly_only"):
                     raise D.DrawingError("kind must be part, assembly or assembly_only")
+                for k, arg in (("sheet", sheet), ("projection", projection)):
+                    if arg is not None and (spec or {}).get(k) not in (None, arg):
+                        raise D.DrawingError(f"{k} is given twice and they differ: {arg!r} and spec {k} "
+                                             f"{spec[k]!r}", f"Give {k} once.")
+                if kind in ("assembly", "assembly_only"):
+                    if spec:
+                        bad = [k for k in spec if k not in D.ASSEMBLY_SPEC_KEYS]
+                        if bad:
+                            raise D.DrawingError(f"an assembly drawing does not use spec {', '.join(map(repr, bad))}; "
+                                                 "nothing was drawn.", "For an assembly, spec takes sheet and "
+                                                 "projection; GD&T, fits and tolerances go on kind=\"part\".")
+                        D.set_spec(st, p["id"], spec)
+                    return D.build_assembly(st, p, rev, sheet=sheet, projection=projection, parts=kind == "assembly")
                 if spec:
                     D.set_spec(st, p["id"], spec)
                 res = D.build(st, p, rev, sheet=sheet, projection=projection, prove=prove)
@@ -2963,6 +2986,7 @@ def build() -> MCPServer:
             except D.DrawingError as e:
                 raise StudioError(str(e), e.hint)
         out = await _run(go)
+        sheet = (out.get("report") or {}).get("sheet") or sheet or ""
         if kind == "part":
             act(project, "make", f"Drawing, {sheet}: {out['report']['completeness']['text']}", None)
         else:
@@ -2973,8 +2997,10 @@ def build() -> MCPServer:
     @mcp.tool(annotations=RW)
     async def export_pmi(project: str, rev: int | None = None) -> dict:
         """Export STEP AP242 with PMI. The solid as STEP AP242 with semantic PMI attached to its faces: every dimension of the drawing with its
-        tolerance (fits as limits), the datums and the geometric tolerances, written through OCCT's XCAF document. The
-        file is read back and each annotation compared with what was written (PASS/FAIL per row, on the same faces)."""
+        tolerance (fits as limits), the datums and the geometric tolerances (each frame's datums in order, with their
+        M/L modifiers), written through OCCT's XCAF document. The file is read back and each annotation compared
+        with what was written (PASS/FAIL per row, on the same faces). omitted lists the drawing's sizes the file does
+        not carry (overall extents, hole pitches) and why; drawing_dimensions is how many the drawing has."""
         st = studio()
         def go():
             from . import drawing as D
@@ -3730,6 +3756,9 @@ def build() -> MCPServer:
         """Play a mechanism over time and check it along the whole motion. drivers: [{"joint": id, "from": deg|mm,
         "to": ...}] (a ramp over duration_s), or {"joint", "keys": [[t_s, value], ...]}, {"joint", "speed", "start"},
         {"joint", "sine": {"amplitude", "center", "period_s", "phase_deg"}}; "dof": 1 drives a cylindrical joint's slide.
+        One way of driving per driver; any other key is refused by name. gravity: [x, y, z] in m/s², used as given
+        (default [0, 0, -9.80665]; the Moon [0, 0, -1.62]). When budget_s runs out before every frame is checked,
+        clearance is UNPROVEN (never PASS).
         Default: the first joint no coupling drives, over its range. The design's couplings (gears, rack, lead screw,
         belt, cam) drive their joints, and closed loops (Loop: a four-bar's coupler pinned to its rocker) are solved per
         frame by Newton's method on the loop-closure equations; a frame the linkage cannot reach is reported as not
@@ -3746,7 +3775,7 @@ def build() -> MCPServer:
             p = st.load(project)
             r = motion.run(st, p, drivers=drivers, duration_s=duration_s, frames=frames, hold=hold, traces=traces,
                            clearance_check=clearance, torque_check=torque, video=video, budget_s=budget_s,
-                           assume=assume_material, gravity=tuple(gravity or (0.0, 0.0, -1.0)), rev=rev)
+                           assume=assume_material, gravity=gravity, rev=rev)
             r["headline"] = motion.headline(r)
             return r
         return await _run(go)
@@ -3759,7 +3788,10 @@ def build() -> MCPServer:
         URDF, native in MJCF), couplings as mimic and equality joints, loops as MJCF equality connects (URDF is a tree:
         listed), inertia per link from the B-rep mass properties (mass, centre of mass and tensor in the link frame,
         the part's sourced density), visual STL per link and collision as CoACD convex pieces when installed, else a
-        convex hull (collision="hull" | "box" | "coacd"). limits: {joint: {"effort", "velocity"}} (else 0, flagged).
+        convex hull (collision="hull" | "box" | "coacd"). limits: {joint: {"effort" (N·m or N), "velocity" (rad/s or
+        m/s), "damping", "friction"}} for moving joints (effort and velocity left out are written as 0 and flagged
+        WARN; damping and friction go to URDF <dynamics> and MJCF damping/frictionloss); an unknown joint or key is
+        refused by name.
         SRDF disables Adjacent, Default (joined by design or touching at rest) and Never pairs (no contact at `samples`
         random poses within limits: sampled, not proven). Health checks: positive-definite inertia, triangle
         inequality, mesh paths, unit joint axes, one tree, no self-collision at the zero pose. The files are then loaded

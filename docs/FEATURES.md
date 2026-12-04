@@ -1080,7 +1080,10 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
   `"holes": "baseline" | "chain"`); leaders, frames and symbols search for free space. Every sheet reports its
   overlaps (none on a good sheet).
 - **Tolerances.** ISO 286 fits computed from the standard's formulas (IT5 to IT11, shaft deviations d to u and their
-  holes with the delta rule), checked against the published tables; ISO 2768 general tolerances by class.
+  holes with the delta rule), with c and j from the published tables (H11/c11, H7/j6), checked against the published
+  tables; ISO 2768 general tolerances by class, written on the sheet only when stated; a size's own tolerance
+  (`"tolerances": [{"param" | "dim", "tol"}]`); a stated scale; inch units and the ASME Y14.5 note. A tapped hole is
+  written as its thread ("M3, drill Ø2.5 depth 6").
 - **GD&T and surface texture, only where declared.** Feature control frames (ISO 1101 / ASME Y14.5), datum
   features (ISO 5459) and surface symbols (ISO 21920-1) from the design's `drawing(v)` method or the person's
   `drawing(spec=...)`; a declaration that breaks the standard is refused with the reason.

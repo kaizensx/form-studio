@@ -383,6 +383,7 @@ def on_design(st, project: str, kind: str = "", depth: float = 0.4, scale: float
         return {"texture": cur, "catalogue": catalogue(),
                 "headline": (f"{cur.get('kind', 'a texture')}, {cur.get('depth')} mm deep" if cur else "No texture on this design.")}
     s = spec(kind, depth, scale, **kw)
+    _preflight(st, p, s, scale)
     lim = max(3.0, abs(float(depth)) * 4)
     ops = [{"op": "replace" if has else "insert", "def": "mesh_texture", "code": _method(s)}]
     for key, label, val, lo, hi, step in ((PARAM_DEPTH, "Texture depth", float(depth), -lim, lim, 0.05),
@@ -399,6 +400,72 @@ def on_design(st, project: str, kind: str = "", depth: float = 0.4, scale: float
                                                     "and the stage carry the texture, and so does a release's 3MF; "
                                                     "texture(out=\"x.3mf\") writes one now)."}
     return out
+
+
+def design_features(st, p: dict) -> list:
+    """The feature ids a texture can pick on the head (its recipe's features)."""
+    try:
+        return [f.id for f in st.recipe(p).features]
+    except Exception:                                        # noqa: BLE001 - no recipe to read: nothing to check against
+        return []
+
+
+def _preflight(st, p: dict, s, scale) -> None:
+    """Before the texture becomes a revision: every features= id is a feature of the design, the texture covers some
+    of the surface, and it fits the export's triangle budget at its resolution. Each would otherwise be saved and
+    reported as applied while the export carries nothing, or a coarser texture than asked."""
+    known = design_features(st, p)
+    if s.features and known:
+        bad = [f for f in s.features if f not in known]
+        if bad:
+            import difflib
+            near = {f: difflib.get_close_matches(f, known, n=1, cutoff=0.5) for f in bad}
+            raise TextureError("features: " + ", ".join(f"{f!r}" + (f" (did you mean {near[f][0]!r}?)" if near[f] else "")
+                                                         for f in bad) + " is not a feature of this design; nothing was "
+                               "changed.", "The design's features: " + ", ".join(known) + ".")
+    rev = st.rev(p)
+    r = st._k("texture_preflight", timeout=300, key=st.keys(p)["geometry"], recipe_id=st.rid(p), values=rev["values"],
+              p=p, texture=s.public())
+    if r.get("error"):
+        raise TextureError(r["error"], r.get("hint", ""))
+    if not r.get("covered"):
+        raise TextureError(f"The {s.kind} texture covers no part of the surface with these masks (features, region, "
+                           "exclude, skip_up_deg / skip_down_deg); nothing was changed.",
+                           "Widen the masks, or leave features= out to texture every face.")
+    if r["estimate"] > r["budget"]:
+        k = r["coarsest"] / max(r["max_edge"], 1e-9)
+        raise TextureError(f"A {s.kind} texture at {r['max_edge']:.2f} mm triangle edges needs about "
+                           f"{r['estimate']:,} triangles on this design; the export's limit is {r['budget']:,}. Nothing "
+                           "was changed (it would otherwise be coarsened without asking).",
+                           f"Use scale={float(scale) * k:.3g} (or more), texture less of it (features=, region=, "
+                           f"skip_up_deg), or max_edge={r['coarsest']:.3g} for a coarser mesh at this scale.")
+
+
+def op_texture_preflight(key, recipe_id, values, texture, tol=0.05):
+    """Worker: on the head's view tessellation, how many triangles the texture covers and the export's triangle
+    estimate at its resolution (form/craft/meshtex.py estimate), against the export budget."""
+    import math as _m
+    from . import kernel
+    model = kernel._get_near(key, recipe_id, values, tol)
+    d = {k: v for k, v in texture.items() if k != "label"}
+    s = spec(d.pop("kind"), d.pop("amplitude"), d.pop("scale"), **d)
+    P, T, tf, off = [], [], [], 0
+    for f in model["faces"]:
+        P.append(f["P"])
+        T.append(np.asarray(f["T"]) + off)
+        tf += [f["feature"]] * len(f["T"])
+        off += len(f["P"])
+    if not P:
+        return {"covered": 0, "estimate": 0, "budget": meshtex.EXPORT_BUDGET, "max_edge": 0.0, "coarsest": 0.0}
+    V, F = np.concatenate(P).astype(float), np.concatenate(T).astype(np.int64)
+    names, tag = np.unique(np.asarray(tf, dtype=object).astype(str), return_inverse=True)
+    cover = np.ones(len(names), bool) if not s.features else np.isin(names, list(s.features))
+    cand = meshtex._mask(s, V, F, cover[tag], coarse=True)
+    me = meshtex.default_edge(s)
+    est = meshtex.estimate(V, F, cand, me) if cand.any() else 0
+    budget = meshtex.EXPORT_BUDGET
+    return {"covered": int(cand.sum()), "estimate": int(est), "budget": budget, "max_edge": me,
+            "coarsest": me * _m.sqrt(max(est, 1) / budget) * 1.05}
 
 
 def export_audit(st, p: dict, out_dir: Path | None = None, fmt: str = "stl", out: str | None = None) -> dict:
@@ -433,4 +500,4 @@ def op_texture_mesh(key, recipe_id, values, out=None, tol=0.05):
     return res
 
 
-KERNEL_OPS = {"texture_mesh": op_texture_mesh}
+KERNEL_OPS = {"texture_mesh": op_texture_mesh, "texture_preflight": op_texture_preflight}

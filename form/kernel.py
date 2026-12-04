@@ -1285,6 +1285,46 @@ def _fine_faces(model, tol: float = 0.02, ang: float = 0.12):
     return out
 
 
+def step_parts(model, name: str) -> list:
+    """[(label, solid, colour hex or None, why no colour)] for the STEP file: each part of an assembly under its
+    assembly() label (a single solid under the design's name), coloured when every coloured face of it shares one
+    look of the design's appearance(). STEP keeps a colour per part here, so a part with several looks gets none
+    and says so."""
+    from . import assembly as asm
+    looks = _looks(model)
+    a = asm.get(model)
+    if a is None or a.get("error"):
+        cols = {looks[f["feature"]]["color"] for f in model["faces"]
+                if f.get("feature") in looks and looks[f["feature"]].get("color")}
+        one = next(iter(cols)) if len(cols) == 1 else None
+        return [(name, model["shape"], one, "several looks" if len(cols) > 1 else "")]
+    out = []
+    for i, part in enumerate(a["spec"].parts):
+        cols = {looks[f["feature"]]["color"] for f, owner in zip(model["faces"], a["face_part"])
+                if owner == i and f.get("feature") in looks and looks[f["feature"]].get("color")}
+        one = next(iter(cols)) if len(cols) == 1 else None
+        out.append((part.label or part.id, a["printed"][i], one, "several looks" if len(cols) > 1 else ""))
+    return out
+
+
+def write_named_step(parts: list, path, name: str) -> dict:
+    """Write parts [(label, shape, colour hex | None, why)] as one STEP file: each a named product with its colour,
+    under one assembly named `name` (a single part is written as itself, named). Returns what it carries."""
+    import copy
+    from build123d import Color, Compound, export_step
+    kids = []
+    for label, shp, col, _why in parts:
+        c = copy.copy(shp)
+        c.label = str(label)
+        if col:
+            c.color = Color(col)
+        kids.append(c)
+    root = kids[0] if len(kids) == 1 else Compound(children=kids, label=str(name))
+    export_step(root, str(path))
+    return {"parts": [str(x[0]) for x in parts], "colours": {str(x[0]): x[2] for x in parts if x[2]},
+            **({"no_colour": {str(x[0]): x[3] for x in parts if x[3]}} if any(x[3] for x in parts) else {})}
+
+
 def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", tol=0.01, ang=0.1):
     """Write STEP (design frame) and STL (print frame). Returns paths and sizes.
     A design with mesh textures gets the textured mesh in its STL (and so its OBJ and GLB); the STEP stays smooth."""
@@ -1296,8 +1336,13 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
     step, stl = out / f"{name}.step", out / f"{name}.stl"
     t = time.perf_counter()
     mesh = getattr(model["recipe"], "mesh", False)
+    step_info = None
     if not mesh:
-        export_step(model["shape"], str(step))
+        try:                                           # each part named, coloured by the design's looks
+            step_info = write_named_step(step_parts(model, name), step, name)
+        except Exception:                              # noqa: BLE001 - names never cost the file: the plain solid
+            export_step(model["shape"], str(step))
+            step_info = {"parts": [], "note": "written as one unnamed solid: the parts could not be named"}
     tex = None if mesh else _textured(model, meshtex.EXPORT_BUDGET)
     zones = [] if mesh else _zones(model)
     glb = out / f"{name}.glb"
@@ -1328,6 +1373,8 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
                                 **({"coarser": info["coarser"]} if info.get("coarser") else {})}}
         if zones:
             out["glb"] = str(glb)
+        if step_info:
+            out["step_content"] = step_info
         return out
     oriented = _oriented(model["shape"], orientation)
     used = write_stl(oriented, stl, tol, ang)
@@ -1336,6 +1383,8 @@ def op_export(key, recipe_id, values, out_dir, name, orientation="as_modelled", 
            "stl_tolerance_mm": used["tolerance"], "print_bbox": [bb.size.X, bb.size.Y, bb.size.Z],
            "brep_volume_mm3": model["volume"], "seconds": round(time.perf_counter() - t, 3),
            "closure": used["closure"]}                     # closed or why not, the rung and the stated deviation
+    if step_info:
+        out["step_content"] = step_info
     if zones:                                          # the GLB carries the design's looks: the view tessellation, laid
         from . import appearance                       # as the STL is (rotated, centred, standing on z = 0)
         P, T = _mesh_arrays(model)

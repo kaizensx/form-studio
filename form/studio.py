@@ -276,11 +276,34 @@ def unknown_params(unknown, valid) -> StudioError:
                        params=list(map(str, unknown)))
 
 
+PROVENANCE_KEYS = ("source", "sigma", "instrument", "note", "tolerance")
+
+
 def check_provenance(provenance: dict | None, values: dict | None = None) -> None:
-    """Refuse a provenance entry whose source is not one Form Studio knows, naming the ones it does."""
+    """Refuse a provenance entry for a parameter the design does not have (when values are given), an entry key
+    Form Studio does not read, a source it does not know, a sigma that is not a positive number, or a tolerance that
+    is not ±t or [lower, upper]: each would otherwise vanish while the commit reads as success."""
     from . import fit as _fit
+    from .strict import strict_keys, strict_positive
+    if provenance is not None and not isinstance(provenance, dict):
+        raise StudioError("provenance must be an object {param: {source, sigma, instrument, note, tolerance}}.",
+                          "Give one entry per parameter.")
     for k, v in (provenance or {}).items():
+        if values is not None and k not in values:
+            raise unknown_params([k], values)
+        strict_keys(v, PROVENANCE_KEYS, f"provenance[{k!r}]")
         src = v.get("source") if isinstance(v, dict) else None
+        if "sigma" in v:
+            strict_positive(v["sigma"], f"provenance[{k!r}].sigma")
+        if "tolerance" in v:
+            t = v["tolerance"]
+            ok = (isinstance(t, (int, float)) and not isinstance(t, bool) and t > 0) or (
+                isinstance(t, (list, tuple)) and len(t) == 2 and all(isinstance(x, (int, float)) for x in t)
+                and float(t[0]) < float(t[1]))
+            if not ok:
+                raise StudioError(f"provenance[{k!r}].tolerance: {t!r} is not ±t (a number > 0) or [lower, upper].",
+                                  "Give the tolerance in the parameter's unit, e.g. 0.05 or [-0.02, 0.05].",
+                                  params=[str(k)])
         if src not in _fit.SIGMA_BY_SOURCE:
             raise StudioError(f"Provenance for {k}: “{src}” is not a source Form Studio knows.",
                               "Use one of: measured (the person measured it), specified (a datasheet or standard), "
@@ -476,6 +499,17 @@ class Studio:
         part = str(part or "").strip()
         if not re.fullmatch(r"[A-Za-z0-9_.\-]{1,60}", part):
             raise StudioError("Name the part by its id.", "plate_plan(project) lists the part ids (MCP); `form plates <project>` (CLI).")
+        known = self.part_ids(self.load(pid))
+        clearing = all(v in ("", None) for k, v in fields.items() if k in ("orientation", "material", "color"))
+        if part not in known and not (clearing and part in (self.load(pid).get("parts") or {})):
+            # a setting stored for a part the design does not have would be kept and never used
+            import difflib
+            near = difflib.get_close_matches(part, known, n=1, cutoff=0.5)
+            raise StudioError(f"“{part}” is not a part of this design" + (f" (did you mean “{near[0]}”?)" if near else "")
+                              + "; nothing was set.",
+                              ("Its parts: " + ", ".join(known) + ".") if known else
+                              "This design is one part: set its print settings for the whole design (set_print_setup, "
+                              "set_appearance).")
         with self.lock(pid):
             p = self.load(pid)
             parts = dict(p.get("parts") or {})
@@ -508,6 +542,22 @@ class Studio:
             self.save(p)
         self.activity(pid, "part", text, by=by)
         return {"project": pid, "part": part, "settings": parts.get(part, {})}
+
+    def part_ids(self, p: dict) -> list:
+        """The ids of the head's parts (its assembly's, or the bodies the view names); [] for a design of one solid."""
+        try:
+            recipe = self.recipe(p)
+            if self._declares_assembly(recipe):
+                spec = recipe.assembly(recipe.validate(self.rev(p)["values"]))
+                if spec is not None:
+                    return [x.id for x in spec.parts]
+        except Exception:                                # noqa: BLE001 - the view below says what the kernel built
+            pass
+        try:
+            v = self.view(p)
+        except Exception:                                # noqa: BLE001 - nothing built: no part to name
+            return []
+        return [x["id"] for x in ((v.get("assembly") or {}).get("parts") or []) if x.get("id")]
 
     def _plate_inputs(self, p: dict, recipe) -> dict:
         """Inputs of the plate plan and the material notes that are not at their defaults (they join the checks and
@@ -1770,7 +1820,7 @@ class Studio:
             unknown = [k for k in values if k not in head["values"]]
             if unknown:
                 raise unknown_params(unknown, head["values"])
-            check_provenance(provenance)
+            check_provenance(provenance, head["values"])
             vals = {**head["values"], **values}
             prov = {k: dict(v) for k, v in head["provenance"].items()}
             for k in vals:                     # a new number is not the one that was measured or specified: assumed,
@@ -1778,7 +1828,7 @@ class Studio:
                     prov[k] = {"source": "assumed"}                      # unless its provenance comes with it
             for k, v in (provenance or {}).items():
                 if k in prov and isinstance(v, dict) and v.get("source") in fit_mod.SIGMA_BY_SOURCE:
-                    prov[k] = {kk: v[kk] for kk in ("source", "sigma", "note", "instrument") if kk in v}
+                    prov[k] = {kk: v[kk] for kk in PROVENANCE_KEYS if kk in v}
             if vals == head["values"] and prov == head["provenance"]:
                 raise StudioError("Nothing changed.", "Edit a parameter or its provenance first.")
             key = self.geometry_key(p, self.rid(p), vals)

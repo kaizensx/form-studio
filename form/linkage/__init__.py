@@ -175,6 +175,23 @@ def dyad(delta2: complex, delta3: complex, alpha2: float, alpha3: float, beta2, 
     return (delta2 * a3 - delta3 * a2) / safe, (b2 * delta3 - b3 * delta2) / safe, det
 
 
+POSE_KEYS = ("at", "angle", "deg")
+
+
+def pose_angle(p: dict, i: int = 0) -> float:
+    """A pose's angle in degrees: "angle", or "deg" (the same); a pose with neither is at 0. Any other key is refused
+    by name: a pose read at angle 0 because its angle was spelt another way is the wrong linkage."""
+    if not isinstance(p, dict):
+        raise LinkageError(f"poses[{i}] is {{\"at\": [x, y], \"angle\": degrees}}.")
+    bad = [k for k in p if k not in POSE_KEYS]
+    if bad:
+        raise LinkageError(f"poses[{i}]: unknown key{'s' if len(bad) > 1 else ''} {', '.join(map(repr, bad))}; nothing "
+                           "was synthesised.", "A pose is {\"at\": [x, y], \"angle\": degrees} (\"deg\" is the same).")
+    if "angle" in p and "deg" in p and float(p["angle"]) != float(p["deg"]):
+        raise LinkageError(f"poses[{i}] gives angle {p['angle']} and deg {p['deg']}: say it once.")
+    return float(p.get("angle", p.get("deg", 0.0)))
+
+
 def three_positions(poses: list, steps: int = 24, keep: int = 5, max_size: float = 6.0,
                     require_crank: bool = False) -> list:
     """Four-bars that carry the coupler through three poses [{"at": [x, y], "angle": degrees}, ...]. Every free
@@ -186,7 +203,7 @@ def three_positions(poses: list, steps: int = 24, keep: int = 5, max_size: float
                            'poses=[{"at": [x, y], "angle": deg}, ...]. For more points use mode="path".')
     try:
         P = [_c(p["at"]) for p in poses]
-        ang = [math.radians(float(p.get("angle", 0.0))) for p in poses]
+        ang = [math.radians(pose_angle(p, i)) for i, p in enumerate(poses)]
     except (KeyError, TypeError, ValueError, IndexError):
         raise LinkageError("Each pose is {\"at\": [x, y], \"angle\": degrees}.") from None
     d2, d3 = P[1] - P[0], P[2] - P[0]
@@ -541,7 +558,7 @@ def synthesise(mode: str, poses: list | None = None, pairs: list | None = None, 
                    alternatives=[{**_report_link(c["link"]), "min_transmission_deg": c["analysis"]["transmission"]["min_deg"],
                                   "class": c["analysis"]["grashof"]["class"], "link": c["link"]} for c in cands[1:]],
                    free_choices=f"the two rotations of each grounded link, searched on a {360 / steps:g}° grid")
-        want = [{"at": [float(p["at"][0]), float(p["at"][1])], "angle": float(p.get("angle", 0.0))} for p in poses]
+        want = [{"at": [float(p["at"][0]), float(p["at"][1])], "angle": pose_angle(p)} for p in poses]
     elif mode == "function":
         r = freudenstein(pairs or [], ground)
         link, an = r["link"], r["analysis"]
