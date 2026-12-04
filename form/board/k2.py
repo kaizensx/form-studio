@@ -68,8 +68,9 @@ def _project_files(st, pid: str) -> tuple[dict, dict, Path, Path]:
 
 def _refresh(st, p: dict, pcb: Path, prev: dict, text: str, follow: bool = False) -> tuple[dict, dict | None]:
     """Read the board model again from the changed file (in the same frame), and record it on the design. follow:
-    the parts moved, so the enclosure is made again around the board when its code is still the one board_import
-    wrote (api.follow); the board drawn in the design is made again either way. Returns (board, follow's result)."""
+    the parts moved, so the board is measured again against the enclosure (api.after_change: the enclosure's code is
+    never rewritten; each misfit says what moved by how much); the board drawn in the design is made again either
+    way. Returns (board, after_change's result)."""
     board = api.read(pcb, origin=prev.get("origin"))
     known = {c["ref"]: c["height"] for c in prev["components"] if (c.get("height") or {}).get("provenance") in ("given", "measured")}
     for c in board["components"]:
@@ -92,8 +93,8 @@ def _refresh(st, p: dict, pcb: Path, prev: dict, text: str, follow: bool = False
                       "ts": time.time(), "key": api.board_key(board)}
         st.decide(p, "board", text)
         st.save(p)
-    fol = api.follow(st, st.load(p["id"]), board) if follow else None
     api._companion(st, st.load(p["id"]), board, _fresh_step(st, pcb))   # the board drawn as it is now
+    fol = api.after_change(st, st.load(p["id"]), board) if follow else None
     return board, fol
 
 
@@ -239,7 +240,7 @@ def schematic(st, action: str = "read", project: str | None = None, file: str | 
     target.parent.mkdir(parents=True, exist_ok=True)
     doc.save(target)
     return {"file": str(target), **info, "footprint_folders": [str(d) for d in dirs],
-            "next": "board_place places the parts; board_route routes them; board_import makes the enclosure around the board."}
+            "next": "board_place places the parts; board_route routes them; board_import gives the board's facts and a skeleton to design the enclosure on."}
 
 
 # ---- placement -----------------------------------------------------------------------------------------------------------
@@ -273,6 +274,7 @@ def place(st, project: str | None = None, file: str | None = None, out: str | No
         return {"file": str(pcb), "constraints": cons.describe(), "check": place_mod.check(doc, cons)}
     res = place_mod.place(doc, cons, rotate=rotate, only=only)
     cleared = 0
+    fol = None
     if res["moved"]:
         refs = {m["ref"] for m in res["moved"]}
         nets = {pd["net"] for f in doc.footprints() if f["ref"] in refs for pd in f["pads"] if pd["net"] > 0}
@@ -295,7 +297,8 @@ def place(st, project: str | None = None, file: str | None = None, out: str | No
         res["note"] = (f"{cleared} tracks and vias of the nets of the moved parts were removed: they no longer reach their "
                        "pads. board_route routes them again.")
     if p is not None and res["moved"]:
-        res["next"] = 'board_check(what="fit") measures the moved parts against the enclosure on the solids; board_route routes.'
+        res["next"] = ((fol or {}).get("next") or 'board_check(what="fit") measures the moved parts against the enclosure.') + \
+            " board_route routes."
     return res
 
 

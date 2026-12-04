@@ -1,7 +1,10 @@
-"""The board and enclosure loop for a project: import a board, make or keep its enclosure, check both, make fab files.
+"""The board and enclosure loop: read a board, give the agent what an enclosure must respect, check the agent's own
+enclosure against it, make fab files.
 
-    imp = import_board(st, "board.kicad_pcb")                       # a new design: the enclosure around the board
-    imp = import_board(st, "board.kicad_pcb", project=pid)          # the board changed: the checks say what moved
+    imp = import_board(st, "board.kicad_pcb")                       # the board's facts, the fit contract, a skeleton
+    p = st.create_design(name, imp["skeleton"] + features)          # the agent's enclosure; the board comes with it
+    imp = import_board(st, "board.kicad_pcb", project=pid)          # the board changed: the code is kept, "moved" says what
+    imp = import_board(st, "board.kicad_pcb", starting_point=True)  # Form Studio's generic box (never the default)
     fit(st, p)                                                      # the board against the enclosure (computed)
     checks(st, p, fabs=["jlcpcb"])                                  # KiCad's DRC/ERC (when installed) and fab limits
     fab_files(st, p, kinds=["gerbers", "drill", "pos", "bom", "step"])
@@ -13,13 +16,14 @@ and enclosure", "Board checks" and "Board fab files" for a design with a board.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import time
 from pathlib import Path
 
-from . import enclosure, fabs as fabs_mod, kicad_cli, model
+from . import enclosure, fabs as fabs_mod, kicad_cli, model, skeleton
 
-VERSION = 1
+VERSION = 2
 FORMATS = {".kicad_pcb": "kicad_pcb", ".emn": "idf"}
 STEP = (".step", ".stp")
 
@@ -85,14 +89,27 @@ def _step_heights(st, board: dict, step: Path, out: Path | None) -> dict:
     return r
 
 
+def staged_dir(st, sha: str) -> Path:
+    """Where a board read without a project waits for the design the agent writes around it (by its SHA-256)."""
+    return st.root / ".cache" / "board-import" / sha[:16]
+
+
 def import_board(st, file: str, project: str | None = None, name: str = "", step: str | None = None,
                  heights: dict | None = None, connectors: dict | None = None, regenerate: bool = False,
-                 faces: dict | None = None,
+                 faces: dict | None = None, starting_point: bool = False,
                  expect_head: int | None = None, lid_screw: float = 3.0, purpose: str | None = None,
                  use_kicad_step: bool | None = None) -> dict:
-    """Read a board and bring it into a project. Without project: a new design, the enclosure around the board.
-    With project: the board replaces the project's board; the enclosure stays as it is unless regenerate=True, so
-    its checks show what the new board no longer fits."""
+    """Read a board and give the agent what an enclosure for it must respect: the board model, its plug envelopes,
+    the parts the person uses (faces), mounting holes with their screws and inserts, keep-outs, the fit contract and
+    a skeleton design source with no geometry. The agent designs the enclosure itself (create_design from the
+    skeleton); the design picks the board up by the BOARD constant in its code, and board_check is the gate.
+
+    Without project: no design is made; the board waits (by its SHA-256) for the design whose code holds it.
+    With project: the board replaces that design's board; the design's code is never changed, and board_check says
+    what no longer fits ("changes" and "moved" list what moved). starting_point=True (regenerate=True is the same):
+    Form Studio's generic enclosure (form/board/enclosure.py: a rounded box and lid around the board), as a new
+    design or written over the project's code; never the default."""
+    starting_point = bool(starting_point or regenerate)
     src = Path(file).expanduser().resolve()
     board = read(src)
     notes = list(board["notes"])
@@ -138,19 +155,22 @@ def import_board(st, file: str, project: str | None = None, name: str = "", step
 
     created = False
     made = None
-    if not project:
-        text, defaults = enclosure.source(board, name or f"Enclosure for {src.stem}", lid_screw)
-        p = st.create_design(name or f"Enclosure for {src.stem}", text, brief=f"An enclosure for the board {src.name}.",
-                             purpose=purpose)
-        created, made = True, (text, defaults)
-    else:
+    p = None
+    if project:
         p = st.load(project)
-        if regenerate:
+        if starting_point:
             text, defaults = enclosure.source(board, p["name"], lid_screw)
-            p = st.update_design(p, text, note=f"Enclosure made again for the board {src.name}", origin="agent",
-                                 expect_head=expect_head, values=_follow_values(st, p, defaults))
+            p = st.update_design(p, text, note=f"Generic enclosure (starting point) for the board {src.name}",
+                                 origin="agent", expect_head=expect_head, values=_follow_values(st, p, defaults))
             made = (text, defaults)
-    d = board_dir(st, p["id"])
+    elif starting_point:
+        text, defaults = enclosure.source(board, name or f"Enclosure for {src.stem}", lid_screw)
+        p = st.create_design(name or f"Enclosure for {src.stem}", text, purpose=purpose,
+                             brief=f"A generic enclosure (Form Studio's starting point) for the board {src.name}.")
+        created, made = True, (text, defaults)
+    d = board_dir(st, p["id"]) if p else staged_dir(st, board["sha256"])
+    if p is None:
+        shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True, exist_ok=True)
     for f in [src] + [src.with_suffix(s) for s in (".kicad_pro", ".kicad_sch", ".emp")]:
         if f.is_file():
@@ -163,33 +183,107 @@ def import_board(st, file: str, project: str | None = None, name: str = "", step
         shutil.copyfile(step_path, d / step_path.name)
     if tmp_step:
         shutil.rmtree(tmp_step.parent, ignore_errors=True)
+    _write_board(d, board)
+    skel = skeleton.source(board, name or (p["name"] if p else f"Enclosure for {src.stem}"))
+    out = {"project": p["id"] if p else None, "created": created, "board": model.summary(board),
+           "connectors": [{k: c[k] for k in ("ref", "side_name", "side_from", "plug")} for c in board["connectors"]],
+           "faces": [{k: f.get(k) for k in ("ref", "kind", "label", "looks", "how", "x", "y", "u", "face", "size", "w",
+                                             "h", "z_mid", "height") if f.get(k) is not None} for f in out_faces],
+           "facts": skeleton.facts(board), "contract": skeleton.contract(board),
+           "missing_heights": model.missing_heights(board), "notes": notes}
+    if p is None:
+        out["skeleton"] = skel
+        out["staged"] = {"sha256": board["sha256"][:16], "file": src.name}
+        out["next"] = ("Design the enclosure yourself for this request: where and how it is mounted (handheld, wall, "
+                       "DIN rail, windshield, desk), how it opens, its style. Start from the skeleton (BOARD, FIT, "
+                       "openings(), extent(), board_layout(), std_parts(); no geometry) and add your own features with "
+                       "create_design(name, source=<skeleton + your features>); the board comes into that design by the "
+                       "BOARD constant in its code (or board_import(file, project=<id>) after). Cut every opening from "
+                       "openings() (each connector's plug envelope, each part the person sees or presses), then run "
+                       "board_check(project, what=\"fit\") and fix every FAIL before you say it is done. "
+                       "starting_point=True gives Form Studio's generic box instead (not for a real request).")
+        return out
+    out["head"] = st.load(p["id"])["head"]
+    p = _attach(st, p, board, src.name, step_path.name if step_path else None, made, created, prev)
+    kept_step = (d / step_path.name) if step_path else None      # the copy in the design: a KiCad export's folder is gone
+    out["companion"] = _companion(st, p, board, kept_step)
+    if made is not None:
+        out["generic"] = ("This is Form Studio's generic enclosure, a starting point that knows nothing of the request "
+                          "(where it goes, how it is held, its style): change it, or design one from the skeleton.")
+    else:
+        out["skeleton"] = skel
+    if prev and made is None:
+        out["changes"] = changes(prev, board)
+        mv = _moved(st, p, board)
+        if mv is not None:
+            out["moved"] = mv["moved"]
+            if mv.get("edit"):
+                out["board_constant_edit"] = mv["edit"]
+        out["next"] = ("The design's code was kept as it is. board_check(project, what=\"fit\") measures it against this "
+                       "board; \"moved\" says which opening, standoff or face the design must follow and by how much. "
+                       "Change the design (edit_design) yourself; board_constant_edit puts the new board into BOARD.")
+    if out["missing_heights"]:
+        out["next"] = (out.get("next", "") + " " if out.get("next") else "") + (
+            "Some parts have no height, so they are not checked against the lid: give heights={ref: mm}, a board "
+            "STEP (step=), or use_kicad_step=True when KiCad is installed.")
+    return out
+
+
+def _write_board(d: Path, board: dict) -> None:
     tmp = d / "board.json.tmp"
     tmp.write_text(json.dumps(board, indent=1, default=str), encoding="utf-8")
     from .. import fsutil
     fsutil.replace(tmp, d / "board.json")
+
+
+def _attach(st, p: dict, board: dict, file: str, step: str | None, made, created: bool, prev) -> dict:
+    """Record the board (already in <project>/board/) on the design."""
     with st.lock(p["id"]):
         p = st.load(p["id"])
         p["board"] = {**{k: x for k, x in (p.get("board") or {}).items() if k in ("enclosure_sha", "enclosure_text_sha")},
-                      "file": src.name, "format": board["format"], "sha256": board["sha256"], "ts": time.time(),
-                      "step": step_path.name if step_path else None, "key": board_key(board)}
+                      "file": file, "format": board["format"], "sha256": board["sha256"], "ts": time.time(),
+                      "step": step, "key": board_key(board)}
         if made is not None:
             _mark_made(st, p, *made)
-        st.decide(p, "board", f"Board {src.name} " + ("brought in" if created or not prev else "brought in again") +
+        st.decide(p, "board", f"Board {file} " + ("brought in" if created or not prev else "brought in again") +
                   f": {board['size'][0]:g} × {board['size'][1]:g} mm, {len(board['components'])} parts, "
                   f"{len(board['mounting_holes'])} mounting holes (read from the file).")
         st.save(p)
-    kept_step = (d / step_path.name) if step_path else None      # the copy in the design: a KiCad export's folder is gone
-    companion = _companion(st, p, board, kept_step)
-    out = {"project": p["id"], "head": p["head"], "created": created, "board": model.summary(board),
-           "connectors": [{k: c[k] for k in ("ref", "side_name", "side_from", "plug")} for c in board["connectors"]],
-           "faces": [{k: f.get(k) for k in ("ref", "label", "looks", "how")} for f in out_faces],
-           "missing_heights": model.missing_heights(board), "notes": notes, "companion": companion}
-    if prev and not regenerate:
-        out["changes"] = changes(prev, board)
-    if out["missing_heights"]:
-        out["next"] = ("Some parts have no height, so they are not checked against the lid: give heights={ref: mm}, "
-                       "a board STEP (step=), or use_kicad_step=True when KiCad is installed.")
-    return out
+    return st.load(p["id"])
+
+
+_SHA_IN_SOURCE = re.compile(r"""['"]sha256['"]\s*:\s*['"]([0-9a-f]{16})['"]""")
+
+
+def attach_staged(st, p: dict) -> dict | None:
+    """A design whose code holds a BOARD that board_import read without a project: bring that board into it (the
+    board model, its files, the board drawn in the design). Called after create_design and update_design; returns
+    what was done, or None when there is nothing to attach."""
+    if p.get("board"):
+        return None
+    src = st.source_text(p) or ""
+    m = _SHA_IN_SOURCE.search(src)
+    if not m or "board_layout" not in src:
+        return None
+    sd = staged_dir(st, m.group(1))
+    if not (sd / "board.json").is_file():
+        return None
+    try:
+        rec = st.recipe(p)
+        if not hasattr(rec, "board_layout"):
+            return None
+    except Exception:                                    # noqa: BLE001
+        return None
+    board = json.loads((sd / "board.json").read_text(encoding="utf-8"))
+    d = board_dir(st, p["id"])
+    d.mkdir(parents=True, exist_ok=True)
+    for f in sd.iterdir():
+        if f.is_file():
+            shutil.copyfile(f, d / f.name)
+    step = (board.get("imported") or {}).get("step")
+    p = _attach(st, p, board, board["file"], step, None, True, None)
+    comp = _companion(st, p, board, (d / step) if step and (d / step).is_file() else None)
+    return {"board": board["file"], "companion": comp}
 
 
 def schematic_for(pcb: Path) -> Path | None:
@@ -229,28 +323,61 @@ def _follow_values(st, p: dict, defaults: dict) -> dict:
     return {k: float(x) for k, x in defaults.items() if k in cur and k in old and abs(cur[k] - float(old[k])) < 1e-9}
 
 
-def follow(st, p: dict, board: dict) -> dict:
-    """The board's parts moved (board_place): make the enclosure again around the board as it is now, keeping every
-    parameter value that was changed, when its code is still the one board_import wrote. Code edited since is kept as
-    it is, and the result says so and how to make it again."""
-    b = p.get("board") or {}
-    text, defaults = enclosure.source(board, p["name"])
-    if _sha(text) == b.get("enclosure_text_sha"):
-        return {"regenerated": False, "why": "The board's changes do not change the enclosure."}
-    if not b.get("enclosure_sha") or _sha(st.source_text(p)) != b["enclosure_sha"]:
-        return {"regenerated": False,
-                "why": "The enclosure's code was changed after board_import made it, so it was kept as it is.",
-                "next": "board_check(what=\"fit\") says what no longer fits; board_import(file=..., project=..., "
-                        "regenerate=True) makes the enclosure again around the board (changes to its code are lost)."}
-    q = st.update_design(p, text, note=f"Enclosure made again around the placed board {board['file']}", origin="agent",
-                         values=_follow_values(st, p, defaults))
-    with st.lock(q["id"]):
-        q = st.load(q["id"])
-        _mark_made(st, q, text, defaults)
-        st.save(q)
-    return {"regenerated": True, "head": q["head"],
-            "text": "The enclosure was made again around the board as it is now (openings, standoffs and lid follow the "
-                    "moved parts); values that were changed by hand were kept."}
+def design_board(st, p: dict) -> dict | None:
+    """The BOARD constant the design's code was written for (the skeleton's, or the generic enclosure's), or None."""
+    try:
+        rec = st.recipe(p)
+        fn = getattr(type(rec), "board_layout", None)       # a design's module is not in sys.modules: its globals
+        b = (getattr(fn, "__globals__", None) or {}).get("BOARD")
+        return b if isinstance(b, dict) and "holes" in b and "faces" in b else None
+    except Exception:                                    # noqa: BLE001 - a design that does not load has no BOARD
+        return None
+
+
+def _moved(st, p: dict, board: dict) -> dict | None:
+    """What moved from the board the design's code was written for to the board as it is now, and the edit that
+    would put the new board into the code's BOARD (for the agent to apply; nothing is changed here)."""
+    old = design_board(st, p)
+    if old is None:
+        return None
+    new = enclosure.board_constant(board)
+    mv = skeleton.deltas(old, new)
+    return {"moved": mv, "edit": skeleton.constant_edit(st.source_text(p), old, new) if mv else None}
+
+
+def after_change(st, p: dict, board: dict) -> dict:
+    """The board changed under a design (board_place, board_route): its code is never rewritten. The fit is
+    measured again on the solids and each misfit says which opening, standoff or face moved and by how much."""
+    p = st.load(p["id"])
+    out: dict = {"rewritten": False,
+                 "why": "The enclosure's code is the design's own: Form Studio never rewrites it when the board changes."}
+    mv = _moved(st, p, board)
+    if mv is not None:
+        out["moved"] = mv["moved"]
+        if mv.get("edit"):
+            out["board_constant_edit"] = mv["edit"]
+    try:
+        rec = st.recipe(p)
+        if not hasattr(rec, "board_layout"):
+            out["fit"] = None
+            out["next"] = "The design has no board_layout(), so the board cannot be measured against it."
+            return out
+        r = fit(st, p)
+    except Exception as e:                               # noqa: BLE001 - the change is made; the check says why it did not run
+        out["fit_error"] = str(e)[:400]
+        out["next"] = "board_check(project, what=\"fit\") measures the moved board against the enclosure."
+        return out
+    out["fit"] = {"ok": r["ok"], "headline": r["headline"], "rev": r["rev"]}
+    out["misfits"] = r.get("misfits", [])
+    if r["ok"] and not mv:
+        out["next"] = "The enclosure still fits the board (computed)."
+    else:
+        out["next"] = ("Change the enclosure (edit_design) for what moved: " +
+                       ("; ".join(x["text"] for x in (mv or {}).get("moved", [])[:8]) or "see misfits") +
+                       (". Apply board_constant_edit with edit_design first so the code's BOARD is the board as it is now"
+                        if out.get("board_constant_edit") else "") +
+                       "; then board_check(project, what=\"fit\") again.")
+    return out
 
 
 def changes(old: dict, new: dict, tol: float = 0.01) -> list:
@@ -293,11 +420,13 @@ def _companion(st, p: dict, board: dict, step: Path | None) -> dict | None:
         rec = st.recipe(p)
         if not hasattr(rec, "board_layout"):
             return None
-        z0 = rec.board_layout(rec.validate(r["values"]))["board_z"]
+        lay = rec.board_layout(rec.validate(r["values"]))
+        z0 = float(lay["board_z"])
     except Exception:                                    # noqa: BLE001 - the drawing is a convenience, never a failure
         return None
+    attach = _holder(st, p, lay)
     out = board_dir(st, p["id"]) / "board-in-enclosure.step"
-    res: dict = {"board_z": z0}
+    res: dict = {"board_z": z0, "attach": attach}
     try:
         if step:
             st._k("board_step", timeout=300, path=str(step), board=board, z0=z0, out=str(out))
@@ -318,15 +447,53 @@ def _companion(st, p: dict, board: dict, step: Path | None) -> dict | None:
     if out is not None:
         try:
             st.import_reference(p, out, name="board.step")
-            with st.lock(p["id"]):                       # drawn as the board itself, not as a blueprint outline
-                q = st.load(p["id"])
-                for x in q["brief"].get("references", []):
-                    if x.get("kind") == "part" and x.get("file") == "board.step":
-                        x["role"] = "board"
-                st.save(q)
         except Exception as e:                           # noqa: BLE001
             res.setdefault("error", f"The board could not be kept as a reference part: {e}")
+    with st.lock(p["id"]):                               # drawn as the board itself, not as a blueprint outline
+        q = st.load(p["id"])
+        for x in q["brief"].get("references", []):
+            if x.get("kind") == "part" and x.get("file") == "board.step":
+                x["role"] = "board"
+        if q.get("board"):                               # where it was drawn: drawn again when the design moves it
+            q["board"]["drawn"] = {"z": round(z0, 4), "attach": attach, "key": board_key(board)}
+        st.save(q)
     return res
+
+
+def _holder(st, p: dict, lay: dict) -> str:
+    """The assembly part the board is fixed in: board_layout()'s board_part, else "box", else the first part; ""
+    for a design of one part."""
+    try:
+        rec = st.recipe(p)
+        a = rec.assembly(rec.validate(st.rev(p)["values"])) if hasattr(rec, "assembly") else None
+        ids = [x.id for x in (a.parts if a else [])]
+    except Exception:                                    # noqa: BLE001
+        ids = []
+    want = lay.get("board_part") or ""
+    if want in ids:
+        return want
+    return "box" if "box" in ids else (ids[0] if ids else "")
+
+
+def refresh_drawing(st, p: dict) -> None:
+    """Draw the board again when the design has moved it (its board_z or the part holding it changed) or the board
+    changed: the drawing always sits where the head revision's board_layout() says."""
+    b = p.get("board") or {}
+    try:
+        rec = st.recipe(p)
+        if not hasattr(rec, "board_layout"):
+            return
+        lay = rec.board_layout(rec.validate(st.rev(p)["values"]))
+        want = {"z": round(float(lay["board_z"]), 4), "attach": _holder(st, p, lay), "key": b.get("key")}
+    except Exception:                                    # noqa: BLE001
+        return
+    if b.get("drawn") == want:
+        return
+    board = load(st, p)
+    if board is None:
+        return
+    step = board_dir(st, p["id"]) / b["step"] if b.get("step") else None
+    _companion(st, p, board, step if step and step.is_file() else None)
 
 
 # ---- checks --------------------------------------------------------------------------------------------------------
@@ -364,10 +531,25 @@ def fit(st, p: dict) -> dict:
            "ok": bad == 0, "evidence": "computed (B-rep)", "layout": raw.get("layout"),
            "headline": (f"{bad} do not fit" if bad else "the board fits") +
                        (f", {warn} to look at" if warn else "") + (f", {nc} not checked" if nc else "")}
+    mv = _moved(st, p, board)
+    by_id: dict = {}
+    for m in (mv or {}).get("moved", []):
+        by_id.setdefault(m["id"], []).append(m)
+    for x in rows:                                   # what moved since the design's BOARD, on the row it explains
+        if x["id"] in by_id:
+            x["moved"] = [m["moved"] or m["text"] for m in by_id[x["id"]]]
+    out["misfits"] = [{"id": x["id"], "status": x["status"], "value": x.get("value"), "detail": x.get("detail"),
+                       **({"moved": by_id[x["id"]][0]["text"]} if x["id"] in by_id else {})}
+                      for x in rows if x["status"] in ("FAIL", "WARN")]
+    if mv and mv["moved"]:
+        out["moved"] = mv["moved"]
+        if mv.get("edit"):
+            out["board_constant_edit"] = mv["edit"]
     if made_for and not board["sha256"].startswith(made_for):
         out["made_for_other_board"] = True
-        out["note"] = ("The enclosure was made for an earlier version of this board; these checks measure it against "
-                       "the board as it is now. board_import(..., regenerate=True) makes it again.")
+        out["note"] = ("The design's code was written for an earlier version of this board; these checks measure it "
+                       "against the board as it is now, and \"moved\" says what moved by how much. Change the design "
+                       "for it (board_constant_edit puts the new board into its BOARD).")
     cache.write_text(json.dumps(out, default=str), encoding="utf-8")
     return out
 

@@ -448,12 +448,16 @@ in [`showcase/`](../showcase/README.md): a two-stage planetary gearbox (25 parts
   with its holes and cut-outs, thickness, every footprint's courtyard, side and the height it states, mounting holes
   with the screw that fits, connectors and the edge they mate through, keep-outs, track widths, drills and annular
   rings, and the rules in its `.kicad_pro`. IDF 3.0 (`.emn` with `.emp`) too. A board STEP gives measured heights.
-- **An enclosure made around it, as editable features.** Corner lugs clear of the board, standoffs under the mounting
-  holes, an opening for each connector sized from its plug's envelope and centred on its face, a lid with a lip printed
-  beside the box, vents, heat-set inserts and screws from the standard-parts tables in the parts list.
-- **Proved to fit, on the solids.** Board to wall, a standoff under each hole, each plug swept out through its wall,
-  every part of known height under the lid, a screwdriver's way to each board screw. Bring the changed board in and
-  the checks say what no longer lines up, and what moved. Bench › Board and enclosure.
+- **An enclosure designed for the request, not a template.** The board comes with its facts (mounting holes with
+  their screws and inserts, each plug's envelope, every button, light, IR emitter or receiver, sensor, display, knob,
+  vent, radio antenna and battery) and a skeleton with no geometry; the agent designs the enclosure for where it goes
+  and how it is used (handheld, wall, DIN rail, windshield, desk), as editable features. Form Studio's generic box is
+  there only when asked for (`starting_point=True`).
+- **Proved to fit, on the solids, whoever wrote the enclosure.** Its parts put together; board to wall, what holds
+  the board, each plug swept out through its wall, each part the person uses reached (an opening over it, a window
+  in line with it, a post within reach of a button), every part of known height under the lid, a screwdriver's way to
+  each board screw. When the board changes, the code is never rewritten: the checks say what no longer lines up, and
+  which opening or standoff moved by how much. Bench › Board and enclosure.
 - **The Board module for the rest.** Its DRC and ERC reported as its own, Gerbers, drill files, pick-and-place, BOM
   and the board STEP, when the Board module is installed (an opt-in module otherwise). JLCPCB, PCBWay and OSH Park's published
   limits, quoted with page and date. MCP `board_import`, `board_check`, `board_fab`; `form board`. See
