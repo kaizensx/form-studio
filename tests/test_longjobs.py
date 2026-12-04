@@ -410,7 +410,10 @@ class Progress(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         conv = Path(tmp.name) / ".conversations" / "abc"
         conv.mkdir(parents=True)
-        with mock.patch.dict(os.environ, {"FORM_DATA": tmp.name, "FORM_CONVERSATION": "abc"}):
+        # only this test's calls: a pipeline an earlier test started in this process (a design made is delivered,
+        # form/outputs.py) may still be exporting, and the longest call is the one shown
+        with mock.patch.dict(os.environ, {"FORM_DATA": tmp.name, "FORM_CONVERSATION": "abc"}), \
+                mock.patch.object(progress, "_calls", {}), mock.patch.object(progress, "_step", {}):
             tok = progress.kernel("prove", "v12", 470.0)
             got = progress.read(conv)
             self.assertEqual(got["waiting"]["text"], "Proving the brief")
