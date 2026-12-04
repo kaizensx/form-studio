@@ -1,6 +1,9 @@
 """A stand-in for an agent CLI, for tests. Speaks Claude Code's stream-json. No model, no network.
 
-    fake_agent.py <data_dir> <session-or-"-"> <model> <message>
+    fake_agent.py <data_dir> <session-or-"-"> <model> <message-or-"-">
+
+With "-" as the message it is read from stdin, the way the real CLIs get it (form/agents/base.py Run.stdin): on
+Windows a long message on the command line is refused before the agent starts.
 
 Behaviour is chosen by words in the message: "slow" waits until terminated; "make" creates a project folder and
 reports it from a create_project tool; "render" reports a render PNG; "outline" answers in Markdown (lists, code, a table); "boom" exits 1.
@@ -126,6 +129,8 @@ def netdrop(data: Path, first: str, sid: str) -> int:
 
 def main():
     data, session, model, message = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+    if message == "-":
+        message = sys.stdin.buffer.read().decode("utf-8")
     if session.startswith("gone"):
         print("No conversation found with session ID: " + session, file=sys.stderr)
         return 1
