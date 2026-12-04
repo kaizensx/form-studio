@@ -1,6 +1,26 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-04)
+
+Form Studio 1.1.0 is a large bug-fix release with four headlines. Settings is redesigned: ten pages, every row read the
+same way, and a search that takes you to the row. Form Studio Live brings explanations for known errors between
+releases, as small signed files you can switch off. Assemblies, analysis maps, tolerance stacks and FreeCAD export run
+many times faster. And results credit their sources, failing checks say what is wrong, and 3D models export 3MF.
+
+**Windows, from 1.0.0 or 1.0.1: install this version with the installer, once.** The updater in 1.0.0 and 1.0.1 cannot put an update in place on Windows. Download `FormStudio-windows-x64-setup.exe` from this release and run it; your projects and settings stay where they are (`%USERPROFILE%\FORM`). From 1.0.2 on, updates install from inside the app.
+
+### Highlights
+
+- **Settings, redesigned.** Ten pages, each thing in one place. Modules, apps, agents and providers share one row: where it stands, the one thing to do now, and the rest behind a chevron.
+- **Search that goes to the row.** Type a setting, a module, an agent or an action; the result opens its page, scrolls to the row and lights it. Agents and Modules open with a strip naming what needs you.
+- **Remove everything Form Studio installed.** One place lists each module, data set and program copy with its size; your designs, settings and own programs stay.
+- **Form Studio Live.** A small signed file, fetched once a day, explains known errors where they appear, with one button to the right place. Nothing about you is sent; `form live off` turns it off.
+- **Much faster on large designs.** An 18-part gearbox builds in 20 s instead of 168 s, its FreeCAD export takes 113 s instead of 618 s, a tolerance stack 106 s instead of 19 minutes, and curvature and zebra maps of an organic part take under a second.
+- **Checks that say what is wrong.** A failing check names the failure ("collides: at least 1.12 mm deep"), knife edges are named, and a diameter no face has reads UNPROVEN with the reason instead of failing against another face.
+- **Honest sources, 3MF for models.** Figures from a tool result are credited to it, not to model knowledge, and a 3D model's exports include a 3MF with each body's colour and material.
+- **Boards, CNC and agents that work first time.** Boards find the libraries of the KiCad Form Studio installs, CNC plans take a stock by its size, and sign-in, Gemini quotas, Codex keys and Windows agent runs are fixed.
+
+### Details
 
 - **A Live remedy never starts an install.** Its Install… button opens the module's row in Settings › Modules, where you press Install yourself. A published remedy can no longer word its own button for an install, a sign-in, a link or a copy: those show Form Studio's own label; only Open Settings and Retry may carry the remedy's words.
 - **Live links stay with the owners Form Studio links to.** A link with an escaped or backslashed path, or a `.` or `..` part, is refused, and huggingface.co links are allowed only for the data set Form Studio uses, not every owner's.
