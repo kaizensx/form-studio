@@ -175,7 +175,15 @@ class Terminal(unittest.TestCase):
         self.assertTrue(r["opened"])
         self.assertEqual(calls[0][0], "cmd.exe /k /bin/codex login")
         self.assertEqual(calls[0][1]["creationflags"], connect.CREATE_NEW_CONSOLE)
+        for k in ("stdin", "stdout", "stderr"):          # the new console is the window's input and output
+            self.assertNotIn(k, calls[0][1])
         self.assertTrue(connect.window_open("codex"))
+        connect._WINDOWS.clear()
+        calls.clear()
+        with mock.patch.object(ADAPTERS["codex"], "executable", return_value="/bin/codex"), \
+                mock.patch.dict(os.environ, {"FORM_INSTALL_FAKE": ""}):
+            connect.open_signin("codex", {}, popen=popen, platform="darwin")
+        self.assertIs(calls[0][1]["stdout"], subprocess.DEVNULL)  # osascript's own output is not needed
         connect._WINDOWS.clear()
 
     def test_login_commands(self):
@@ -274,12 +282,37 @@ class RemoveAnAgent(unittest.TestCase):
 
     def test_the_command_follows_the_installer(self):
         from form.installer import uninstall_hint as u
-        self.assertEqual(u("gemini", "C:/Users/x/AppData/Roaming/npm/gemini.cmd"), {"commands": ["npm uninstall -g @google/gemini-cli"]})
-        self.assertEqual(u("qwen", "/home/x/.nvm/versions/node/v22.1.0/bin/qwen"), {"commands": ["npm uninstall -g @qwen-code/qwen-code"]})
-        self.assertEqual(u("codex", "/opt/homebrew/Caskroom/codex/1/codex"), {"commands": ["brew uninstall --cask codex"]})
-        self.assertEqual(u("copilot", "C:/Users/x/AppData/Local/Microsoft/WinGet/Links/copilot.exe"), {"commands": ["winget uninstall GitHub.Copilot"]})
-        self.assertIn("url", u("claude", "C:/Users/x/.local/bin/claude.exe"))       # its own installer: its guide
+        self.assertEqual(u("gemini", "C:/Users/x/AppData/Roaming/npm/gemini.cmd", "win32"),
+                         {"commands": ["npm uninstall -g @google/gemini-cli"], "shell": "PowerShell"})
+        self.assertEqual(u("qwen", "/home/x/.nvm/versions/node/v22.1.0/bin/qwen")["commands"], ["npm uninstall -g @qwen-code/qwen-code"])
+        self.assertEqual(u("codex", "/opt/homebrew/Caskroom/codex/1/codex", "darwin")["commands"], ["brew uninstall --cask codex"])
+        self.assertEqual(u("copilot", "C:/Users/x/AppData/Local/Microsoft/WinGet/Links/copilot.exe")["commands"], ["winget uninstall GitHub.Copilot"])
         self.assertIsNone(u("claude", None))
+
+    def test_homebrew_only_on_macos_under_its_folders(self):
+        from form.installer import uninstall_hint as u
+        r = u("copilot", "/usr/local/bin/copilot", "linux")       # npm's default folder on Linux, no Homebrew there
+        self.assertFalse(any(c.startswith("brew ") for c in r.get("commands", [])), r)
+        r = u("copilot", "/usr/local/bin/copilot", "darwin")      # not a Homebrew link: not guessed
+        self.assertFalse(any(c.startswith("brew ") for c in r.get("commands", [])), r)
+
+    def test_a_script_install_gets_the_steps_not_the_install_guide(self):
+        import tempfile
+        from pathlib import Path
+        from form.installer import uninstall_hint as u
+        home = Path(tempfile.mkdtemp(prefix="form-home-"))
+        self.addCleanup(__import__("shutil").rmtree, home, True)
+        (home / ".local" / "share" / "claude" / "versions").mkdir(parents=True)
+        exe = home / ".local" / "bin" / "claude.exe"
+        with mock.patch("pathlib.Path.home", return_value=home):
+            r = u("claude", str(exe), "win32")
+            self.assertEqual(r["shell"], "PowerShell")
+            self.assertEqual(r["commands"], [f'Remove-Item -Force "{exe}"',
+                                             f'Remove-Item -Recurse -Force "{home / ".local" / "share" / "claude"}"'])
+            agy = home / "AppData" / "Local" / "agy" / "bin" / "agy"
+            r = u("antigravity", str(agy), "linux")
+            self.assertEqual(r["commands"][0], f"rm -f {agy}")
+        self.assertIn("url", u("claude", "D:/Tools/claude.exe", "win32"))    # not where its installer puts it: the guide
 
 
 class Routes(TempHome):

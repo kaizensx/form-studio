@@ -77,8 +77,10 @@ Item {
             tip: "How to remove " + (ag.a.label || "it") + ": Form Studio never uninstalls another installer's program itself"
             anchors.verticalCenter: parent.verticalCenter
             onClicked: { var u = ag.a.uninstall
-                if (u.commands && u.commands.length) { Bridge.copy(u.commands.join(" && "))
-                    Store.toast("Copied: " + u.commands.join(" && "), "Run it in a terminal to remove " + ag.a.label + ".") }
+                // Windows PowerShell 5 has no &&: its commands are joined with ;
+                if (u.commands && u.commands.length) { var line = u.commands.join(u.shell === "PowerShell" ? "; " : " && ")
+                    Bridge.copy(line)
+                    Store.toast("Copied: " + line, "Run it in " + (u.shell || "a terminal") + " to remove " + ag.a.label + ".") }
                 else if (u.url) Bridge.openLink(u.url) } }
         Btn { visible: ag.a.available && Store.chatDefault.agent !== ag.a.id; small: true; kind: "quiet"; text: "Make default"
             anchors.verticalCenter: parent.verticalCenter

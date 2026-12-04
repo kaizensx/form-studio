@@ -182,9 +182,9 @@ def _pretend_missing(sid: str) -> bool:
 
 
 def _run(cmd: list[str], timeout: float = 20) -> tuple[int, str]:
+    from .procs import run_bounded            # the timeout holds on Windows too (an npm .cmd wrapper and its node)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
-                           encoding="utf-8", errors="replace", cwd=tempfile.gettempdir())
+        r = run_bounded(cmd, timeout=timeout, encoding="utf-8", errors="replace", cwd=tempfile.gettempdir())
         return r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
         return 127, str(e)
@@ -528,16 +528,20 @@ def _m_npm_cli(package: str, brew_cask: str, docs: str):
     return methods
 
 
-def uninstall_hint(sid: str, exe: str | None) -> dict | None:
-    """How to remove an agent app Form Studio may have installed: {"commands": [...]} for a package manager it came
-    from (npm, Homebrew, winget, read from where the program is), else {"url": its install guide}. Form Studio never
-    removes another installer's program itself; it says how."""
+def uninstall_hint(sid: str, exe: str | None, platform: str | None = None) -> dict | None:
+    """How to remove an agent app Form Studio may have installed: {"commands": [...], "shell": where to run them} for a
+    package manager it came from (npm, Homebrew, winget, read from where the program is), or, for a program its
+    publisher's own script installed (Claude Code's and Antigravity CLI's official installers), the commands that
+    delete what that script put there: the program found, and Claude Code's versions folder. "url" is the guide.
+    Form Studio never removes another installer's program itself; it says how."""
     if not exe:
         return None
     try:
         sw = get(sid)
     except KeyError:
         return None
+    platform = platform or sys.platform
+    win = platform.startswith("win")
     try:
         real = os.path.realpath(exe)                      # an npm CLI in /opt/homebrew/bin links into node_modules
     except OSError:
@@ -555,16 +559,35 @@ def uninstall_hint(sid: str, exe: str | None) -> dict | None:
                 if c.startswith(prefix):
                     return c
         return ""
+    shell = "PowerShell" if win else "a terminal"
     npm, brew, winget = first("npm install -g "), first("brew install "), first("winget install ")
     if npm and ("node_modules" in p or "/npm/" in p or "/.nvm/" in p or "/.volta/" in p):
         pkg = npm.split("npm install -g ", 1)[1].split()[0]
         pkg = pkg.rsplit("@", 1)[0] if pkg.count("@") > 1 or (pkg.count("@") == 1 and not pkg.startswith("@")) else pkg
-        return {"commands": [f"npm uninstall -g {pkg}"]}
-    if brew and ("/homebrew/" in p or "/cellar/" in p or "/caskroom/" in p or p.startswith("/usr/local/bin/")):
-        return {"commands": [brew.replace("brew install", "brew uninstall", 1)]}
+        return {"commands": [f"npm uninstall -g {pkg}"], "shell": shell}
+    # Homebrew only on macOS, and only for a program under Homebrew's own folders (/usr/local/bin is npm's on Linux)
+    if brew and platform == "darwin" and ("/opt/homebrew/" in p or "/cellar/" in p or "/caskroom/" in p
+                                          or "/home/linuxbrew/" in p):
+        return {"commands": [brew.replace("brew install", "brew uninstall", 1)], "shell": shell}
     if winget and "winget" in p:
-        return {"commands": [winget.replace("winget install", "winget uninstall", 1)]}
+        return {"commands": [winget.replace("winget install", "winget uninstall", 1)], "shell": shell}
     url = next((m.url for m in meths if m.kind == "open" and m.url), "") or sw.homepage
+    script = any(any(("install.sh" in c or "install.cmd" in c or "install.ps1" in c) for c in (m.commands or []))
+                 for m in meths)
+    home = Path.home()
+    exe_p = Path(exe)
+    under_home = str(exe_p).replace("\\", "/").lower().startswith(str(home).replace("\\", "/").lower())
+    if script and under_home:
+        def rm(path: Path, folder: bool = False) -> str:
+            if win:
+                return f'Remove-Item {"-Recurse " if folder else ""}-Force "{path}"'
+            return f"rm -{'r' if folder else ''}f {shlex.quote(str(path))}"
+        cmds = [rm(exe_p)]
+        if sid == "claude":                              # the native installer keeps each version under share/claude
+            share = home / ".local" / "share" / "claude"
+            if share.is_dir():
+                cmds.append(rm(share, True))
+        return {"commands": cmds, "shell": shell, **({"url": url} if url else {})}
     return {"url": url} if url else None
 
 
@@ -868,7 +891,8 @@ REGISTRY: list[Software] = [
              "optional", "agents", _d_agent_signin("codex", "Codex"),
              _m_agent_signin("Press Sign in: a terminal window runs `codex login`. Or set OPENAI_API_KEY.",
                              "https://developers.openai.com/codex/auth", "codex"), needs=("codex",)),
-    Software("gemini", "Gemini CLI", "Google's agent. Pick it per conversation; it runs on your own Google account or API key.",
+    Software("gemini", "Gemini CLI", "Google's agent for a Google Cloud or Workspace account, or a Gemini API key. A personal "
+             "Google account or a Google AI Pro plan: install Antigravity CLI instead.",
              "optional", "agents", _d_cli("gemini", "Gemini CLI"),
              _m_npm_cli("@google/gemini-cli", "", "https://github.com/google-gemini/gemini-cli"),
              size="about 150 MB", homepage="https://github.com/google-gemini/gemini-cli"),
@@ -1046,8 +1070,11 @@ def survey(cfg: dict, platform: str | None = None, which=None, only: list[str] |
         if blocked and r["status"] not in ("ok", "info"):
             r["installable"] = False
             r["blocked_by"] = blocked
-        # pre-ticked: recommended or required, missing, and FORM can install it itself
-        r["default"] = r["installable"] and r["level"] in ("required", "recommended") and r["status"] == "missing"
+        # pre-ticked: recommended or required, missing, and FORM can install it itself. An agent app (and Form
+        # Studio's tools in one) is the person's choice, never pre-ticked: `form setup --yes`, `form install
+        # recommended` and every client of /api/install read this
+        r["default"] = r["installable"] and r["level"] in ("required", "recommended") and r["status"] == "missing" \
+            and r["group"] not in ("ai", "agents")
     return rows
 
 
@@ -1087,26 +1114,9 @@ _FAKE = ("import sys,time\nn=max(2,int(float(sys.argv[1])*2))\n"
          "for i in range(n):\n    print('simulated: step %d of %d' % (i+1,n), flush=True)\n    time.sleep(0.5)\n")
 
 
-def _kill(proc: subprocess.Popen) -> None:
-    """Stop a command and what it started. Never raises."""
-    try:
-        if platform_key() == "windows":
-            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, stdin=subprocess.DEVNULL)
-        else:
-            import signal
-            try:
-                os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
-                proc.terminate()
-            try:
-                proc.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    proc.kill()
-    except OSError:
-        pass
+# stop a command and what it started (also after the command itself exited), and the Windows Job object behind it:
+# form/procs.py, shared with every detection call (run_bounded)
+from .procs import kill_tree as _kill, win_job as _win_job, win_job_close as _win_job_close  # noqa: E402
 
 
 def _close(proc: subprocess.Popen) -> None:
@@ -1151,12 +1161,18 @@ class _Runner:
 
 
 def _popen(cmd, **kw) -> subprocess.Popen:
-    if platform_key() == "windows":
+    windows = platform_key() == "windows"
+    if windows:
         kw["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     else:
         kw["start_new_session"] = True                    # its own process group, so cancel stops the whole tree
-    return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                             errors="replace", bufsize=1, **kw)
+    if windows:
+        _win_job(proc)
+    else:
+        proc._form_group = True
+    return proc
 
 
 class Job:
@@ -1198,7 +1214,7 @@ class Job:
     def cancel(self) -> None:
         self._cancel.set()
         p = self._proc
-        if p is not None and p.poll() is None:
+        if p is not None:                     # also when only a program the command started is left
             _kill(p)
 
     # -- run --
@@ -1369,6 +1385,77 @@ class Job:
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
+    EXIT_GRACE_S = 2.0          # after the command exits: how long its last output may still come
+
+    def _stream(self, sid: str, proc: subprocess.Popen, limit: float) -> tuple[bool, bool]:
+        """Show the command's output until it exits (plus a short grace for its last lines), the person cancels or the
+        time limit passes. The pipe is read on a thread: a program the command left running in the background (a
+        daemon, an updater, an app opened after install) keeps the pipe open, and must not hold the step. Returns
+        (timed out, asked for a password)."""
+        import queue
+        q: "queue.Queue[str | None]" = queue.Queue()
+
+        def reader():
+            try:
+                for line in proc.stdout:
+                    q.put(line)
+            except (OSError, ValueError):
+                pass
+            q.put(None)
+        t = threading.Thread(target=reader, daemon=True, name="form-install-out")
+        t.start()
+        deadline = time.time() + limit
+        timed_out = wants_password = eof = False
+        exited_at = None
+        try:
+            while True:
+                try:
+                    line = q.get(timeout=0.2)
+                except queue.Empty:
+                    line = ""
+                if line is None:
+                    eof = True
+                    break
+                if line:
+                    if _SUDO.search(line):
+                        wants_password = True
+                    self.say(sid, line, "out")
+                if self._cancel.is_set():
+                    _kill(proc)
+                    break
+                if time.time() > deadline:
+                    timed_out = True
+                    _kill(proc)
+                    break
+                if proc.poll() is not None:
+                    exited_at = exited_at or time.time()
+                    if time.time() - exited_at > self.EXIT_GRACE_S:
+                        break
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                _kill(proc)
+            if not eof and (self._cancel.is_set() or timed_out):
+                t.join(2)                         # what was killed closes the pipe: keep its last lines
+                while True:
+                    try:
+                        line = q.get_nowait()
+                    except queue.Empty:
+                        break
+                    if line is None:
+                        eof = True
+                        break
+                    self.say(sid, line, "out")
+            elif not eof and proc.returncode is not None:
+                self.say(sid, "The command has finished; a program it started is still running and is left as it is.",
+                         "note")
+        finally:
+            self._proc = None
+            if eof or not t.is_alive():
+                _close(proc)                      # closing a pipe another thread still reads would wait for it
+            _win_job_close(proc)
+        return timed_out, wants_password
+
     def _exec(self, sid: str, cmd, cwd: str, env: dict | None = None, timeout: float | None = None) -> tuple[bool, str]:
         """Run one command (a shell string, or an argument list run without a shell), streaming its output."""
         fake = os.environ.get("FORM_INSTALL_FAKE")
@@ -1387,26 +1474,8 @@ class Job:
         except OSError as e:
             return False, str(e)
         self._proc = proc
-        timed_out = threading.Event()
-
-        def watchdog():
-            timed_out.set()
-            _kill(proc)
-        timer = threading.Timer(limit, watchdog)
-        timer.daemon = True
-        timer.start()
-        wants_password = False
-        try:
-            for line in proc.stdout:                      # ends when the command (and its children) close the pipe
-                if _SUDO.search(line):
-                    wants_password = True
-                self.say(sid, line, "out")
-            proc.wait()
-        finally:
-            timer.cancel()
-            self._proc = None
-            _close(proc)
-        if timed_out.is_set():
+        timed_out, wants_password = self._stream(sid, proc, limit)
+        if timed_out:
             mins = limit / 60
             return False, f"stopped after {mins:.0f} minutes" if mins >= 1 else f"stopped after {limit:.0f} s"
         if self._cancel.is_set():
