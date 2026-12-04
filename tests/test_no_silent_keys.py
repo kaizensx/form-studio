@@ -35,6 +35,16 @@ BOGUS = "zz_bogus_key"
 NO_PROJECT = "zz-no-such-project"
 VALUES = {"dict": {BOGUS: 1}, "list-dict": [{BOGUS: 1}], "list-any": [BOGUS], "enum": BOGUS}
 
+FIXTURE = "@fixture"         # PROBES: "project": FIXTURE is a real small design (a hook), made once on first use
+_FIXTURE: dict = {}
+
+
+def _fixture() -> str:
+    if "id" not in _FIXTURE:
+        _FIXTURE["id"] = mcp_server.studio().create("Probe hook", "hook", purpose="model")["id"]
+    return _FIXTURE["id"]
+
+
 BOARD = str(synth.header_to_ic(Path(TMP) / "probe.kicad_pcb").path)     # a board file: nets are read from it
 # the context an argument needs before its keys are read: {tool.arg: extra arguments}
 PROBES = {
@@ -123,6 +133,8 @@ def _mark(tool: str, arg: str) -> str | None:
 
 
 async def _probe(tool: str, args: dict) -> tuple[bool, str]:
+    if args.get("project") == FIXTURE:
+        args = {**args, "project": _fixture()}
     try:
         r = await asyncio.wait_for(SERVER.call_tool(tool, args), 120)
     except Exception as e:                                       # noqa: BLE001 - the refusal is what is looked at
