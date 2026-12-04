@@ -70,6 +70,7 @@ PROBES = {
     # parameter, joint and board reference names are the design's or the board's: read by the tool itself
     "tolerance_stack.tolerances": {"project": FIXTURE, "a": {"at": [0, 0, 0]}, "b": {"at": [0, 0, 1]},
                                    "tolerances": {BOGUS: 0.1}},
+    "tolerance_stack.rows": {"rows": [{"name": "Pocket", "nominal": 22.3, "tol": 0.08, BOGUS: 1}]},
     "motion_study.hold": {"project": FIXTURE, "hold": {BOGUS: 1.0}},
     "board_import.heights": {"project": "", "file": BOARD, "use_kicad_step": False, "heights": {BOGUS: 2.0}},
     # design tools (package E): names that are free (a dimension's, a scale's) are probed by what they hold; names
