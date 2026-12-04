@@ -9,7 +9,8 @@ After each return to Home, once Home is in front and the old workspace has been 
 - the Python objects of the types QML makes from Python (the viewport's geometry, the code highlighter: form/app
   qmlfree.py) are as many as after the second cycle: none is left behind;
 - the process's resident memory grows at most GROW_MB a cycle after the first two (caches, shaders, fonts and the
-  kernel's first answers are made in those), by a least-squares line through cycles 3 to CYCLES.
+  kernel's first answers are made in those), by the median of the slopes between every two of cycles 3 to CYCLES
+  (steady_slope: a one-time step does not count as growth, a leak does).
 
 The design is opened and left with run_js_queued, from the event loop as a click is handled: run from the journey's
 own frame (run_js), everything Qt deletes later because of it stays alive until the journey ends, which once read as
@@ -70,7 +71,14 @@ def rss_mb() -> float:
 
 
 def items(ui) -> int:
-    return sum(1 for _ in ui._walk(ui.win.contentItem()))
+    """The window's item tree on Home: the least of a few counts over about a second. An item left behind is in every
+    count; one that comes and goes on its own (seen on Windows runners: 3050 and 3051 in turn, 12-03) is not a leak."""
+    least = None
+    for _ in range(6):
+        n = sum(1 for _ in ui._walk(ui.win.contentItem()))
+        least = n if least is None else min(least, n)
+        ui.settle(150)
+    return least
 
 
 def qml_made(ui) -> int:
@@ -89,6 +97,18 @@ def slope(ys) -> float:
         return 0.0
     mx, my = (n - 1) / 2, sum(ys) / n
     return sum((i - mx) * (y - my) for i, y in enumerate(ys)) / sum((i - mx) ** 2 for i in range(n))
+
+
+def steady_slope(ys) -> float:
+    """MB a cycle, the median of the slopes between every two cycles (Theil-Sen). A leak adds about the same to every
+    cycle and gives the same answer as the least-squares line; a single step (a cache the 3D renderer or the allocator
+    makes once, seen at cycle 4 on macOS runners: +26 to +30 MB, then level) moves only the pairs across it, and no
+    longer reads as growth on every cycle."""
+    pairs = sorted((ys[j] - ys[i]) / (j - i) for i in range(len(ys)) for j in range(i + 1, len(ys)))
+    if not pairs:
+        return 0.0
+    m = len(pairs) // 2
+    return pairs[m] if len(pairs) % 2 else (pairs[m - 1] + pairs[m]) / 2
 
 
 def settle_home(ui):
@@ -130,9 +150,9 @@ def run(ui):
     lines = [f"cycle {n}: resident {m} MB, {k} items in the window, workspaces alive {a}; Homes alive in the design {hd}, "
              f"on Home {hh}; Python objects QML made {q}" for n, m, k, a, hd, hh, q in rows]
     after = [r[1] for r in rows[2:]]
-    per = slope(after)
-    lines.append(f"growth after the first two cycles: {per:+.2f} MB a cycle, least squares over {len(after)} cycles "
-                 f"({after[0]} to {after[-1]} MB; at most {GROW_MB})")
+    per = steady_slope(after)
+    lines.append(f"growth after the first two cycles: {per:+.2f} MB a cycle, median of pairwise slopes over {len(after)} "
+                 f"cycles (least squares {slope(after):+.2f}; {after[0]} to {after[-1]} MB; at most {GROW_MB})")
     print("measure " + "\nmeasure ".join(lines), flush=True)
     ui.out.mkdir(parents=True, exist_ok=True)
     (ui.out / "workspace-freed.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
