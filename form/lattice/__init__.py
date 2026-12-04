@@ -38,6 +38,14 @@ EVIDENCE_LAW = "computed (scaling law)"
 EVIDENCE_BUILT = "measured on the built solid"
 START = "# ---- Form Studio: lattice infill (edit with lattice_fill or `form lattice`) ----"
 END = "# ---- end of lattice infill ----"
+# the keys normalise() reads: region={...}, grading={...} per mode, and a distance grading's "from" when it is not
+# "boundary" (one of point or plane; a plane is {origin, normal})
+REGION_KEYS = ("min", "max")
+GRADING_MODES = ("uniform", "distance", "stress")
+GRADING_KEYS = {"uniform": ("mode",), "distance": ("mode", "density", "from", "over"),
+                "stress": ("mode", "density", "grid", "exponent", "study", "peak_MPa", "field_evidence")}
+GRADING_FROM_KEYS = ("point", "plane")
+PLANE_KEYS = ("origin", "normal")
 
 # Gibson-Ashby scaling: E* / Es = C rho^n, sigma* / sigma_ys = Cs rho^m
 LAWS = {
@@ -152,6 +160,8 @@ def normalise(kind: str, cell: float, form: str = "sheet", wall: float | None = 
                                "shortest strut).", ["strut_d", "density", "cell"])
         spec["strut_d"] = round(d, 5)
     if region:
+        from ..strict import strict_keys
+        strict_keys(region, REGION_KEYS, "region")
         try:
             lo, hi = [float(x) for x in region["min"]], [float(x) for x in region["max"]]
             assert len(lo) == 3 and len(hi) == 3
@@ -162,12 +172,26 @@ def normalise(kind: str, cell: float, form: str = "sheet", wall: float | None = 
     return spec
 
 
+def check_grading_keys(g, where: str = "grading") -> None:
+    """Every key of a grading read for its mode (and of a distance grading's from); else StudioError naming it."""
+    from ..strict import strict_choice, strict_keys
+    if not g:
+        return
+    strict_keys(g, sorted({k for ks in GRADING_KEYS.values() for k in ks}), where)
+    mode = strict_choice(g.get("mode") or "uniform", GRADING_MODES, f"{where}.mode")
+    strict_keys(g, GRADING_KEYS[mode], f"{where} ({mode})")
+    ref = g.get("from")
+    if mode == "distance" and isinstance(ref, dict):
+        strict_keys(ref, GRADING_FROM_KEYS, f"{where}.from")
+        if isinstance(ref.get("plane"), dict):
+            strict_keys(ref["plane"], PLANE_KEYS, f"{where}.from.plane", required=PLANE_KEYS)
+
+
 def _grading(g) -> dict | None:
+    check_grading_keys(g)
     if not g or (g.get("mode") or "uniform") == "uniform":
         return None
     mode = g.get("mode")
-    if mode not in ("distance", "stress"):
-        raise LatticeError(f"Unknown grading “{mode}”.", "uniform, distance or stress.", ["grading"])
     try:
         d0, d1 = (float(x) for x in g["density"])
     except (KeyError, TypeError, ValueError):

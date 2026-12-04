@@ -7,9 +7,9 @@ The probe is cheap: no design is built. Every other argument is a placeholder an
 passes only when it reads its arguments strictly before it opens anything (form/strict.py). PROBES gives a tool the
 context its argument needs to be reached (a real family for a part spec, kind="hole" for a hole's options).
 
-MARKS lists the arguments not strict yet, each with the work package that owns it. They run as expected failures: the
-package that makes one strict sees an unexpected success here and removes its mark (and adds a PROBES entry when the
-argument can only be checked inside a design)."""
+Every argument is strict: the entry checks in form/argcheck read keys, choices and list elements before anything
+opens, and what only the design knows is probed on a real small design (FIXTURE). MARKS would hold an argument that
+cannot be strict, with the written reason; it is empty and the file runs with zero expected failures."""
 import asyncio
 import atexit
 import json
@@ -87,19 +87,14 @@ PROBES = {
     "animate.to_values": {"project": FIXTURE, "kind": "morph", "to_values": {BOGUS: 1}},
     "save_variant.values": {"project": FIXTURE, "name": "probe", "values": {BOGUS: 1}},
     "redefine_feature.values": {"project": FIXTURE, "feature": "x", "change": {}, "values": {BOGUS: 1}},
+    "apply_lighter.changes": {"project": FIXTURE, "changes": {BOGUS: 1.0}},
+    "freecad_partdesign.edit": {"project": FIXTURE, "edit": {BOGUS: 1.0}},
+    "mass_properties.pose": {"project": FIXTURE, "pose": {BOGUS: 1.0}},
 }
 
-OPEN = "not assigned yet: strict reading, or a project fixture in PROBES"
-# tool (every argument) or tool.arg -> who makes it strict
-MARKS = {
-    # not in any package yet
-    "apply_lighter": OPEN,
-    "record_physical_result": OPEN, "analyze_reference": OPEN, "freecad_partdesign": OPEN, "mass_properties": OPEN,
-    "analyze_selection": OPEN, "annotate": OPEN, "ask_measurement": OPEN,
-    "propose_concepts": OPEN, "model_mesh": OPEN, "game_asset.budgets": OPEN, "calculate": OPEN,
-    "project_knowledge": OPEN, "make_lithophane": OPEN, "lattice_properties": OPEN, "lattice_fill": OPEN,
-    "photo_profile": OPEN, "photos_to_cad": OPEN, "scan_check": OPEN,
-}
+# tool (every argument) or tool.arg -> the written reason it cannot be read strictly. Empty: every argument is strict.
+# A new tool argument that drops keys fails here; make it strict (form/argcheck) instead of adding a mark.
+MARKS: dict[str, str] = {}
 
 
 def _kind(s: dict) -> str | None:

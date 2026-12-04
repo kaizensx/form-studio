@@ -27,6 +27,9 @@ def window_yield(mean: float, sd: float, lo: float, hi: float) -> float:
     return max(0.0, min(1.0, cdf((hi - mean) / sd) - cdf((lo - mean) / sd)))
 
 
+WIDTH_PAIR_KEYS = ("nominal", "measured")       # one measured pair: record_physical_result(kind="widths", widths=[...])
+
+
 class Calibration:
     """Studio-wide record of nominal-vs-measured internal widths per printer profile."""
 
@@ -45,8 +48,10 @@ class Calibration:
         return self._load()["records"]
 
     def add(self, profile: str, pairs: list, source: str, note: str = "", ref: dict | None = None) -> dict:
+        from .strict import strict_keys
         clean = []
-        for p in pairs:
+        for i, p in enumerate(pairs):
+            p = strict_keys(p, WIDTH_PAIR_KEYS, f"widths[{i}]", required=WIDTH_PAIR_KEYS)
             n, m = float(p["nominal"]), float(p["measured"])
             if not (math.isfinite(n) and math.isfinite(m)) or n <= 0 or m <= 0 or abs(m - n) > 3:
                 raise ValueError(f"Measurement {m} for nominal {n} is not plausible (differs by more than 3 mm).")
