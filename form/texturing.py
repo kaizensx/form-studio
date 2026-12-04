@@ -28,6 +28,8 @@ The audit (audit()) is computed on the displaced triangles, never assumed:
     is not called printable.
   - triangle quality: the smallest angle and the share of slivers (an angle under 5 degrees).
 A result is "printable" only when it is closed, oriented, has one shell per input shell and no self-intersection.
+Closed and oriented are form/mesh_audit.topology(): the same failures, by the same names, that the pipeline's
+"Export mesh is closed" check reads (export_check in the result), so the two never disagree.
 
 numpy and scipy; no kernel.
 """
@@ -194,32 +196,32 @@ def audit(V: np.ndarray, F: np.ndarray, shells_expected: int | None = None, self
     form/mesh_audit.CLOSED_FAILURES): no open or non-manifold edge; "oriented": no edge run the same way by both its
     triangles, and a positive volume."""
     t0 = time.perf_counter()
-    from .meshclose import components
-    E, S, key = _edge_keys(F)
-    uk, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
-    open_e = int((cnt == 1).sum())
-    nonman = int((cnt > 2).sum())
-    # orientation: an edge of two triangles must appear once as (a, b) and once as (b, a)
-    fwd = (E[:, 0] < E[:, 1]).astype(np.int64)
-    s = np.bincount(inv, weights=fwd, minlength=len(uk))
-    flipped = int(((cnt == 2) & (s != 1)).sum())
+    from .mesh_audit import topology
+    topo = topology(V, F, expected_components=shells_expected)      # the export check's own definition
+    open_e = int(topo.get("boundary_edges", 0))
+    nonman = int(topo.get("edges_with_more_than_two_faces", 0))
+    flipped = int(topo.get("inconsistent_winding_edges", 0))
     A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
-    vol = float(np.einsum("ij,ij->i", A, np.cross(B, C)).sum() / 6.0)
+    vol = float(np.einsum("ij,ij->i", A, np.cross(B, C)).sum() / 6.0) if len(F) else 0.0
     area = float(np.linalg.norm(np.cross(B - A, C - A), axis=1).sum() / 2)
-    shells = int(components(F).max() + 1) if len(F) else 0
-    closed = open_e == 0 and nonman == 0
-    oriented = flipped == 0 and vol > 0
+    shells = int(topo.get("components", 0))
+    fails = topo["failures"]
+    closed = not ({"empty_mesh", "nonfinite_coordinates", "open_boundary", "nonmanifold_edges"} & set(fails))
+    oriented = not ({"inconsistent_winding", "nonpositive_component_volume"} & set(fails)) and vol > 0
+    _E, _S, key = _edge_keys(F)
     out = {"triangles": int(len(F)), "vertices": int(len(np.unique(F))), "open_edges": open_e,
            "non_manifold_edges": nonman, "misoriented_edges": flipped, "closed": closed, "oriented": oriented,
+           "degenerate_faces": int(topo.get("degenerate_faces", 0)), "duplicate_faces": int(topo.get("duplicate_faces", 0)),
            "volume_mm3": round(vol, 3), "area_mm2": round(area, 3), "shells": shells,
-           "euler": int(len(np.unique(F)) - len(uk) + len(F)), "quality": quality(V, F)}
+           "euler": int(len(np.unique(F)) - len(np.unique(key)) + len(F)), "quality": quality(V, F),
+           "export_check": {"failures": fails, "passes": not fails,
+                            "same_as": "the pipeline's \"Export mesh is closed\" (form/mesh_audit.CLOSED_FAILURES)"}}
     if self_check:
         out["self_intersections"] = self_intersections(
             V, F, deadline=deadline if deadline is not None else time.monotonic() + AUDIT_S, progress=progress)
     si = (out.get("self_intersections") or {}).get("pairs", 0)
     cut = self_check and not out["self_intersections"].get("complete", True)
-    out["printable"] = bool(closed and oriented and si == 0 and not cut
-                            and (shells_expected is None or shells == shells_expected))
+    out["printable"] = bool(not fails and closed and oriented and si == 0 and not cut)
     why = []
     if not closed:
         why.append(f"{open_e} open and {nonman} non-manifold edges")
@@ -231,6 +233,9 @@ def audit(V: np.ndarray, F: np.ndarray, shells_expected: int | None = None, self
         why.append("the self-intersection test ran out of time (a coarser texture or a smaller region is quicker)")
     if shells_expected is not None and shells != shells_expected:
         why.append(f"{shells} shells, {shells_expected} before")
+    for f, text in (("degenerate_faces", "degenerate triangles"), ("duplicate_faces", "duplicate triangles")):
+        if f in fails:
+            why.append(f"{out[f]} {text}")
     out["why_not"] = why
     out["evidence"] = "computed on the triangles"
     out["seconds"] = round(time.perf_counter() - t0, 2)

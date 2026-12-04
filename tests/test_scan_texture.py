@@ -215,6 +215,41 @@ class Texture(unittest.TestCase):
         self.assertGreater(float(np.ptp(W[band, 1])), 0.2, "the band is textured")
         self.assertLess(float(np.abs(np.abs(W[out, 1]) - 7.0).max()), 1e-9, "outside the band stays smooth")
 
+    def test_export_check_and_texture_audit_agree(self):
+        # t11c: the texture audit said a 647,874-triangle textured STL was closed and the pipeline's "Export mesh is
+        # closed" failed it (on "unexpected_dimensions": the texture makes the STL larger than the CAD solid). One
+        # definition now: form/mesh_audit.CLOSED_FAILURES, read by the check and computed by the audit.
+        from form import checks as checks_mod, mesh_audit
+        V, F = box(n=6)
+        s = texturing.spec("knurl", 0.4, 1.5, edge_falloff=0.5)
+        W, G, _t, _i = meshtex.apply(V, F, ["box"] * len(F), [s])
+        p = write(os.path.join(TMP, "agree.stl"), W, G)
+        tris, _fmt, _sha = mesh_audit.read_stl(Path(p))
+        a = mesh_audit.audit(tris, bed=(300, 300, 300), margin=2.0, expected_size=[20, 14, 10],
+                             dimension_tolerance=0.05)
+        self.assertIn("unexpected_dimensions", a["failures"], "the texture makes it larger, on purpose")
+        mine = texturing.audit(*texturing.read_mesh(p)[:2], self_check=False)
+        self.assertTrue(mine["closed"] and mine["oriented"])
+        self.assertEqual(mesh_audit.closed_failures(a), mine["export_check"]["failures"])
+        a["volume_mm3"], a["textured"] = 2900.0, True
+        an = {"brep": {"valid": True, "solids": 1, "volume_mm3": 2800.0}, "interface_audit": [], "mesh": a,
+              "thin": {"t": 2.0}, "thickness_samples": 100,
+              "orientation_table": [{"id": "as_modelled", "footprint_mm": [20, 14], "height_mm": 10, "steep_mm2": 0,
+                                     "ceiling_mm2": 0, "contact_mm2": 280}]}
+        rec = type("R", (), {"fit": None, "features": [], "mesh": False})()
+        items = checks_mod.build(rec, {"bbox": [[0, 0, 0], [20, 14, 10]], "derived": []}, an,
+                                 {"orientation": "as_modelled", "purpose": "model", "process": ""}, None)
+        self.assertEqual(next(c for c in items if c["id"] == "mesh")["status"], "PASS")
+        # an STL the wrong size is still caught, by the conversion check, where it belongs
+        self.assertEqual(next(c for c in items if c["id"] == "conversion")["status"], "FAIL")
+        # an open mesh fails "closed" in both
+        tris2, _f, _s = mesh_audit.read_stl(Path(write(os.path.join(TMP, "open.stl"), W, G[:-3])))
+        a2 = mesh_audit.audit(tris2, bed=(300, 300, 300), margin=2.0)
+        mine2 = texturing.audit(*texturing.read_mesh(os.path.join(TMP, "open.stl"))[:2], self_check=False)
+        self.assertIn("open_boundary", mesh_audit.closed_failures(a2))
+        self.assertEqual(mesh_audit.closed_failures(a2), mine2["export_check"]["failures"])
+        self.assertFalse(mine2["closed"])
+
     def test_3mf_is_written(self):
         V, F = box(n=3)
         out = os.path.join(TMP, "b.3mf")

@@ -18,6 +18,15 @@ LIMITS = [
 
 PARTS_SUFFIX = '.parts.json'   # form/meshclose.py: triangles per solid of an STL that holds several solids
 
+# The failures that say a mesh is not one closed, consistently oriented surface: what the pipeline's "Export mesh is
+# closed" check fails on (form/checks.py) and what the texture audit calls closed and oriented (form/texturing.py,
+# through topology() below). The size against the bed and the size against the CAD solid are other checks
+# ("Fits the build volume", "STL matches the CAD solid"): a texture makes the STL larger than the smooth solid on
+# purpose, and that is no hole in it.
+CLOSED_FAILURES = ('empty_mesh', 'nonfinite_coordinates', 'degenerate_faces', 'duplicate_faces', 'open_boundary',
+                   'nonmanifold_edges', 'inconsistent_winding', 'unexpected_component_count',
+                   'nonpositive_component_volume')
+
 
 class Triangles(list):
     """The triangles of an STL; `parts` (triangle counts per solid, from the STL's sidecar) when it has one."""
@@ -191,6 +200,65 @@ def audit(triangles, bed=(180, 180, 180), margin=5.0, expected_components=1,
         failures.append('nonpositive_component_volume')
     result['status'] = 'FAIL' if failures else 'PASS_LIMITED_SCREEN'
     return result
+
+def closed_failures(result):
+    """The failures of an audit() result that are about the surface itself (CLOSED_FAILURES), in its order."""
+    return [f for f in result.get('failures', []) if f in CLOSED_FAILURES]
+
+
+def topology(V, F, expected_components=None, weld_grid=1e-6):
+    """The closed-surface part of audit() on an indexed mesh (numpy): the same counts and the same failure names,
+    for a mesh that is in memory and already welded (form/texturing.audit). V (n, 3), F (m, 3)."""
+    import numpy as np
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    V = np.asarray(V, float)
+    F = np.asarray(F, np.int64)
+    failures = []
+    out = {'failures': failures}
+    if not len(F):
+        failures.append('empty_mesh')
+        return out
+    if not np.all(np.isfinite(V)):
+        failures.append('nonfinite_coordinates')
+        return out
+    A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
+    cr = np.cross(B - A, C - A)
+    norm2 = np.einsum('ij,ij->i', cr, cr)
+    rep = (F[:, 0] == F[:, 1]) | (F[:, 1] == F[:, 2]) | (F[:, 2] == F[:, 0])
+    degenerate = int((rep | (norm2 <= weld_grid ** 4)).sum())
+    _u, cnt_f = np.unique(np.sort(F, axis=1), axis=0, return_counts=True)
+    duplicate = int((cnt_f - 1).sum())
+    E = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+    key = np.minimum(E[:, 0], E[:, 1]) * (int(F.max()) + 1) + np.maximum(E[:, 0], E[:, 1])
+    uk, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
+    fwd = np.bincount(inv, weights=(E[:, 0] < E[:, 1]).astype(float), minlength=len(uk))
+    boundary = int((cnt == 1).sum())
+    nonmanifold = int((cnt > 2).sum())
+    winding = int(((cnt == 2) & (fwd != 1)).sum())
+    n = len(F)
+    tri = np.tile(np.arange(n), 3)
+    order = np.argsort(inv, kind='stable')
+    g, t = inv[order], tri[order]
+    j = np.nonzero(g[1:] == g[:-1])[0]
+    graph = coo_matrix((np.ones(len(j)), (t[j], t[j + 1])), shape=(n, n))
+    ncomp, lab = connected_components(graph, directed=False)
+    origin = (V[F.reshape(-1)].min(0) + V[F.reshape(-1)].max(0)) / 2
+    a, b, c = A - origin, B - origin, C - origin
+    vols = np.bincount(lab, weights=np.einsum('ij,ij->i', a, np.cross(b, c)) / 6.0, minlength=ncomp)
+    out.update(degenerate_faces=degenerate, duplicate_faces=duplicate, boundary_edges=boundary,
+               edges_with_more_than_two_faces=nonmanifold, inconsistent_winding_edges=winding,
+               components=int(ncomp), signed_component_volumes_mm3=[float(v) for v in vols])
+    for count, name in [(degenerate, 'degenerate_faces'), (duplicate, 'duplicate_faces'), (boundary, 'open_boundary'),
+                        (nonmanifold, 'nonmanifold_edges'), (winding, 'inconsistent_winding')]:
+        if count:
+            failures.append(name)
+    if expected_components is not None and ncomp != expected_components:
+        failures.append('unexpected_component_count')
+    if np.any(vols <= 1e-9):
+        failures.append('nonpositive_component_volume')
+    return out
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

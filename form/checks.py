@@ -12,7 +12,7 @@ and a motion check's pose names the joint position where it was found.
 """
 from __future__ import annotations
 
-CHECKS_VERSION = 7          # 5: every vertex, every thin region (form/thickness.py); 6: structural walls fail; 7: textured STL volume N/A
+CHECKS_VERSION = 8          # 5: every vertex, every thin region (form/thickness.py); 6: structural walls fail; 7: textured STL volume N/A; 8: "closed" is the surface only, size goes to the conversion check
 STRUCTURAL_LINES = 3    # a structural feature's wall under this many nozzle widths fails the Thinnest-wall check
 NA = "N/A"           # a check that cannot run for this kind of design; never counted as a pass
 
@@ -44,12 +44,23 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
 
     m = analysis.get("mesh")
     if m:
-        # the size against the bed is "Fits the build volume" below (which knows about several plates), not this one
-        fails = [f for f in m.get("failures", []) if f != "exceeds_axis_aligned_envelope"]
-        add("mesh", "Export mesh is closed", "PASS" if m["status"] == "PASS_LIMITED_SCREEN" or not fails else "FAIL",
+        # closed means the surface: the failures of form/mesh_audit.CLOSED_FAILURES, the same definition the texture
+        # audit uses (form/texturing.audit). The size against the bed is "Fits the build volume" below (which knows
+        # about several plates) and the size against the CAD solid is "STL matches the CAD solid": a mesh texture
+        # makes the STL larger than the smooth solid on purpose, which is no hole (t11c: a closed textured STL failed
+        # this check on "unexpected_dimensions")
+        from .mesh_audit import CLOSED_FAILURES
+        fails = [f for f in m.get("failures", []) if f in CLOSED_FAILURES]
+        other = [f for f in m.get("failures", []) if f not in CLOSED_FAILURES]
+        if m["status"] == "ERROR":
+            fails = fails or list(m.get("failures") or ["unreadable"])
+        add("mesh", "Export mesh is closed", "FAIL" if fails else "PASS",
             f"{m.get('triangles', 0):,} triangles",
             "No open, non-manifold, flipped, duplicate or degenerate faces in the exported STL."
             if not fails else "Problems: " + ", ".join(fails) + ".", "computed")
+        dims = "unexpected_dimensions" in other
+        derr = m.get("dimension_errors_mm") or []
+        dtxt = (f" The STL's size differs from the solid's by up to {max(derr):.3f} mm." if dims and derr else "")
         dv = abs(m["volume_mm3"] - b["volume_mm3"]) / max(b["volume_mm3"], 1e-9)
         if mesh:
             add("conversion", "STL matches the CAD solid", NA, "mesh design",
@@ -58,12 +69,17 @@ def build(recipe, summary: dict, analysis: dict, ctx: dict, fit: dict | None) ->
         elif m.get("textured"):
             # a mesh texture displaces the surface by design: the STL's volume differs from the smooth CAD solid's by
             # the texture's amplitude, which is no conversion error (the mesh check above still runs on it)
-            add("conversion", "STL matches the CAD solid", NA, f"{dv*100:.1f}% volume (textured)",
-                f"Not comparable: the design's mesh texture displaces the exported surface on purpose. CAD "
-                f"{b['volume_mm3']/1000:.2f} cm³, textured mesh {m['volume_mm3']/1000:.2f} cm³.", "computed")
+            # its size is screened with the texture's depth added to the tolerance (form/kernel.op_analyse): a size
+            # off by more than that is still a conversion error
+            add("conversion", "STL matches the CAD solid", "FAIL" if dims else NA,
+                f"{dv*100:.1f}% volume (textured)",
+                (f"The textured STL's size is further from the CAD solid's than the texture's depth explains.{dtxt}"
+                 if dims else "Not comparable: the design's mesh texture displaces the exported surface on purpose.")
+                + f" CAD {b['volume_mm3']/1000:.2f} cm³, textured mesh {m['volume_mm3']/1000:.2f} cm³.", "computed")
         else:
-            add("conversion", "STL matches the CAD solid", "PASS" if dv <= 0.002 else ("WARN" if dv <= 0.01 else "FAIL"),
-                f"{dv*100:.3f}% volume", f"CAD {b['volume_mm3']/1000:.2f} cm³, mesh {m['volume_mm3']/1000:.2f} cm³. "
+            st = "PASS" if dv <= 0.002 else ("WARN" if dv <= 0.01 else "FAIL")
+            add("conversion", "STL matches the CAD solid", "FAIL" if dims else st,
+                f"{dv*100:.3f}% volume", f"CAD {b['volume_mm3']/1000:.2f} cm³, mesh {m['volume_mm3']/1000:.2f} cm³.{dtxt} "
                 "Guards against unit or tessellation errors in conversion.", "computed")
 
     if ctx.get("purpose") == "model":            # a 3D model: no printer, so no print checks (form/purpose.py)
