@@ -24,11 +24,11 @@
 <link rel="manifest" href="manifest.webmanifest?v=51bed737">
 <link rel="preload" href="fonts/Geist.woff2?v=9b6f5ff4" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/GeistMono.woff2?v=bf970bb2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=928b9200">
-<link rel="stylesheet" href="css/home.css?v=928b9200">
+<link rel="stylesheet" href="css/site.css?v=3fdd9e2c">
+<link rel="stylesheet" href="css/home.css?v=3fdd9e2c">
 <script>document.documentElement.classList.add("js");if(/[?&]reduce/.test(location.search))document.documentElement.classList.add("reduce");try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js?v=928b9200"}}</script>
-<script type="module" src="js/home.js?v=928b9200"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js?v=3fdd9e2c"}}</script>
+<script type="module" src="js/home.js?v=3fdd9e2c"></script>
 </head>
 <body class="landing">
 <!--nav-->
@@ -301,7 +301,9 @@
       <details><summary>Is it real CAD, or a mesh?</summary><div><p>Real CAD: a parametric B-rep solid built feature by feature in a CAD kernel. It goes out as STEP, as STL, 3MF, OBJ or GLB, and as drawings, each derived from the solid of one revision.</p></div></details>
       <details><summary>Can I edit the design myself?</summary><div><p>Yes. Change a parameter, drag a face or type a dimension on the model. The agent sees what you changed by hand, and every change is a revision you can go back to.</p></div></details>
       <details><summary>Do I need a 3D printer?</summary><div><p>No. Printing is optional and off unless you turn it on. When it is on, Form Studio drives the slicer you already use; a slice is a simulation, not a print.</p></div></details>
-      <details><summary>Which agents does it work with?</summary><div><p>Any agent that speaks MCP: Claude Code, Codex, Gemini CLI, Cursor, Google Antigravity, VS Code, Claude Desktop and others, on model APIs or local models. In the app, Settings › Agents &amp; models adds Form Studio to the apps it finds with one click, and the chat can install and sign in an agent for you. Every tool is also a <code>form</code> command.</p></div></details>
+      <details><summary>Which agents does it work with?</summary><div><p>Any agent that speaks MCP: Claude Code, Codex, Gemini CLI, Cursor, Google Antigravity, VS Code, Claude Desktop and others, on model APIs or local models. In the app, Settings › Agents adds Form Studio to the apps it finds with one click, and the chat can install and sign in an agent for you. Every tool is also a <code>form</code> command.</p></div></details>
+      <details><summary>Where do I set things up?</summary><div><p>In Settings: ten pages, each thing in one place. Every module, app and agent reads the same way, with where it stands and the one thing to do now, and the search opens the exact row.</p></div></details>
+      <details><summary>How does it stay up to date?</summary><div><p>Updates come from one release line and install on restart. Between releases, Form Studio Live fetches a small signed file once a day and explains known errors where they appear, with one button to the right place. Nothing about you is sent, and it can be switched off.</p></div></details>
       <details><summary>Does it upload my files?</summary><div><p>No. Form Studio runs on your computer and never uploads your files on its own. With a cloud agent, the conversation and the renders you share go to that agent's provider.</p></div></details>
       <details><summary>Where do the numbers on this page come from?</summary><div><p>From real runs: the engine's build, checks and drawing of the showcase designs, one run of the proof sheet and the agent session, and the published benchmarks. <a href="measure/">How we measure</a> lists each run and how to repeat it.</p></div></details>
     </div>

@@ -5,9 +5,9 @@
 //  recon  mesh to CAD (site/js/recon.js, its own canvas)
 //  proof  a real run of scripts/proof_demo.py, its rows measured on the solid of each revision (assets/data/proof.json)
 import * as THREE from "three";
-import { reduced } from "./motion.js?v=928b9200";
-import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, fitPoints, sectionCaps, makeRenderer, onTheme, visible, esc } from "./showcase.js?v=928b9200";
-import { loadGLB, fresh } from "./data.js?v=928b9200";
+import { reduced } from "./motion.js?v=3fdd9e2c";
+import { SHOW, loadDesign, buildParts, geometry, inks, inkFor, lights, viewDir, fit, fitPoints, sectionCaps, makeRenderer, onTheme, visible, esc } from "./showcase.js?v=3fdd9e2c";
+import { loadGLB, fresh } from "./data.js?v=3fdd9e2c";
 
 const $ = (s) => document.querySelector(s);
 // a range's filled part follows its value, set by hand or by a panel playing itself
@@ -279,7 +279,7 @@ async function gear({ renderer, camera }) {
 
 // ---------- 04 mesh to CAD: its own canvas ----------
 async function recon() {
-  const m = await import("./recon.js?v=928b9200");
+  const m = await import("./recon.js?v=3fdd9e2c");
   await m.initRecon();
   return {};
 }

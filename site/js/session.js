@@ -3,9 +3,9 @@
 // be read). Beside it the design builds feature by feature: the faces each feature made, from the engine's
 // tessellation of the revision the run ended on (site/assets/data/session-flange.glb).
 import * as THREE from "three";
-import { reduced } from "./motion.js?v=928b9200";
-import { geometry, inks, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=928b9200";
-import { loadGLB, fresh } from "./data.js?v=928b9200";
+import { reduced } from "./motion.js?v=3fdd9e2c";
+import { geometry, inks, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=3fdd9e2c";
+import { loadGLB, fresh } from "./data.js?v=3fdd9e2c";
 
 const $ = (s) => document.querySelector(s);
 

@@ -3,9 +3,9 @@
 // touch screen, when it is the card in the middle of the screen. One off-screen renderer draws every card; a card
 // off the screen is not drawn (it is drawn again as it comes back), and nothing moves with reduced motion.
 import * as THREE from "three";
-import { reduced } from "./motion.js?v=928b9200";
-import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=928b9200";
-import { fresh } from "./data.js?v=928b9200";
+import { reduced } from "./motion.js?v=3fdd9e2c";
+import { SHOW, loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=3fdd9e2c";
+import { fresh } from "./data.js?v=3fdd9e2c";
 
 const $ = (s) => document.querySelector(s);
 const YAW = THREE.MathUtils.degToRad(18);

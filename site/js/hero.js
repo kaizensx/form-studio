@@ -3,8 +3,8 @@
 // part's own direction: structure in the part's ink, cuts and finishes as a translucent ghost. Labels carry the
 // parameter values the exporter read from the revision.
 import * as THREE from "three";
-import { scrub, easeInOut, span, clamp, reduced } from "./motion.js?v=928b9200";
-import { loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=928b9200";
+import { scrub, easeInOut, span, clamp, reduced } from "./motion.js?v=3fdd9e2c";
+import { loadDesign, buildParts, inks, inkFor, lights, viewDir, fit, makeRenderer, onTheme, esc } from "./showcase.js?v=3fdd9e2c";
 
 const $ = (s) => document.querySelector(s);
 

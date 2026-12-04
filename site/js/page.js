@@ -3,7 +3,7 @@ const navB = () => { const n = document.querySelector(".nav > .wrap") || documen
   if (n) document.documentElement.style.setProperty("--nav-b", `${Math.ceil(n.getBoundingClientRect().bottom)}px`); };
 // Every page that is not the home page: the shared nav, and the home page's quiet motion. The title rises a word at
 // a time under a small eyebrow (where the page sits on the site); the page's blocks fade up as they arrive.
-import "./nav.js?v=928b9200";
+import "./nav.js?v=3fdd9e2c";
 
 const title = document.querySelector("main h1, .prose h1");
 if (title) {
