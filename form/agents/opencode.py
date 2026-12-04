@@ -14,13 +14,15 @@ import os
 import subprocess
 from pathlib import Path
 
+from ..isolation import host_home, host_var
+
 from .base import Adapter, Parser, Run, opening, read_json, short, tool_name
 
 _LISTS: dict = {}
 
 
 def _data_home() -> Path:
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "opencode"
+    return Path(host_var("XDG_DATA_HOME") or host_home() / ".local" / "share") / "opencode"
 
 
 def _find(obj, key):
@@ -111,7 +113,7 @@ class OpenCode(Adapter):
     def models(self, cfg, exe):
         """`opencode models` lists provider/model ids; only the providers you connected (and OpenCode's own) are shown."""
         out = [{"id": "default", "label": "Default", "note": "Whatever OpenCode is set to use"}]
-        conf = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+        conf = host_var("XDG_CONFIG_HOME") or str(host_home() / ".config")
         own = read_json(Path(conf) / "opencode" / "opencode.json").get("model")
         if isinstance(own, str) and own:
             out[0].update(configured=own, configured_label=self.model_label(own), note=f"From your OpenCode config: {own}")

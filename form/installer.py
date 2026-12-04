@@ -45,6 +45,8 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from .isolation import host_home
 from typing import Callable
 
 CLAUDE_DOCS = "https://code.claude.com/docs/en/setup"       # the official install page (docs.claude.com redirects here)
@@ -599,7 +601,7 @@ def gemini_signed_in(cfg: dict | None = None) -> tuple[bool, str]:
             return True, f"{var} is set in the environment."
     if agent_keys.status()["gemini_api_key"]["set"]:
         return True, "Uses the Gemini API key stored in Form Studio."
-    home = Path(os.environ.get("GEMINI_CLI_HOME") or Path.home()) / ".gemini"
+    home = Path(os.environ.get("GEMINI_CLI_HOME") or host_home()) / ".gemini"
     if (home / "oauth_creds.json").exists():
         return True, "Signed in with Google in Gemini CLI."
     try:

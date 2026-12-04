@@ -25,7 +25,7 @@ import types
 from pathlib import Path
 
 from . import _bbl, orca
-from .common import first_dir, find_app as _find, platform, shipped_dirs
+from .common import expand, first_dir, find_app as _find, platform, shipped_dirs
 from .common import parse_layers as _parse_layers
 
 
@@ -82,7 +82,7 @@ def make(kind: str, label: str, *, program: str, share: str, conf_name: str, app
     def resolve(cfg: dict) -> dict:
         st = settings(cfg)
         app = find_app(cfg)
-        shown = Path(app or st["app"] or apps[platform()][0]).expanduser()
+        shown = Path(expand(app or st["app"] or apps[platform()][0]))
         out = _bbl.resolve(fam, cfg["slicer"], shown, config_dir(cfg), st)
         if not app:
             out["reason"] = (f"{label} was not found (looked for {apps[platform()][0]}). "

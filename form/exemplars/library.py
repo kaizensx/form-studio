@@ -32,6 +32,8 @@ import time
 import unicodedata
 from pathlib import Path
 
+from ..isolation import host_home
+
 from . import library_pack
 
 LABEL = "study reference, not the Form API"
@@ -72,7 +74,7 @@ def library_dir() -> Path:
             return Path(str(p)).expanduser()
     except Exception:                                   # noqa: BLE001
         pass
-    return Path("~/FORM-library").expanduser()
+    return host_home() / "FORM-library"
 
 
 def installed(folder: Path | None = None) -> bool:

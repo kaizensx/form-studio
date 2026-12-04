@@ -21,9 +21,19 @@ from pathlib import Path
 from typing import Callable
 
 # where the apps that can use Form Studio's tools keep their settings (~/.cursor/mcp.json, ~/.claude.json, …).
-# FORM_APPS_HOME stands in for the home folder here only: the interface journeys point it at their own folder, so a
-# test never reads, or writes into, the MCP settings of the person whose computer runs it.
-HOME = Path(os.environ.get("FORM_APPS_HOME") or Path.home())
+# FORM_HOST_HOME or FORM_APPS_HOME stand in for the home folder (the interface journeys point FORM_APPS_HOME at their own
+# folder), and an isolated run (form/isolation.py) gets an empty stand-in, so a test never reads, or writes into, the
+# MCP settings of the person whose computer runs it.
+HOME: Path | None = None    # a folder set here (tests) wins; None: isolation.host_home() at the time of each call
+
+
+def _home() -> Path:
+    """The home folder apps' settings are read from and written to: FORM_HOST_HOME or FORM_APPS_HOME when set, an
+    empty stand-in when the run is isolated (form/isolation.py), else the person's home."""
+    if HOME is not None:
+        return HOME
+    from .isolation import host_home
+    return host_home()
 BAMBU_URL = "https://bambulab.com/en/download/studio"
 
 
@@ -76,7 +86,8 @@ def mcp_command() -> str:
 def _run(cmd: list[str], timeout=30) -> tuple[int, str]:
     try:
         from .procs import run_bounded            # the timeout holds on Windows too (form/procs.py)
-        r = run_bounded(cmd, encoding="utf-8", errors="replace", timeout=timeout,
+        from .isolation import child_env          # an isolated run: the CLI sees the stand-in home, not the real one
+        r = run_bounded(cmd, encoding="utf-8", errors="replace", timeout=timeout, env=child_env(),
                         cwd=tempfile.gettempdir())   # a tool started from a deleted folder can abort (OpenSCAD does)
         return r.returncode, (r.stdout + r.stderr).strip()
     except (OSError, subprocess.SubprocessError) as e:
@@ -219,17 +230,19 @@ def _json_command(path: Path, key: str = "mcpServers") -> str | None:
 # ---- apps that use Form Studio's tools through a JSON config file ----------------------------------------------------
 
 def _appdata() -> Path:
-    return Path(os.environ.get("APPDATA") or HOME / "AppData" / "Roaming")
+    from .isolation import host_var
+    return Path(host_var("APPDATA") or _home() / "AppData" / "Roaming")
 
 
 def _localappdata() -> Path:
-    return Path(os.environ.get("LOCALAPPDATA") or HOME / "AppData" / "Local")
+    from .isolation import host_var
+    return Path(host_var("LOCALAPPDATA") or _home() / "AppData" / "Local")
 
 
 def _app_installed(mac: str = "", win: str = "", clis: tuple = ()) -> bool:
     if mac and sys.platform == "darwin" and (Path("/Applications") / mac).exists():
         return True
-    if mac and sys.platform == "darwin" and (HOME / "Applications" / mac).exists():
+    if mac and sys.platform == "darwin" and (_home() / "Applications" / mac).exists():
         return True
     if win and sys.platform.startswith("win") and (_localappdata() / "Programs" / win).exists():
         return True
@@ -263,26 +276,26 @@ class JsonClient:
 def antigravity_paths() -> list[Path]:
     """Antigravity's MCP config: ~/.gemini/config/mcp_config.json (antigravity.google/docs/mcp), and the file earlier
     releases read, ~/.gemini/antigravity/mcp_config.json."""
-    return [HOME / ".gemini" / "config" / "mcp_config.json", HOME / ".gemini" / "antigravity" / "mcp_config.json"]
+    return [_home() / ".gemini" / "config" / "mcp_config.json", _home() / ".gemini" / "antigravity" / "mcp_config.json"]
 
 
 def vscode_user_dir() -> Path:
     if sys.platform == "darwin":
-        return HOME / "Library/Application Support/Code/User"
+        return _home() / "Library/Application Support/Code/User"
     if sys.platform.startswith("win"):
         return _appdata() / "Code" / "User"
-    return HOME / ".config" / "Code" / "User"
+    return _home() / ".config" / "Code" / "User"
 
 
 def json_clients() -> list[JsonClient]:
     """Every app Form Studio can add its tools to by editing a JSON file, found on this computer or not (present)."""
-    gem = HOME / ".gemini" / "settings.json"
-    cur = HOME / ".cursor" / "mcp.json"
-    desk = (HOME / "Library/Application Support/Claude/claude_desktop_config.json" if sys.platform == "darwin"
+    gem = _home() / ".gemini" / "settings.json"
+    cur = _home() / ".cursor" / "mcp.json"
+    desk = (_home() / "Library/Application Support/Claude/claude_desktop_config.json" if sys.platform == "darwin"
             else _appdata() / "Claude/claude_desktop_config.json" if sys.platform.startswith("win")
-            else HOME / ".config/Claude/claude_desktop_config.json")
+            else _home() / ".config/Claude/claude_desktop_config.json")
     ag = antigravity_paths()
-    wind = HOME / ".codeium" / "windsurf" / "mcp_config.json"
+    wind = _home() / ".codeium" / "windsurf" / "mcp_config.json"
     vsc = vscode_user_dir()
     return [
         JsonClient("agent.gemini", "Gemini CLI", [gem], bool(shutil.which("gemini")) or gem.parent.exists(),
@@ -355,7 +368,7 @@ def unregister(iid: str) -> str:
 
 
 def _codex_config() -> Path:
-    return Path(os.environ.get("CODEX_HOME", HOME / ".codex")) / "config.toml"
+    return Path(os.environ.get("CODEX_HOME", _home() / ".codex")) / "config.toml"
 
 
 _TOML_BARE = re.compile(r"[A-Za-z0-9_-]+")
@@ -509,7 +522,7 @@ def remove_all(mcp: str | None = None) -> list[str]:
         if shutil.which("claude"):
             step("Claude Code", lambda: unregister("agent.claude"))
         else:
-            step("Claude Code", lambda: _json_unregister(HOME / ".claude.json"))
+            step("Claude Code", lambda: _json_unregister(_home() / ".claude.json"))
     if ours(_codex_command()):
         if shutil.which("codex"):
             step("Codex", lambda: unregister("agent.codex"))
@@ -580,7 +593,7 @@ def vscode_deeplink(name: str = "form", entry: dict | None = None, insiders: boo
 def _claude_command() -> str | None:
     """Read Claude Code's user config directly. `claude mcp get` health-checks the server and can time out on a cold start."""
     try:
-        srv = json.loads((HOME / ".claude.json").read_text(encoding="utf-8")).get("mcpServers", {}).get("form")
+        srv = json.loads((_home() / ".claude.json").read_text(encoding="utf-8")).get("mcpServers", {}).get("form")
     except (OSError, ValueError):
         return None
     return srv.get("command") if srv else None
@@ -783,9 +796,14 @@ def check(cfg: dict | None = None, studio=None) -> list[Item]:
     return items
 
 
+def _user_config() -> Path:
+    from .config import user_config
+    return user_config()
+
+
 def _write_printer(cfg, name, env):
     def act():
-        path = Path(cfg["_path"]) if Path(cfg["_path"]).exists() else Path("~/.config/form-studio/studio.toml").expanduser()
+        path = Path(cfg["_path"]) if Path(cfg["_path"]).exists() else _user_config()
         text = path.read_text(encoding="utf-8") if path.exists() else "# Form Studio configuration (written by `form setup`)\n"
         if path.exists():
             shutil.copyfile(path, path.with_name(path.name + f".bak-form-{int(time.time())}"))

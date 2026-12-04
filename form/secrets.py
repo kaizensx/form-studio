@@ -79,7 +79,8 @@ class SecretError(ValueError):
 def path() -> Path:
     if os.environ.get("FORM_SECRETS"):
         return Path(os.environ["FORM_SECRETS"]).expanduser()
-    return Path("~/.config/form-studio/secrets.json").expanduser()
+    from .isolation import host_home
+    return host_home() / ".config" / "form-studio" / "secrets.json"      # a stand-in when isolated
 
 
 def _read() -> dict:

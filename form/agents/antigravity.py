@@ -44,6 +44,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from ..isolation import host_home
+
 from .base import LIVE_TEXT_MAX, Adapter, Parser, Run, opening, read_json, short, tool_name
 from .models import pretty
 
@@ -60,7 +62,7 @@ _LISTS: dict = {}
 
 def home() -> Path:
     """agy's own folder (settings, caches, logs): ~/.gemini/antigravity-cli."""
-    return Path.home() / ".gemini" / "antigravity-cli"
+    return host_home() / ".gemini" / "antigravity-cli"
 
 
 def parse_models(text: str) -> list[dict]:

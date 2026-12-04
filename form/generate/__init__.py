@@ -41,6 +41,8 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..isolation import host_home
+
 POLL_S = 3.0
 RUN_TIMEOUT_S = 900.0
 MAX_PROMPT = 800
@@ -170,7 +172,7 @@ def set_trellis(cfg, folder: str, python: str = "") -> dict:
 
 def _conda_python(env: str) -> str | None:
     for base in ("~/miniconda3", "~/anaconda3", "~/miniforge3", "~/mambaforge", "/opt/conda"):
-        p = Path(base).expanduser() / "envs" / env / "bin" / "python"
+        p = Path(base.replace("~", str(host_home()), 1)) / "envs" / env / "bin" / "python"
         if p.exists():
             return str(p)
     return None

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Tests and harnesses never read the computer's own settings
+
+- A run with its own FORM_DATA (outside the home folder, or in the temporary folder) or its own FORM_CONFIG, or with FORM_ISOLATED=1 or FORM_HOST_HOME set, is isolated (form/isolation.py): host locations are looked for in a stand-in home, never the real one. That covers slicer presets and printer profiles (list_printers listed the person's own Bambu Studio, OrcaSlicer and PrusaSlicer printers in an isolated run), other apps' MCP settings, agent CLI settings (Claude Code, Codex, Gemini CLI, Qwen Code, Copilot CLI, OpenCode, Antigravity), ~/.config/form-studio (studio.toml, secrets, providers), ~/FORM-library, the model cache, KiCad, Blender and Fusion under the home folder, and the default ~/FORM data folder. An agent CLI's own `mcp add`/`mcp remove` runs with the stand-in home too. In normal use nothing changes; FORM_ISOLATED=0 turns isolation off.
+- tests/test_isolation.py fills a stand-in home with everything a real one could hold and records every file opened, folder listed and path looked up: an isolated run touches none of it, and the same calls in normal use do.
+
 ### Windows gives back the heap pages a closed design used
 
 - Leaving a design for Home now also asks Windows to decommit the pages the low-fragmentation heaps keep free (HeapOptimizeResources). On the Windows runners the heaps' bytes in use stayed level over ten trips into a design and back while what they kept committed grew 1.4 to 1.8 MB a trip, most of the private bytes that grew (2.25 and 2.57 MB a trip, over the 2.0 allowed). The memory journey also writes what the heaps that are not compacted keep, and how many of these calls took.

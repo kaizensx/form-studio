@@ -45,7 +45,7 @@ import shutil
 from pathlib import Path
 
 from . import _bbl
-from .common import SlicerBlocked, SlicerFailed, first_dir, find_app as _find, gcode_stats, platform, shipped_dirs  # noqa: F401
+from .common import SlicerBlocked, SlicerFailed, expand, first_dir, find_app as _find, gcode_stats, platform, shipped_dirs  # noqa: F401
 from .common import parse_layers as _parse_layers
 
 LABEL = "OrcaSlicer"
@@ -218,7 +218,7 @@ def install_hint() -> dict:
 def resolve(cfg: dict) -> dict:
     st = _settings(cfg)
     app = find_app(cfg)
-    shown = Path(app or st["app"] or APPS[platform()][0]).expanduser()
+    shown = Path(expand(app or st["app"] or APPS[platform()][0]))
     out = _bbl.resolve(FAMILY, cfg["slicer"], shown, config_dir(cfg), st)
     if not app:
         out["reason"] = (f"OrcaSlicer was not found (looked for {APPS[platform()][0]}). "

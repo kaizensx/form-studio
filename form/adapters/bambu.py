@@ -113,7 +113,7 @@ def install_hint() -> dict:
 def resolve(cfg: dict) -> dict:
     """Which presets a slice would use right now, with content hashes."""
     s = cfg["slicer"]
-    return _bbl.resolve(FAMILY, s, _app(cfg), Path(s["config_dir"]).expanduser(),
+    return _bbl.resolve(FAMILY, s, _app(cfg), Path(_expand(s["config_dir"])),
                         {k: s[k] for k in ("machine", "process", "filament")})
 
 

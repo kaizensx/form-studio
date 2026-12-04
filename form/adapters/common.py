@@ -35,7 +35,9 @@ def platform() -> str:
 
 
 def expand(p: str) -> str:
-    return os.path.expandvars(os.path.expanduser(p))
+    """~ and %APPDATA%-style variables expanded; into a stand-in home when the run is isolated (form/isolation.py)."""
+    from ..isolation import expand as _host_expand
+    return _host_expand(p)
 
 
 def find_app(candidates: list[str]) -> str | None:
