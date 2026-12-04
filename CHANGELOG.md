@@ -47,6 +47,12 @@
 - When automatic refinement is turned on, it is stricter: features the design gives no role stay exactly as written, it never adds button pads, a recessed panel, a parting line or material colours, and a change that breaks a requirement of the brief is taken out before anything lands.
 - No house look: a refinement style is used only when you or the brief name one (`style=`); a phone holder or a spoon rest is no longer treated as a "clean consumer" product.
 - `create_design(refine=)` now defaults to "off"; "on" turns automatic refinement on for that one design.
+### Agents read every result whole
+
+- A long tool result no longer turns into "saved to a file" that the agent cannot read. Results are compact JSON, and one over 20,000 characters comes back as a summary that leads with its verdicts, states and numbers; every shortened list or text names the new get_result(id, path=) call that reads it, a page at a time. A motion study, a drawing check or a plan keeps its headline, its PASS and FAIL counts and every plan step, so the agent quotes them instead of working them out. Guides, design sources and exemplars get 40,000 characters.
+- Asking again for a running job or study (get_job, get_strength_study, get_study, get_inverse_design, get_topology, list_studies) answers with what changed since the last answer. A design's preflight findings and warnings are said once, not after every edit. plan_design returns its steps once, and design_examples(query=) returns each hit's title and technique in a line (the code comes with name=): 22,500 characters down to 2,500.
+- Agents without their own tool search (API models, Codex, Gemini CLI, Cursor, OpenCode and the other CLIs) start with 21 core tools, about 13,500 tokens instead of 76,000, and load a pack (strength, mesh, drawing, board, cam, print, assembly and more) with the new load_tools when the work needs it. triage and design_brief name the pack their next calls need. Claude Code still gets every tool, and now loads every tool the instructions name up front, so it no longer spends turns searching for them. [chat] <agent>_toolset in studio.toml chooses another set.
+- A failure inside Form Studio's own code says so ("an internal error ... not your input") and is recorded as a problem report. It used to tell the agent to change an input that was right.
 
 ### Boards and their enclosures
 

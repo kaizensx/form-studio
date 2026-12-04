@@ -41,3 +41,7 @@ Read the diagnosis, change one thing, build once. Causes, fixes per operation an
 9. **An error tagged "updated guidance"** carries a published explanation from Form Studio Live, with one button
    for the person (it opens a page, a sign-in or a retry). You need not act on it: read its words as the error's
    hint and go on with the ladder above; the button is theirs to press.
+10. **An error that says "internal error ... not your input"** is a bug in Form Studio, recorded as a problem
+    report. Retry once; if it fails the same way, tell the person and take another route. Do not change correct input.
+11. **A result with `result_id`** is a summary of a long result: `get_result(id, path=)` reads any part of it whole.
+    Quote its numbers; never work them out yourself. A tool that is not listed: `load_tools(pack)` lists it.

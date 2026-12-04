@@ -35,7 +35,7 @@ Open source, AGPL-3.0 licensed, on your own computer: macOS, Windows and Linux.<
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/numbers-1-dark.svg">
-    <img src="docs/readme/numbers-1-light.svg" width="414" alt="179 MCP tools for any agent. 28 design skills your agent loads.">
+    <img src="docs/readme/numbers-1-light.svg" width="414" alt="181 MCP tools for any agent. 28 design skills your agent loads.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/numbers-2-dark.svg">
@@ -881,7 +881,7 @@ Bought parts: 4 x M6 x 16 countersunk screw (ISO 10642); 4 x M5 x 50 socket scre
 | **Mesh to CAD** | A mesh, scan or sculpt is repaired, every repair listed, and rebuilt as clean CAD checked against it. Routes compare side by side, each with its deviation map. |
 | **Engineering engines on the solid** | Drawings with ISO 286 fits, GD&T and STEP with PMI; 3-axis CNC toolpaths run on a stock model; sheet metal with flat patterns; strength studies with a stated error and a second solver; tolerance stack-ups, topology optimisation, lattices, textures and scan checks. |
 | **Printing, when you want it** | Off until you turn it on. Your own slicer slices every revision with your printer's presets, the print plays back from the G-code, and every printer you have is compared side by side. |
-| **179 MCP tools, 28 skills and the CLI** | Any agent app, model API or local model. Every action is also a `form` command that prints JSON. |
+| **181 MCP tools, 28 skills and the CLI** | Any agent app, model API or local model. Every action is also a `form` command that prints JSON. |
 | **Long requests that keep going** | The live line names the tool that runs and the feature being built. A dropped network is waited for, and the request resumes from its last finished step. |
 | **Modules pinned from Form Studio's own mirror** | Every module, program and data file installs at the version it was tested with, checked by SHA-256, and a daily compatibility watch runs each new upstream release through the adapters. |
 
@@ -909,7 +909,7 @@ Form Studio sits between your agent and the CAD kernel and keeps the record of w
 ```mermaid
 flowchart LR
   you(["You: words, a photo,<br/>a sketch, a part, a link"]) --> agent["Your agent<br/>app, model API or local model"]
-  agent -- "179 MCP tools · form CLI" --> engine["Form Studio engine<br/>parameters with provenance<br/>revisions · hashed outputs"]
+  agent -- "181 MCP tools · form CLI" --> engine["Form Studio engine<br/>parameters with provenance<br/>revisions · hashed outputs"]
   engine --> kernel["CAD kernel<br/>B-rep solids, feature by feature"]
   kernel --> checks["Checks<br/>solid · mesh · fits · joints"]
   checks --> release{{"You approve<br/>files frozen with SHA-256"}}
@@ -1053,7 +1053,7 @@ One design, the output you need:
 | **Game engines (Beta)** | Four levels of detail inside triangle budgets, UVs, baked textures and collision, for Unreal, Unity, Godot and glTF. Every asset passes its technical checks; visual quality is still improving. |
 | **3D printing (optional)** | Your own slicer with your printer's presets, slices played back layer by layer, every printer you have compared, fits modelled against your printer's accuracy. Turn it on when you print; it stays out of the way when you do not. |
 
-Also in Form Studio: makers' generators for name tags, lithophanes, Gridfinity bins, knobs, hooks, hinged boxes, threaded jars and spur gears in one click, refinement proposals you pick from and undo change by change, a switch in Settings for every engine you install, concepts that come back as several different designs, screw bosses and snap-fit hooks placed with a click, text on any flat face, what changed between two revisions on the solids, assembly instructions as a PDF and turntable videos. All of it is in the [changelog](CHANGELOG.md) and [docs/FEATURES.md](docs/FEATURES.md).
+Also in Form Studio: makers' generators for name tags, lithophanes, Gridfinity bins, knobs, hooks, hinged boxes, threaded jars and spur gears in one click, automatic refinement you can undo change by change, a switch in Settings for every engine you install, concepts that come back as several different designs, screw bosses and snap-fit hooks placed with a click, text on any flat face, what changed between two revisions on the solids, assembly instructions as a PDF and turntable videos. All of it is in the [changelog](CHANGELOG.md) and [docs/FEATURES.md](docs/FEATURES.md).
 
 > [!NOTE]
 > The showcase pictures are the kernel's own meshes from the export files in [`showcase/`](showcase/), and every value beside them is read from those files. The other pictures come from a fresh run of the engine on two designs written as parametric CAD code, built through the same `create_design` tool an agent calls; the checks, ratios, G-code layer, joint sweep and file hashes are what that run produced.
@@ -1229,7 +1229,7 @@ form tool get_project '{"project": "bracket"}'                                  
 | | |
 |---|---|
 | **Every command** | [docs/CLI.md](docs/CLI.md) |
-| **179 MCP tools** | [docs/MCP.md](docs/MCP.md) |
+| **181 MCP tools** | [docs/MCP.md](docs/MCP.md) |
 | **How the engine is built** | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | **Strength studies and their verification** | [docs/STRENGTH.md](docs/STRENGTH.md) |
 | **Engineering calculators and their verification** | [docs/CALCULATORS.md](docs/CALCULATORS.md) |

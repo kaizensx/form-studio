@@ -9,7 +9,8 @@ This page is generated from the server's own tool definitions by `scripts/gen_mc
 
 ## Connect
 
-There are two ways to connect an agent. Both use the same tools, the full set.
+There are two ways to connect an agent. Both reach the same tools, the full set (an agent without tool search starts
+with a core and loads packs: see Toolsets).
 
 - **Chat here.** The app's own chat runs an agent CLI on your account (Claude Code, Codex, Antigravity CLI, Gemini CLI, Qwen Code,
   OpenCode, GitHub Copilot CLI, Cursor CLI), a model provider's API key, or a local model (Ollama, LM Studio,
@@ -186,16 +187,56 @@ Earlier protocol versions get `elicitation/create` on the session. A client with
 
 ## Tool search
 
-Claude Code can defer MCP tools and find them with its ToolSearch tool. These tools carry
-`_meta["anthropic/alwaysLoad"]: true` and are always loaded: `form_overview`, `get_project`, `create_design`, `update_design`, `render`, `preview_change`, `commit_change`, `design_guide`, `design_brief`, `ask_user`, `get_job`, `edit_design`, `triage`. Every tool's description opens with what it
+Claude Code can defer MCP tools and find them with its ToolSearch tool. Every tool the instructions name (the
+server's and the chat's) carries `_meta["anthropic/alwaysLoad"]: true` and is always loaded: `form_overview`, `get_project`, `create_design`, `update_design`, `render`, `preview_change`, `commit_change`, `design_guide`, `design_brief`, `ask_user`, `get_job`, `edit_design`, `triage`, `get_result`, `suggest_replies`, `design_examples`, `plan_design`, `critique`, `add_feature`, `propose_concepts`, `pick_concept`, `get_design_source`, `run_pipeline`, `reconstruct`, `read_document`, `describe_recipe`, `design_rules`, `repair_feature`, `fetch_link`, `refine_design`, `build_candidates`, `create_project`, `place_part`, `redefine_feature`, `drawing`, `record_physical_result`, `request_release`, `import_reference`, `compare_reconstructions`, `analyze_reference`, `analyze_assembly`, `compare_to_reference`, `ask_measurement`, `game_asset`, `strength_study`, `get_strength_study`, `project_knowledge`, `inverse_design`, `topology_optimise`, `texture`, `measure`, `assembly_sequence`. Every tool's description opens with what it
 does (a verb and its object), so a search finds it; descriptions and the instructions above stay within the 4,096
 characters Claude Code reads. Form Studio's own chat runs Claude Code with `ENABLE_TOOL_SEARCH=auto` and ToolSearch
 in its tools; `[chat] tool_search = "false"` in studio.toml (or `FORM_TOOL_SEARCH=false`) loads every tool up front
 instead.
 
+## Toolsets
+
+Agents without tool search (the API adapter, Codex, Gemini CLI, Cursor, OpenCode and the other CLIs in Form Studio's
+chat) would get every tool definition on every request. Form Studio's chat starts their server with
+`FORM_TOOLSET=core`: 21 core tools are listed (`form_overview`, `triage`, `design_brief`, `design_guide`, `create_design`, `edit_design`, `update_design`, `render`, `measure`, `get_project`, `get_job`, `get_result`, `ask_user`, `suggest_replies`, `design_examples`, `plan_design`, `critique`, `add_feature`, `get_design_source`, `run_pipeline`, `load_tools`), and `load_tools(pack)` lists a pack when the work needs
+it (several packs joined by commas, or `"all"`). The server says `tools.listChanged` and sends
+`notifications/tools/list_changed`; a client that keeps its first list calls a pack's tool through
+`load_tools(pack, call=<tool>, args={...})`. A tool that is not listed can still be called by name, which lists its
+pack. `triage`, `design_brief` and `plan_design` name the packs their next calls need (`load_tools` in the result).
+`[chat] <agent>_toolset` (or `toolset`) in studio.toml overrides an agent's default; Claude Code gets `all`. A server
+added by hand lists every tool unless `FORM_TOOLSET` says otherwise.
+
+| Pack | For | Tools |
+|---|---|---|
+| `design` | more design editing: parameters, recipes, sketches, features by hand, repairs, revisions, analysis | `preview_change`, `commit_change`, `describe_recipe`, `create_project`, `design_rules`, `intent_edit`, `explain_design`, `repair_feature`, `build_candidates`, `refine_design`, `add_text`, `remove_text`, `get_sketch`, `edit_sketch`, `constrain_sketch`, `repair_sketch`, `redefine_feature`, `remove_feature`, `checkout_revision`, `compare_revisions`, `geometry_diff`, `analyze`, `analyze_selection`, `mass_properties`, `ask_measurement`, `calculate`, `list_annotations`, `annotate` |
+| `concepts` | concepts, variants and searching the design space | `propose_concepts`, `pick_concept`, `dismiss_concepts`, `list_concepts`, `list_starters`, `design_table`, `explore_alternatives`, `optimize`, `save_variant`, `list_variants` |
+| `mesh` | meshes, scans, photos, documents and links to CAD | `reconstruct`, `compare_reconstructions`, `import_reference`, `analyze_reference`, `analyze_assembly`, `compare_to_reference`, `reference_residual`, `fit_params`, `mesh_preflight`, `mesh_quality`, `scan_check`, `generate_mesh`, `mesh_generators`, `photo_profile`, `photos_to_cad`, `replace_part_guide`, `read_document`, `fetch_link`, `resolve_model_page` |
+| `strength` | strength (FEA), studies, lighter parts, topology, lattices, inverse design | `strength_study`, `get_strength_study`, `list_studies`, `run_study`, `get_study`, `inverse_design`, `get_inverse_design`, `topology_optimise`, `get_topology`, `apply_topology`, `lattice_properties`, `lattice_fill`, `make_lighter`, `apply_lighter`, `test_plan`, `results_report` |
+| `board` | circuit boards and their enclosures (KiCad) | `board_import`, `board_check`, `board_fab`, `board_schematic`, `board_place`, `board_route` |
+| `cam` | manufacturing: CNC, sheet metal, cut services, cost | `manufacturability`, `apply_fix`, `flat_pattern`, `cut_file_check`, `bend_order`, `service_preflight`, `service_specs`, `cam_plan`, `cam_post`, `cam_simulate`, `estimate_cost`, `cost_compare`, `cost_rates` |
+| `drawing` | engineering drawings, tolerances, PMI, parts lists and bought parts | `drawing`, `check_drawing`, `compare_drawing`, `drawing_views`, `drawing_to_cad`, `export_pmi`, `tolerance_stack`, `get_tolerance_stack`, `bom`, `standard_part`, `catalogue_parts` |
+| `print` | 3D printing: printers, orientation, slicing, plates, print physics, physical results | `set_print_setup`, `slice_test_piece`, `compare_printers`, `suggest_orientation`, `print_simulation`, `plate_plan`, `set_part_print`, `pack_plate`, `list_printers`, `choose_printer`, `open_in_slicer`, `print_orient`, `print_strength`, `print_warp`, `record_physical_result` |
+| `game` | game assets and Blender subdivision modelling | `game_asset`, `model_mesh` |
+| `texture` | textures, photo renders, turntables, animations, appearance | `texture`, `render_photo`, `turntable`, `animate`, `share_card`, `set_appearance` |
+| `assembly` | assemblies and mechanisms: placing parts, motion, linkages, sequence, robot files | `place_part`, `motion_study`, `linkage_synthesis`, `assembly_sequence`, `assembly_instructions`, `robot_files` |
+| `makers` | ready-made generators: name tags, lithophanes, Gridfinity, knobs, clips, hooks, stands, boxes, jars, gears | `make_name_tag`, `make_lithophane`, `make_gridfinity`, `make_knob`, `make_cable_clip`, `make_hook`, `make_stand`, `make_drawer_divider`, `make_hinge_box`, `make_threaded_jar`, `make_spur_gears` |
+| `export` | files for other software, projects and recipes in and out | `open_in`, `freecad_macro`, `freecad_partdesign`, `inspect_fcstd`, `fusion_script`, `export_project`, `import_project`, `export_conversation`, `export_recipe`, `design_as_recipe`, `recipe_library`, `open_bench` |
+| `project` | projects, knowledge, releases, setup and backups | `project_knowledge`, `search_projects`, `rename_project`, `duplicate_project`, `delete_project`, `backup`, `brief_presets`, `request_release`, `verify_release`, `setup_status`, `install_software` |
+
+## Result budget
+
+What an agent reads stays readable whole. On the stdio server (`form-mcp`, and the app's own server) every result is
+compact JSON, and a result over 20,000 characters comes back as a summary with `result_id`: verdicts, states and
+numbers first, every shortened list, text or object naming the `get_result(id, path=, offset=)` call that reads it,
+a page at a time. A poll (`get_job`, `get_strength_study`, `get_study`, `get_inverse_design`, `get_topology`,
+`list_studies`) answers with what changed since the same poll last answered and names the keys that did not change.
+A design's preflight findings and warnings are said once; a later result names how many it repeats. A failure inside
+Form Studio's own code says so ("an internal error ... not your input") and is recorded as a problem report, instead
+of asking the agent to change its input.
+
 ## Tools at a glance
 
-179 tools. Read-only tools never change a project.
+181 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
@@ -331,6 +372,8 @@ instead.
 | [`dismiss_concepts`](#dismiss_concepts) | changes | Dismiss concepts. The person wants none of the concepts picked: close the group without a pick. |
 | [`list_concepts`](#list_concepts) | read-only | List concepts. Open concept groups ({groups: [...]}, newest first), or one group's board with group=<id>. |
 | [`suggest_replies`](#suggest_replies) | read-only | Offer up to 3 short follow-up messages the person might send next (each under 80 characters, written as the person would say it, e.g. "Make the walls 2 mm"). |
+| [`get_result`](#get_result) | read-only | Read the rest of a summarised result. |
+| [`load_tools`](#load_tools) | read-only | Load a pack of tools. Only a core of the tools may be listed at first (the toolset); load a pack when the work needs it: pack is one name, several joined by commas, or "all". |
 | [`list_starters`](#list_starters) | read-only | List starter ideas. Ideas for what this person might design next, ranked from what they already design (the building blocks and kinds of part in their projects, their printer and material, what they pinned or used): {prompts: [{id, text, source, pinned}], briefs: [...]}. |
 | [`recipe_library`](#recipe_library) | read-only | Search the recipe library: built-in recipes and recipes the person installed ("mine"), to find a building block to start a design from. |
 | [`export_recipe`](#export_recipe) | changes | Write an installed ("mine") recipe as one .formrecipe file: its code, meta.json (parameters, author, tags, the code's SHA-256) and preview.png drawn from a real build at its defaults. |
@@ -3232,6 +3275,50 @@ your reply. Call it at most once, at the end of a reply, and only with useful ne
 | Argument | Type | Required |
 |---|---|---|
 | `options` | array | yes |
+
+### `get_result`
+
+*Read-only.*
+
+Read the rest of a summarised result. A result over about 20,000 characters comes back as a summary with
+result_id; every shortened list, text or object in it names the get_result call that reads it in full.
+path: where in the result, keys and list indexes joined by dots ("steps.3", "report.rows.12.status"); empty:
+the whole result. A long text or list is read a page at a time: offset (characters of a text, items of a
+list) and limit; next_offset is where the next page starts. A poll that answers with what changed names its
+full result the same way. Results are kept for this session (the last 64).
+
+| Argument | Type | Required |
+|---|---|---|
+| `id` | string | yes |
+| `path` | string |  |
+| `offset` | integer |  |
+| `limit` | integer |  |
+
+### `load_tools`
+
+*Read-only.*
+
+Load a pack of tools. Only a core of the tools may be listed at first (the toolset); load a pack when the work needs it: pack is one name, several joined by commas, or "all". Tools the instructions name and the calls a route returns name their pack. Packs:
+design: more design editing: parameters, recipes, sketches, features by hand, repairs, revisions, analysis (preview_change, commit_change, describe_recipe, create_project, design_rules, intent_edit, explain_design, repair_feature, build_candidates, refine_design, add_text, remove_text, get_sketch, edit_sketch, constrain_sketch, repair_sketch, redefine_feature, remove_feature, checkout_revision, compare_revisions, geometry_diff, analyze, analyze_selection, mass_properties, ask_measurement, calculate, list_annotations, annotate)
+concepts: concepts, variants and searching the design space (propose_concepts, pick_concept, dismiss_concepts, list_concepts, list_starters, design_table, explore_alternatives, optimize, save_variant, list_variants)
+mesh: meshes, scans, photos, documents and links to CAD (reconstruct, compare_reconstructions, import_reference, analyze_reference, analyze_assembly, compare_to_reference, reference_residual, fit_params, mesh_preflight, mesh_quality, scan_check, generate_mesh, mesh_generators, photo_profile, photos_to_cad, replace_part_guide, read_document, fetch_link, resolve_model_page)
+strength: strength (FEA), studies, lighter parts, topology, lattices, inverse design (strength_study, get_strength_study, list_studies, run_study, get_study, inverse_design, get_inverse_design, topology_optimise, get_topology, apply_topology, lattice_properties, lattice_fill, make_lighter, apply_lighter, test_plan, results_report)
+board: circuit boards and their enclosures (KiCad) (board_import, board_check, board_fab, board_schematic, board_place, board_route)
+cam: manufacturing: CNC, sheet metal, cut services, cost (manufacturability, apply_fix, flat_pattern, cut_file_check, bend_order, service_preflight, service_specs, cam_plan, cam_post, cam_simulate, estimate_cost, cost_compare, cost_rates)
+drawing: engineering drawings, tolerances, PMI, parts lists and bought parts (drawing, check_drawing, compare_drawing, drawing_views, drawing_to_cad, export_pmi, tolerance_stack, get_tolerance_stack, bom, standard_part, catalogue_parts)
+print: 3D printing: printers, orientation, slicing, plates, print physics, physical results (set_print_setup, slice_test_piece, compare_printers, suggest_orientation, print_simulation, plate_plan, set_part_print, pack_plate, list_printers, choose_printer, open_in_slicer, print_orient, print_strength, print_warp, record_physical_result)
+game: game assets and Blender subdivision modelling (game_asset, model_mesh)
+texture: textures, photo renders, turntables, animations, appearance (texture, render_photo, turntable, animate, share_card, set_appearance)
+assembly: assemblies and mechanisms: placing parts, motion, linkages, sequence, robot files (place_part, motion_study, linkage_synthesis, assembly_sequence, assembly_instructions, robot_files)
+makers: ready-made generators: name tags, lithophanes, Gridfinity, knobs, clips, hooks, stands, boxes, jars, gears (make_name_tag, make_lithophane, make_gridfinity, make_knob, make_cable_clip, make_hook, make_stand, make_drawer_divider, make_hinge_box, make_threaded_jar, make_spur_gears)
+export: files for other software, projects and recipes in and out (open_in, freecad_macro, freecad_partdesign, inspect_fcstd, fusion_script, export_project, import_project, export_conversation, export_recipe, design_as_recipe, recipe_library, open_bench)
+project: projects, knowledge, releases, setup and backups (project_knowledge, search_projects, rename_project, duplicate_project, delete_project, backup, brief_presets, request_release, verify_release, setup_status, install_software)
+
+| Argument | Type | Required |
+|---|---|---|
+| `pack` | string | yes |
+| `call` | string |  |
+| `args` | object \| null |  |
 
 ### `list_starters`
 

@@ -228,6 +228,10 @@ async def _run(fn, *a, **kw):
         except Exception as e:
             from . import crash                       # an unexpected error: a problem report (form/crash.py)
             crash.record_exception(e, "mcp")
+            try:
+                e._form_recorded = True               # _explained does not record it twice
+            except Exception:                         # noqa: BLE001 - an exception type without a __dict__
+                pass
             raise
     return await anyio.to_thread.run_sync(call)
 
@@ -565,11 +569,21 @@ async def _pipeline_after(st: Studio, pid: str, wait: bool = False) -> dict:
 # ---- server ---------------------------------------------------------------
 
 # Tools Claude Code loads up front when tool search defers the rest (the others are found by searching their
-# descriptions, so each description's first sentence names its verb and object). Every tool INSTRUCTIONS tells an
-# agent to call before it has searched for anything is here: a deferred one answers "No such tool available" when
-# called by name. Kept small: each one costs context in every run.
+# descriptions, so each description's first sentence names its verb and object). Every tool the instructions name
+# (INSTRUCTIONS here and the chat's own, form/chat.py PROMPT) is here: a deferred one answers "No such tool available"
+# when called by name, and an agent that has to search for a tool the instructions told it to call spends a turn on
+# it (tests/test_mcp_budget.py checks both lists). Agents without tool search get a core and packs instead
+# (form/mcp_toolsets.py).
 ALWAYS_LOAD = ("form_overview", "get_project", "create_design", "update_design", "render", "preview_change",
-               "commit_change", "design_guide", "design_brief", "ask_user", "get_job", "edit_design", "triage")
+               "commit_change", "design_guide", "design_brief", "ask_user", "get_job", "edit_design", "triage",
+               "get_result", "suggest_replies", "design_examples", "plan_design", "critique", "add_feature",
+               "propose_concepts", "pick_concept", "get_design_source", "run_pipeline", "reconstruct", "read_document",
+               "describe_recipe", "design_rules", "repair_feature", "fetch_link", "refine_design", "build_candidates",
+               "create_project", "place_part", "redefine_feature", "drawing", "record_physical_result",
+               "request_release", "import_reference", "compare_reconstructions", "analyze_reference",
+               "analyze_assembly", "compare_to_reference", "ask_measurement", "game_asset", "strength_study",
+               "get_strength_study", "project_knowledge", "inverse_design", "topology_optimise", "texture", "measure",
+               "assembly_sequence")
 ALWAYS = {"anthropic/alwaysLoad": True}
 
 
@@ -606,9 +620,14 @@ def _timed_tools(mcp) -> None:
 
     def tool(*a, **kw):
         if a and callable(a[0]) and not kw:              # @mcp.tool without parentheses
-            return plain(heartbeat(_explained(usage_log.wrap_tool(a[0]))))
-        deco = plain(*a, **kw)
-        return lambda fn: deco(heartbeat(_explained(usage_log.wrap_tool(fn))))
+            return tool()(a[0])
+
+        def deco(fn):
+            k = dict(kw)
+            if fn.__name__ in ALWAYS_LOAD:               # every tool the instructions name loads up front
+                k["meta"] = {**(k.get("meta") or {}), **ALWAYS}
+            return plain(*a, **k)(heartbeat(_budgeted(_explained(usage_log.wrap_tool(fn)))))
+        return deco
     mcp.tool = tool
 
 
@@ -654,6 +673,17 @@ def _explained(fn):
             if inside:
                 raise ToolError(f"{name} failed inside Form Studio, not because of this input: {type(e).__name__}: "
                                 f"{text}\nHint: {inside}") from e
+            if _engine_fault(e):                      # a bug in Form Studio's own code: never "change the input"
+                if not getattr(e, "_form_recorded", False):
+                    try:
+                        from . import crash
+                        crash.record_exception(e, "mcp")
+                    except Exception:                 # noqa: BLE001 - a report never hides the error
+                        pass
+                raise ToolError(f"Form Studio hit an internal error in {name} ({type(e).__name__}: {text}). This is "
+                                "not your input: the same input may work once the bug is fixed.\nHint: Retry once; if "
+                                "it fails the same way, tell the person it is a Form Studio problem (it is recorded "
+                                "in Settings › Problem reports) and take another route.") from e
             raise ToolError(f"{name} could not use this input: {type(e).__name__}: {text}\nHint: Read "
                             f"{INPUT_GUIDES.get(name, 'its description')}, change the input and call again; the same "
                             "input fails the same way.") from e
@@ -661,6 +691,81 @@ def _explained(fn):
             _CALL.reset(token)
             _agent_on(args.get("project"))
     return run
+
+
+def _budgeted(fn):
+    """A tool whose result stays within the result budget (form/mcp_budget.py): compact JSON, a summary with a
+    get_result pager past the cap, a poll's changes only, a design's warnings once. Calling a tool that the toolset
+    does not list yet loads its pack (form/mcp_toolsets.py)."""
+    import functools
+    import inspect
+    if not inspect.iscoroutinefunction(fn):
+        return fn
+    name = getattr(fn, "__name__", "")
+
+    @functools.wraps(fn)
+    async def run(*a, **kw):
+        from . import mcp_budget, mcp_toolsets
+        shown = S.get("toolset")
+        if shown is not None and name not in shown:
+            pack = mcp_toolsets.pack_of(name)
+            if pack:
+                shown |= set(mcp_toolsets.PACKS[pack][1])
+        r = await fn(*a, **kw)
+        return mcp_budget.budget(name, {k: v for k, v in kw.items() if k != "ctx"}, r)
+    return run
+
+
+def _packs_needed(out: dict, extra: list | None = None) -> dict:
+    """A route's result names the packs its next calls need when the toolset does not list them yet: the agent
+    loads them with load_tools before it calls them."""
+    shown = S.get("toolset")
+    if shown is None or not isinstance(out, dict):
+        return out
+    import re
+    from . import mcp_toolsets
+    text = json.dumps(out, default=str)
+    need = [p for p in extra or [] if p in mcp_toolsets.PACKS and not set(mcp_toolsets.PACKS[p][1]) <= shown]
+    for t in sorted(set(re.findall(r"\b([a-z][a-z0-9_]+)\(", text))):
+        p = mcp_toolsets.pack_of(t)
+        if t not in shown and p and p not in need:
+            need.append(p)
+    if need:
+        out = {**out, "load_tools": need,
+               "load_note": "Some calls this route names are in packs not loaded yet: load_tools(\"" +
+                            ",".join(need) + "\") first."}
+    return out
+
+
+def _listed_tools(mcp) -> None:
+    """tools/list says only the toolset (S["toolset"]; None: all); every tool can still be called by name, and the
+    server says the list can change (load_tools sends notifications/tools/list_changed)."""
+    plain = mcp.list_tools
+
+    async def listed():
+        tools = await plain()
+        shown = S.get("toolset")
+        return tools if shown is None else [t for t in tools if t.name in shown]
+    mcp.list_tools = listed
+    low = mcp._lowlevel_server
+    caps = low.get_capabilities
+
+    def get_capabilities(notification_options=None, *a, **kw):
+        from mcp.server.lowlevel.server import NotificationOptions
+        if notification_options is None:
+            notification_options = NotificationOptions(tools_changed=True)
+        else:
+            notification_options.tools_changed = True
+        return caps(notification_options, *a, **kw)
+    low.get_capabilities = get_capabilities
+
+
+def _toolset_note() -> str:
+    if S.get("toolset") is None:
+        return ""
+    return ("\n\nToolset: only the core tools are listed. A tool these instructions name that is not listed is in a "
+            "pack: load_tools(pack) lists it (load_tools' description names every pack's tools; \"all\" lists every "
+            "tool). Long results come back summarised with result_id: get_result(id, path=) reads the rest.")
 
 
 def _agent_on(pid) -> None:
@@ -678,6 +783,39 @@ def _agent_on(pid) -> None:
 #: OSError numbers that are the computer's state (a full or read-only disk, no memory, too many open files), never
 #: the input's
 _DISK_ERRNOS = {"ENOSPC", "EDQUOT", "EIO", "EROFS", "ENOMEM", "EMFILE", "ENFILE"}
+
+
+#: exception classes that are a bug in the code that raised them, never the input's (a tool's own argument checks
+#: raise StudioError or ToolError with a hint)
+_BUG_TYPES = (TypeError, AttributeError, NameError, AssertionError, IndexError, ZeroDivisionError, RecursionError,
+              NotImplementedError, UnboundLocalError)
+
+
+#: the files every tool call passes through on its way in: where an exception went through, not where it began
+_WRAPPERS = {"usage_log.py", "mcp_heartbeat.py"}
+
+
+def _engine_fault(e: BaseException) -> bool:
+    """True when an exception that is not a refusal came from Form Studio's engine (the deepest frame of the form
+    package is not the tool layer), or is a plain bug class in the tool layer. A missing or unreadable file and text
+    that is not JSON stay the input's; an exception from code that is not Form Studio's (a design's own code, a
+    caller's) is the input's too."""
+    import json as _json
+    if isinstance(e, (_json.JSONDecodeError, OSError)):
+        return False
+    pkg = str(Path(__file__).resolve().parent)
+    deepest = None
+    tb = e.__traceback__
+    while tb is not None:
+        f = tb.tb_frame.f_code.co_filename
+        if f.startswith(pkg) and Path(f).name not in _WRAPPERS:
+            deepest = f
+        tb = tb.tb_next
+    if deepest is None:
+        return False
+    if Path(deepest).name == "mcp_server.py":
+        return isinstance(e, _BUG_TYPES)
+    return True
 
 
 def _internal(e: BaseException) -> str:
@@ -727,10 +865,13 @@ def build() -> MCPServer:
     # elicit.STATE_TTL_S to answer
     security = RequestStateSecurity(keys=[_secrets.token_bytes(32)], ttl=elicit.STATE_TTL_S)
     from .live import overlay as _live            # Form Studio Live: append-only, checked and capped there (T1)
+    from . import mcp_toolsets
+    S["toolset"] = mcp_toolsets.from_env()    # None: every tool listed; else the core and the packs loaded so far
     mcp = MCPServer("form", title="Form Studio AI CAD studio", version=__version__,
-                    instructions=INSTRUCTIONS + _live.instructions_append(),
+                    instructions=INSTRUCTIONS + _live.instructions_append() + _toolset_note(),
                     extensions=extensions(), request_state_security=security)
     _timed_tools(mcp)                     # each tool call's time and outcome in the local log (form/usage_log.py)
+    _listed_tools(mcp)                    # the toolset: the core and loaded packs only (form/mcp_toolsets.py)
     RO = ToolAnnotations(read_only_hint=True, open_world_hint=False)
     RW = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 
@@ -939,15 +1080,16 @@ def build() -> MCPServer:
         adv = staged.advice(" ".join([name, goal, " ".join(map(str, requirements or [])), style]))
         from . import tuning                          # the community tuning pack's hint for this kind of part, if any
         community = tuning.brief_hint(studio().cfg, words)
-        return {"brief": b["id"] if not project else project, "complex": a["complex"], "reasons": a["reasons"],
-                **({"community": community} if community else {}),
-                "evidence": a["evidence"], "read_topics": staged.topics_for(a["families"], words),
-                "examples": ex, **adv,
-                "unknowns": b["unknowns"],
-                "contract": {"assertions": [{k: a[k] for k in ("id", "kind", "text", "tol", "provenance") if k in a}
-                                            for a in con.get("assertions") or []], "audit": au},
-                "next": "design_guide(topic=...) for each topic; design_examples(technique=...) for a construction "
-                        "you need; then plan_design(brief=...)."}
+        out = {"brief": b["id"] if not project else project, "complex": a["complex"], "reasons": a["reasons"],
+               **({"community": community} if community else {}),
+               "evidence": a["evidence"], "read_topics": staged.topics_for(a["families"], words),
+               "examples": ex, **adv,
+               "unknowns": b["unknowns"],
+               "contract": {"assertions": [{k: a[k] for k in ("id", "kind", "text", "tol", "provenance") if k in a}
+                                           for a in con.get("assertions") or []], "audit": au},
+               "next": "design_guide(topic=...) for each topic; design_examples(technique=...) for a construction "
+                       "you need; then plan_design(brief=...)."}
+        return _packs_needed(out, [mcp_toolsets.ROUTE_PACKS.get(str(adv.get("route") or ""))])
 
     @mcp.tool(annotations=RW)
     async def plan_design(brief: str, features: list[dict], parts: list[dict] | None = None,
@@ -976,7 +1118,8 @@ def build() -> MCPServer:
         from . import staged
         r = await _run(staged.save_plan, st, brief, features, parts, key_dimensions, mechanisms, textures, risks,
                        approach, references_used, product_class, clearances, magnets)
-        return {**r, "steps": r["plan"]["steps"], "route": r["plan"]["route"],
+        plan = {k: v for k, v in r["plan"].items() if k != "steps"}     # the steps once, at the top
+        return {**r, "plan": plan, "steps": r["plan"]["steps"], "route": r["plan"]["route"],
                 "next": f"Step 1: create_design(..., plan='{brief}') with a FeatureDesign holding only the first feature "
                         "(or update_design for an existing project); look at the sheet; then one edit_design(ops=[{\"op\": "
                         "\"insert\", \"feature\": ..., \"code\": ...}]) per step. Defer a feature after 2 retries and list the deferred ones at the end."}
@@ -1023,13 +1166,26 @@ def build() -> MCPServer:
                 got = await _run(lib.hits, pattern, 5, ship, None)
             return {"library": got, "licence": "ship" if ship else "any", "next": lib_next.strip()}
         if query:
-            hits = await _run(exemplars.search, query, 5, category or None, 2, 3, ship)
+            hits = [_example_line(h) for h in await _run(exemplars.search, query, 5, category or None, 2, 3, ship)]
         else:
             keep = ("name", "title", "category", "summary", "tags", "snippets")
             hits = [{k: e.get(k) for k in keep} for e in exemplars.retrievable() if not category or e["category"] == category]
         out = {"examples": hits, "next": nxt}
         if any(h.get("tier") == "library" for h in hits):
             out["next"] += lib_next
+        return out
+
+    def _example_line(h: dict) -> dict:
+        """A search hit as its title and one line of technique: the full source and lessons come with name=."""
+        if h.get("tier") == "library":
+            return h
+        tech = h.get("techniques") or h.get("craft") or []
+        line = "; ".join(map(str, tech)) if isinstance(tech, list) else str(tech)
+        out = {"name": h.get("name"), "title": h.get("title"), "category": h.get("category"),
+               "summary": h.get("summary"), "technique": line[:220] + ("…" if len(line) > 220 else "")}
+        snip = h.get("snippets") or []
+        if snip:
+            out["snippet"] = str(snip[0])[:160]
         return out
 
     @mcp.tool(annotations=RW, structured_output=False)
@@ -1389,7 +1545,9 @@ def build() -> MCPServer:
 
         def go():
             return tri.triage(source, intent=intent, tolerance=tolerance)
-        return await _run(go)
+        res = await _run(go)
+        return _packs_needed(res, [mcp_toolsets.ROUTE_PACKS.get(str(res.get("route") or ""))]
+                             if isinstance(res, dict) else None)
 
     @mcp.tool(annotations=RO)
     async def mesh_preflight(path: str) -> dict:
@@ -4641,6 +4799,85 @@ def build() -> MCPServer:
         opts = ask_mod.clean_suggestions(options)
         return {"shown": opts, "note": "Shown as buttons under your reply when this runs in Form Studio's chat."}
 
+    @mcp.tool(annotations=RO, meta=ALWAYS)
+    async def get_result(id: str, path: str = "", offset: int = 0, limit: int = 20000) -> dict:
+        """Read the rest of a summarised result. A result over about 20,000 characters comes back as a summary with
+        result_id; every shortened list, text or object in it names the get_result call that reads it in full.
+        path: where in the result, keys and list indexes joined by dots ("steps.3", "report.rows.12.status"); empty:
+        the whole result. A long text or list is read a page at a time: offset (characters of a text, items of a
+        list) and limit; next_offset is where the next page starts. A poll that answers with what changed names its
+        full result the same way. Results are kept for this session (the last 64)."""
+        from . import mcp_budget
+        try:
+            return mcp_budget.read(id, path, offset, limit)
+        except KeyError as e:
+            raise ToolError(f"No result “{id}”{'' if str(e.args[0]) == id else ' at that path: ' + str(e.args[0])}."
+                            "\nHint: Use the result_id and the paths the summary names; results are kept for this "
+                            "session only, so call the tool again for an older one.") from None
+
+    @mcp.tool(annotations=RO, description=(
+        "Load a pack of tools. Only a core of the tools may be listed at first (the toolset); load a pack when the "
+        "work needs it: pack is one name, several joined by commas, or \"all\". Tools the instructions name and the "
+        "calls a route returns name their pack. Packs:\n" + mcp_toolsets.packs_text()))
+    async def load_tools(pack: str, call: str = "", args: dict[str, Any] | None = None, ctx: Context = None):
+        if call:                                      # a client that keeps its first tool list calls through here
+            return await _call_through(pack, call, args, ctx)
+        names = [x for x in (pack or "").replace(" ", ",").split(",") if x]
+        bad = [n for n in names if not mcp_toolsets.resolve(n)]
+        if bad or not names:
+            raise ToolError(f"Unknown pack {', '.join(bad) or '(none)'}.\nHint: one of {', '.join(mcp_toolsets.PACKS)}, "
+                            "or all.")
+        shown = S.get("toolset")
+        if shown is None:
+            return {"loaded": "all", "note": "Every tool is already listed."}
+        before = set(shown)
+        packs = [mcp_toolsets.resolve(n) for n in names]
+        if "all" in packs:
+            S["toolset"] = None
+            added = sorted({t.name for t in mcp._tool_manager.list_tools()} - before)
+        else:
+            for p in packs:
+                if p in mcp_toolsets.PACKS:
+                    shown |= set(mcp_toolsets.PACKS[p][1])
+            added = sorted(shown - before)
+        if added and ctx is not None:                 # clients that refresh on list_changed see them at once
+            for send in (lambda: ctx.session.send_tool_list_changed(), lambda: ctx.notify_tools_changed()):
+                try:
+                    await send()
+                except Exception:                     # noqa: BLE001 - a client that does not listen
+                    pass
+        out = {"loaded": packs, "added": _tool_lines(added) if "all" not in packs else added,
+               "note": ("Listed now; call them by name. A client that does not show them yet: "
+                        "load_tools(pack, call=<tool>, args={...}) calls one.") if added else "Already listed."}
+        return out
+
+    def _tool_lines(names: list) -> list:
+        """Each tool as its name, what it does (the first sentence) and its arguments (* required)."""
+        by = {t.name: t for t in mcp._tool_manager.list_tools()}
+        out = []
+        for n in names:
+            t = by.get(n)
+            if t is None:
+                continue
+            props = (t.parameters or {}).get("properties", {})
+            req = set((t.parameters or {}).get("required", []))
+            first = " ".join((t.description or "").split()).split(". ")[0][:160]
+            out.append(f"{n}({', '.join(k + ('*' if k in req else '') for k in props)}): {first}")
+        return out
+
+    async def _call_through(pack: str, call: str, args, ctx):
+        names = {t.name for t in mcp._tool_manager.list_tools()}
+        if call not in names or call in ("load_tools",):
+            raise ToolError(f"No tool “{call}”.\nHint: load_tools(pack) lists a pack's tools by name.")
+        shown = S.get("toolset")
+        p = mcp_toolsets.pack_of(call)
+        if shown is not None and p:
+            shown |= set(mcp_toolsets.PACKS[p][1])
+        res = await mcp.call_tool(call, dict(args or {}), ctx)
+        if getattr(res, "is_error", False):
+            raise ToolError(" ".join(getattr(b, "text", "") for b in res.content) or f"{call} failed.")
+        return list(res.content)
+
     # ---- home workstream: starters, recipe library, archives (form/starters.py, recipe_lib.py, bundle.py) ----
     def _home(fn, *a, **kw):
         from .home_api import _call
@@ -4787,6 +5024,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     from . import crash
     crash.install("mcp")                                 # problem reports (form/crash.py): kept here, sent only with a yes
+    from . import mcp_budget
+    mcp_budget.ON["on"] = True                           # agents read results within the budget (form/mcp_budget.py)
     mcp = build()
     st = studio()
     from .capabilities import migrate_safely

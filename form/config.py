@@ -69,7 +69,11 @@ DEFAULTS = {
              "agent": "", "effort": "", "auto_effort": True,
              # Claude Code: "auto" lets it defer Form Studio's tools behind its ToolSearch tool; "false" loads every
              # tool up front
-             "tool_search": "auto"},
+             "tool_search": "auto",
+             # which tools an agent is offered up front (form/mcp_toolsets.py): "" = the agent's own ("all" for
+             # Claude Code, "core" for the others, which load packs with load_tools); "all", "core" or
+             # "core,strength,...". <agent>_toolset (codex_toolset, ...) sets it for one agent.
+             "toolset": ""},
     # Optional: Blender, run headless for illustrative renders (render_photo). Empty app = look in the usual places.
     "blender": {"app": "", "timeout_s": 180, "samples": 128},
     # Assembly checks (interference, fits, joint sweeps): seconds of work before they stop and report what they reached.

@@ -1081,7 +1081,14 @@ class Chat:
         if job is not None and job.purpose:                           # designs created in this run get this purpose
             from .start import ENV_PURPOSE
             env[ENV_PURPOSE] = job.purpose
+        if job is not None:                                           # the tools offered up front (form/mcp_toolsets.py)
+            env["FORM_TOOLSET"] = self.toolset(self.adapters.get(job.agent))
         return {"command": cmd0, "args": args0 + ["--no-bench"], "env": env}
+
+    def toolset(self, adapter) -> str:
+        """FORM_TOOLSET for an agent's run (form/mcp_toolsets.py for_agent)."""
+        from .mcp_toolsets import for_agent
+        return for_agent(self.cfg, adapter)
 
     def _ask_timeout(self) -> float:
         try:

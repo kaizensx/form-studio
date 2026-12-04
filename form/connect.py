@@ -346,9 +346,10 @@ class TestJob:
         threading.Thread(target=self.run, daemon=True, name="form-connect-test").start()
         return self
 
-    def _mcp(self) -> dict:
+    def _mcp(self, adapter=None) -> dict:
         from . import setup
-        env = {}
+        from .mcp_toolsets import for_agent
+        env = {"FORM_TOOLSET": for_agent(self.cfg, adapter)}      # the tools the agent gets in chat
         if self.cfg.get("data", {}).get("dir"):
             env["FORM_DATA"] = str(self.cfg["data"]["dir"])
         if self.cfg.get("_path"):
@@ -369,7 +370,7 @@ class TestJob:
             if not exe:
                 self._end(False, "", f"{ad.label} is not installed.")
                 return
-            run = Run(message=self.PROMPT, cwd=tmp, scratch=tmp, mcp=self._mcp(), web=False, budget_usd=0.2,
+            run = Run(message=self.PROMPT, cwd=tmp, scratch=tmp, mcp=self._mcp(ad), web=False, budget_usd=0.2,
                       tool_timeout_s=60)
             cmd = ad.command(run, exe)           # the adapter puts the prompt in run.stdin, never on the command line
             check_command_line(cmd, ad.label)

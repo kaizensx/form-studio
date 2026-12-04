@@ -235,12 +235,13 @@ class Elicitation(unittest.TestCase):
                 always.add(tool.name)
         self.assertEqual(always, set(mcp_server.ALWAYS_LOAD))
         # the workflow the instructions give is callable by name at once: a deferred tool answers
-        # "No such tool available" (design_guide did, in a real conversation); the set stays small
+        # "No such tool available" (design_guide did, in a real conversation); every tool the instructions name is
+        # loaded (tests/test_mcp_budget.py), and no more than those
         first = {"form_overview", "design_guide", "design_brief", "create_design", "update_design", "get_project",
                  "render", "preview_change", "commit_change"}
         self.assertLessEqual(first, always)
         self.assertIn("triage", always)     # the instructions' first call for anything the person brings
-        self.assertLessEqual(len(always), 13)
+        self.assertLessEqual(len(always), 52)
 
     def test_skills_and_tasks_extensions_register_when_present(self):
         import types
