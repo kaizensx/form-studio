@@ -18,9 +18,37 @@ from form.recon import distance  # noqa: E402
 
 
 def sphere(r=20.0, sub=5):
-    import trimesh
-    m = trimesh.creation.icosphere(subdivisions=sub, radius=r)
-    return np.asarray(m.vertices, float), np.asarray(m.faces, np.int64)
+    """An icosphere made here (numpy only: the tests run where no mesh library is installed)."""
+    t = (1 + 5 ** 0.5) / 2
+    V = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0), (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+         (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    F = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6),
+         (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10),
+         (8, 6, 7), (9, 8, 1)]
+    V = [np.array(v, float) / np.linalg.norm(v) for v in V]
+    for _ in range(sub):
+        mid, nf = {}, []
+
+        def m(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in mid:
+                p = V[a] + V[b]
+                V.append(p / np.linalg.norm(p))
+                mid[k] = len(V) - 1
+            return mid[k]
+        for a, b, c in F:
+            ab, bc, ca = m(a, b), m(b, c), m(c, a)
+            nf += [(a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)]
+        F = nf
+    return np.asarray(V, float) * r, np.asarray(F, np.int64)
+
+
+def merged(vs, ts, tol=1e-6):
+    """Vertices that coincide joined into one (a tessellation repeats them per face)."""
+    P = np.asarray(vs, float)
+    key = np.round(P / tol).astype(np.int64)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return P[first], inv.reshape(-1)[np.asarray(ts, np.int64)]
 
 
 def holed(V, F, centre, radius):
@@ -117,10 +145,8 @@ class SectionStack(unittest.TestCase):
         hi = Pos(0.5, 0.0, 10) * RectangleRounded(14, 12, 3)
         body = loft([lo, hi])
         vs, ts = body.tessellate(0.005, 0.05)
-        import trimesh
-        m = trimesh.Trimesh(np.array([[v.X, v.Y, v.Z] for v in vs]), np.array(ts))
-        m.merge_vertices()
-        st = sm.stack(np.asarray(m.vertices, float), np.asarray(m.faces), 2, n=8)
+        V, F = merged([[v.X, v.Y, v.Z] for v in vs], ts)
+        st = sm.stack(V, F, 2, n=8)
         rows = st["rows"]
         self.assertGreaterEqual(len(rows), 6)
         self.assertIsNone(st["breaks_at"])
