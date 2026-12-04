@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-03T03:44:39Z",
+ "updated": "2026-12-04T00:53:48Z",
  "runs": [
   {
    "date": "2026-12-01T04:19:48Z",
@@ -831,6 +831,55 @@
     "essentials:macOS arm64"
    ],
    "carried": {}
+  },
+  {
+   "date": "2026-12-04T00:53:48Z",
+   "commit": "d8526a7069c1743164807891c5d488f83a4a6076",
+   "version": "1.0.3",
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/47207410072",
+   "result": "failed",
+   "release": "failed",
+   "release_parts": [
+    "unit",
+    "essentials"
+   ],
+   "systems": {
+    "linux": {
+     "unit": "missing",
+     "essentials": "missing",
+     "journeys": "missing",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    },
+    "macos": {
+     "unit": "missing",
+     "essentials": "missing",
+     "journeys": "missing",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    },
+    "windows": {
+     "unit": "missing",
+     "essentials": "missing",
+     "journeys": "missing",
+     "required": [
+      "essentials",
+      "journeys",
+      "unit"
+     ]
+    }
+   },
+   "shards": {
+    "unit:linux": "missing",
+    "unit:macos": "missing",
+    "unit:windows": "missing"
+   }
   }
  ]
 }
