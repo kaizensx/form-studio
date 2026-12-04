@@ -739,6 +739,12 @@ def triage(source, intent: str = "", tolerance: float = 0.02) -> dict:
                        "cannot": ["Fit-critical or hidden dimensions: a photo gives rough outer sizes (assumed, not "
                                   "measured) and nothing behind what it shows."],
                        "steps": ["look at the photo; scale from the reference object (bank card 85.60 x 53.98 mm)",
+                                 "a flat part's outline: photo_profile(photo, reference, thickness_mm=...) with the "
+                                 "thickness given or assumed (said so); no reference object: reference={\"kind\": "
+                                 "\"length\", \"length_mm\": L} with the overall length given or assumed. Taken at an "
+                                 "angle, a thick part's side wall shows in the outline and makes it read wide: "
+                                 "thickness_mm takes it out; when square_on gives bounds instead of a correction, "
+                                 "state them and use widths_mm for the shape",
                                  "ask_measurement for any dimension that decides a fit",
                                  "several photos of one object (front, side, top): photos_to_cad(photos, views)",
                                  "design_guide -> create_design"]}
