@@ -345,7 +345,7 @@ class UpdateCheck(unittest.TestCase):
 
     def test_config_default(self):
         from form import config
-        self.assertEqual(config.DEFAULTS["updates"], {"check": True, "channel": "stable"})
+        self.assertEqual(config.DEFAULTS["updates"], {"check": True, "channel": "stable", "live": True})   # live: form/live
 
 
 if __name__ == "__main__":

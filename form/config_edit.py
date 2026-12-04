@@ -94,6 +94,9 @@ SCHEMA: dict[str, dict] = {
                              "Fetching it sends nothing about you."},
     "updates.check": {"type": "bool", "tab": "updates", "label": "Check for a newer Form Studio once a day",
                       "help": "Reads public release information from GitHub. Nothing is downloaded or installed."},
+    "updates.live": {"type": "bool", "tab": "updates", "hidden": True, "label": "Use Form Studio Live",
+                     "help": "Once a day, a small signed update of guidance and fixes for known errors, from GitHub. "
+                             "Sends nothing about you; off with the update check (form live off)."},
     # one release line, the releases on main: kept for older files and readers; "preview" and "dev" are read as stable
     "updates.channel": {"type": "choice", "tab": "updates", "hidden": True, "label": "Update line", "choices": ["stable"],
                         "help": "Form Studio updates from its releases on main. There are no other channels."},

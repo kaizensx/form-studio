@@ -264,7 +264,7 @@ Rectangle {
             else if (ev.t === "end") closeTurn(true, ev.cite_rows), out.push({ t: "end", k: "e" + i, cost: ev.cost_usd, steps: ev.steps, seconds: ev.seconds, stopped: !!ev.stopped,
                                                 model: Store.modelName(ev) || model, agent: ev.agent || agent, change: ev.change || null,
                                                 usage: ev.usage || null })
-            else if (ev.t === "error") put({ t: "error", k: "x" + i, text: ev.text, hint: ev.hint || "", agent: ev.agent || agent, kind: ev.kind || "" })
+            else if (ev.t === "error") put({ t: "error", k: "x" + i, text: ev.text, hint: ev.hint || "", agent: ev.agent || agent, kind: ev.kind || "", remedy: ev.remedy || null })
         }
         // follow-ups: only the newest, only until you write again, and shown under the reply's footer
         var sg = -1
@@ -712,6 +712,8 @@ Rectangle {
                             Btn { objectName: "limitLater"; small: true; kind: "quiet"; text: "Continue later"; onClicked: ec.later = true } }
                         Btn { visible: ec.later && !!it.m.last; small: true; kind: "quiet"; icon: "rotate_cw"; text: "Send my last message again"; onClicked: Store.retryChat() } } }
                 Note { visible: !ec.limit; kind: "red"; text: it.m.text + (it.m.hint ? "\n" + it.m.hint : ""); width: it.bodyW }
+                // a Form Studio Live remedy: the text above is published guidance; tagged so support can tell it apart
+                Tag { objectName: "errorRemedyTag"; visible: !ec.limit && !!it.m.remedy; text: "updated guidance" }
                 // what the request had done when it stopped: the last steps with their times
                 Txt { objectName: "errorSteps"; visible: !ec.limit && !!it.m.last && ec.steps !== ""; width: it.bodyW; kind: "fine"; tone: 3
                     wrapMode: Text.WordWrap; text: "Done before it stopped: " + ec.steps }
@@ -730,6 +732,10 @@ Rectangle {
                     Btn { objectName: "chatSignin"; visible: it.m.kind === "signin" && !!it.m.agent
                         small: true; kind: "primary"; icon: "user"; text: "Sign in"
                         onClicked: Store.connectSignIn(it.m.agent) }
+                    // its own Retry and Sign in are beside it: a remedy's retry is that Retry (no second button)
+                    RemedyBtn { objectName: "errorRemedy"; remedy: it.m.remedy || null; surface: "chat"
+                        visible: can && !(act.type === "signin" && it.m.kind === "signin")
+                        onSwitchAgent: talk.tryAnother() }
                     Btn { objectName: "chatRetry"; small: true; icon: "rotate_cw"; text: Store.retryFrom ? "Continue" : "Retry"; tip: Store.retryTip(); onClicked: Store.retryChat() }
                     Btn { small: true; kind: "quiet"; icon: "repeat"; text: "Try another model…"; onClicked: talk.tryAnother() } } } }
         } }

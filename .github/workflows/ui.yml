@@ -9,6 +9,7 @@ name: Interface tests
 on:
   push:
     branches: [main, dev]
+    paths-ignore: ["live/**"]            # Form Studio Live content alone never runs the interface tests
   workflow_dispatch:
 
 permissions:

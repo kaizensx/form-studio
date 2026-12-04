@@ -294,6 +294,16 @@ def log(st, p, sid: str) -> list:
     return _read(_dir(st, p, sid) / "log.json") or []
 
 
+def _with_remedy(err: dict, sid: str, error_class: str = "") -> dict:
+    """err with err["remedy"] when a Form Studio Live remedy matches it (form/live/remedy.py); the Bench card shows
+    its line and its one button."""
+    try:
+        from .live import remedy
+        return remedy.attach(err, "study", step=sid, error_class=error_class or str((err or {}).get("kind") or ""))
+    except Exception:                                   # noqa: BLE001
+        return err
+
+
 def _record(st, p, sid: str, key: str, rev: int, ok: bool, result: dict | None = None, error: dict | None = None,
             seconds: float | None = None) -> None:
     d = _dir(st, p, sid)
@@ -602,12 +612,13 @@ def _execute(st, p, s: Study, key: str, job: dict, opts: dict) -> None:
             step["state"], job["state"] = "cancelled", "cancelled"
             job["error"] = e.public()
         else:
-            step["state"], step["error"] = "failed", e.public()
-            job["state"], job["error"] = "failed", e.public()
-            _record(st, p, s.id, key, rev, False, error=e.public())
+            err = _with_remedy(e.public(), s.id)
+            step["state"], step["error"] = "failed", err
+            job["state"], job["error"] = "failed", err
+            _record(st, p, s.id, key, rev, False, error=err)
     except Exception as e:                               # noqa: BLE001 - recorded, never lost
-        err = {"message": f"Unexpected {type(e).__name__}: {e}", "hint": "The project is unchanged. Run it again; "
-               "if it repeats, export the project and report it."}
+        err = _with_remedy({"message": f"Unexpected {type(e).__name__}: {e}", "hint": "The project is unchanged. Run it "
+                            "again; if it repeats, export the project and report it."}, s.id, type(e).__name__)
         step["state"], step["error"] = "failed", err
         job["state"], job["error"] = "failed", err
         _record(st, p, s.id, key, rev, False, error=err)

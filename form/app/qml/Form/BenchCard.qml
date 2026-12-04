@@ -56,6 +56,13 @@ Rectangle {
             Ev { objectName: "cardEvidence"; text: card.e ? (rcard.lead ? Store.evWord(card.e.evidence) : card.e.evidence || "") : ""; lit: true; height: 30; verticalAlignment: Text.AlignBottom } }
         Txt { visible: !!card.e && card.e.state === "failed"; width: parent.width; color: Theme.signal
             text: card.e && card.e.error ? (card.e.error.message || "It failed.") + (card.e.error.hint ? " " + card.e.error.hint : "") : "" }
+        // a Form Studio Live remedy for this failure (form/studies.py error.remedy): what it means, and one button
+        Row { objectName: "cardRemedy"; readonly property var rem: card.e && card.e.state === "failed" && card.e.error ? card.e.error.remedy || null : null
+            visible: !!rem; width: parent.width; spacing: 8
+            Tag { id: crt; text: "updated guidance"; anchors.top: parent.top }
+            Txt { width: parent.width - crt.width - (crb.visible ? crb.width + 8 : 0) - 8; kind: "fine"
+                text: parent.rem ? parent.rem.message + (parent.rem.hint ? " " + parent.rem.hint : "") : "" }
+            RemedyBtn { id: crb; remedy: parent.rem; surface: "study"; kind: "default" } }
         Txt { visible: text !== "" && !card.drawn; width: parent.width; kind: "fine"; tone: 2; text: card.e && card.has ? card.e.detail || "" : "" }
         // what the result says, line by line (a strength study's convergence, a check's rules, a setup's operations)
         ResultCard { id: rcard; e: card.drawn ? card.e : null; width: parent.width }
