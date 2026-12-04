@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Memory after a design closes, measured right on Windows
+
+- Leaving a design gives memory back on Windows the way it does on Linux and macOS: besides the C runtime's heap, every serialised heap of the process (the graphics driver's and Qt's own, low-fragmentation heaps only) is compacted once the workspace is gone.
+- The workspace_freed journey judges Windows by private bytes, the memory the process has committed, instead of the working set, which the memory manager trims on its own: on the runners it swung by 100 MB from one trip into a design to the next and then sat level, and read as 2.9 and 9.9 MB a cycle on two runs of one build. Every cycle now also writes the heaps' bytes in use and committed, handles, GDI and USER objects and threads (Windows), Python's allocated blocks and objects and every QObject under the window, and at the end which Python types and QObject classes grew, so a growth on a runner says where it is.
+- The journey counts QObjects through children(), not findChildren: PySide keeps one Python object per QObject that findChildren returns for as long as the window lives, dead ones included (about 2,800 a cycle when tried).
+
 ### Boards that come out clean
 
 - Placement and routing leave the silkscreen clean too: each part's reference that lands over a pad, over another reference or at the board edge is moved to the nearest free spot around its courtyard (smaller down to 0.8 mm when that is what fits, the fab layer when nothing does, said so). On a packed board this was most of the 9 to 20 findings KiCad's DRC gave. Courtyards keep the board's own copper-to-edge clearance; vias stay out of pads of every net.

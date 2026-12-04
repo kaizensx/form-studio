@@ -80,7 +80,14 @@ class TrimHeap(unittest.TestCase):
         expect = {"linux": "malloc_trim", "darwin": "malloc_zone_pressure_relief", "win32": "_heapmin"}
         plat = "linux" if sys.platform.startswith("linux") else sys.platform
         if plat in expect and not (plat == "linux" and how == ""):     # musl has no malloc_trim: nothing to do
-            self.assertEqual(how, expect[plat])
+            self.assertEqual(how.split("+")[0], expect[plat])
+        if plat == "win32":                                           # every serialised heap compacted, and read
+            self.assertEqual(how, "_heapmin+HeapCompact")
+            rep = qmlfree.heap_report()
+            self.assertGreaterEqual(rep["heaps"], 1)
+            self.assertGreater(rep["allocated_mb"], 0)
+        else:
+            self.assertEqual(qmlfree.heap_report(), {})
         blocks = [bytearray(64 * 1024) for _ in range(200)]           # memory still held stays intact
         del blocks[::2]
         qmlfree.trim_heap()
