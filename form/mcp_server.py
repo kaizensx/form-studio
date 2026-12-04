@@ -364,17 +364,19 @@ def _doc(st: Studio, project: str, kind: str, result, **kw):
     return outputs.attach(st, project, kind, result, **kw)
 
 
-def _made(pid: str | None, tool: str, role: str = "made", group: str | None = None, family: bool = True) -> None:
+def _made(pid: str | None, tool: str, role: str = "made", group: str | None = None, family: bool = True,
+          deliver: bool = True) -> None:
     """Record a design this tool made, picked, copied or reconstructed in the conversation this server works for
     ($FORM_CONVERSATION, set by Form Studio's chat): it is listed in the conversation's designs and put in front, and
     the second and later designs one request makes join the first one's family. Outside Form Studio's chat (no
-    conversation) nothing is recorded. Every tool in conversations.CREATOR_TOOLS calls this."""
+    conversation) nothing is recorded. Every tool in conversations.CREATOR_TOOLS calls this. deliver=False (the caller
+    was asked for run=False) records the design without starting its files: an explicit "do not run" is kept."""
     from . import conversations
     try:
         conversations.made(studio().root, pid, role, tool, group=group, family=family)
     except Exception:                               # the design exists either way; linking never fails a tool
         pass
-    if pid and role != "concept":                   # a design made is a design delivered: its files are written
+    if pid and role != "concept" and deliver:       # a design made is a design delivered: its files are written
         from . import outputs                       # without being asked (form/outputs.py)
         outputs.ensure(studio(), pid, quiet_s=_quiet_s())
 
@@ -1707,7 +1709,7 @@ def build() -> MCPServer:
             act(front, "commit", note, ctx)
             if plan:
                 await _run(staged.attach_pending, st, front, plan)
-            _made(front, "create_design", role="continued")
+            _made(front, "create_design", role="continued", deliver=run)
             res: dict[str, Any] = {"relation": relation, "head": p["head"], "source_sha": st.rid(p).split(":", 1)[-1]}
             if relation == "replaces" and st.rev(p).get("lifted"):
                 res["lifted"] = _lifted(st.rev(p))
@@ -1728,7 +1730,7 @@ def build() -> MCPServer:
         act(p["id"], "commit", f"Created {name} (r01" + (", partial" if part else "") + ")", ctx, draft=draft)
         if relation == "alternative" and front:
             await _run(st.adopt, p["id"], front, "alternative")
-        _made(p["id"], "create_design", family=relation != "new")
+        _made(p["id"], "create_design", family=relation != "new", deliver=run)
         if plan:
             await _run(staged.attach_pending, st, p["id"], plan)
         rf = await _run(_refine_asked, st, p["id"], ctx, refine)
@@ -2113,7 +2115,7 @@ def build() -> MCPServer:
         st = studio()
         p = await _run(lambda: st.create(name, recipe, brief, values, purpose=_purpose(purpose), process=process))
         act(p["id"], "commit", f"Created {name} from the {recipe} recipe", ctx)
-        _made(p["id"], "create_project")
+        _made(p["id"], "create_project", deliver=run)
         if run:
             jid = st.run(p["id"])
             await _wait_job(st, jid, 50)

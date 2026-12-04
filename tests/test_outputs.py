@@ -222,6 +222,18 @@ class Tools(unittest.TestCase):
         out = tool(self.srv, "bom", {"project": p["id"], "format": "csv"})
         self.assertEqual(Path(out["csv"]).parent, outputs.folder(self.st, p["id"]), "the CSV the reply names is the delivered one")
 
+    def test_run_false_starts_nothing(self):
+        """run=False is the caller's word: the design is made and recorded, and no pipeline starts for it."""
+        r = tool(self.srv, "create_project", {"name": "Quiet box", "recipe": "storage_box", "run": False})
+        pid = r.get("id") or r.get("project")
+        running = [j for j in getattr(self.st.jobs, "_mem", {}).values() if j.get("project") == pid]
+        self.assertFalse(running, "create_project(run=False) started a pipeline")
+        r = tool(self.srv, "create_design", {"name": "Quiet block", "source": BLOCK, "purpose": "model",
+                                            "refine": "off", "run": False, "verbose": True})
+        pid = r["project"] if isinstance(r["project"], str) else r["project"].get("id")
+        running = [j for j in getattr(self.st.jobs, "_mem", {}).values() if j.get("project") == pid]
+        self.assertFalse(running, "create_design(run=False) started a pipeline")
+
     def test_maker_starts_its_exports(self):
         try:
             r = tool(self.srv, "make_gridfinity", {"preset": "bin", "purpose": "model"})
