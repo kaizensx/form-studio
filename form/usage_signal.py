@@ -251,7 +251,7 @@ FORM_ERRORS = frozenset((
     "KitError", "KnowledgeError", "LatticeError", "LibraryError", "LinkageError", "LintError", "LiveError", "LockError",
     "LoopError", "MCPError", "MakeError", "MaterialError", "MeshError", "MirrorError", "MotionError",
     "MultiPhotoError", "NotNative", "OpError", "OptimizeError", "OtherError", "OutOfTime", "PackError", "PhotoError",
-    "PrinterError", "ProviderError", "ProviderSetupError", "RasterError", "RecipeError", "Refused", "ScanError",
+    "PrinterError", "ProviderError", "ProviderSetupError", "RasterError", "RecipeError", "Refused", "RowsError", "ScanError",
     "SecretError", "SessionGone", "SexprError", "ShareError", "SheetError", "SketchError", "SlicerBlocked",
     "SlicerFailed", "SolveError", "SourceError", "StackError", "StandardError", "StarterError", "StudioError",
     "StudyError", "TextureError", "TimeoutError", "TooFine", "ToolError", "TopologicalError", "TopologyError", "UIError",
