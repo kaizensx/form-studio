@@ -92,17 +92,25 @@ class Limits(unittest.TestCase):
 class Effort(unittest.TestCase):
     def test_hard_tasks_are_raised_never_lowered(self):
         lv = ["low", "medium", "high"]
+        cx = {"complex": True, "reasons": ["lofted sections", "declares an assembly"]}
         self.assertEqual(effort.pick("make these STLs editable", ["a.stl"], "low", lv)[0], "high")
-        self.assertEqual(effort.pick("a sliding wallet with a hinge", [], "", lv)[0], "high")
-        self.assertEqual(effort.pick("make the wall 2 mm thicker", [], "low", lv), ("low", ""))
+        self.assertEqual(effort.pick("make the wall 2 mm thicker", [], "low", lv, {"complex": False}), ("low", ""))
         self.assertEqual(effort.pick("design a desk hook", [], "low", lv)[0], "medium")
         self.assertEqual(effort.pick("a helmet", [], "high", lv), ("high", ""))
         self.assertEqual(effort.pick("a helmet", [], "low", []), ("low", ""))            # the agent has no levels
 
+    def test_facts_not_words(self):
+        lv = ["low", "medium", "high"]
+        cx = {"complex": True, "reasons": ["lofted sections", "declares an assembly"]}
+        # a trivial edit of a hinge is an edit, whatever its words
+        self.assertEqual(effort.pick("make the knurled hinge handle 2 mm wider", [], "low", lv, cx), ("low", ""))
+        self.assertEqual(effort.task_class("a sliding wallet with a hinge", [], {"complex": False}), "edit")
+        long = "rework the gear train: " + "change the second stage ratio and the lid and the shafts " * 5
+        self.assertEqual(effort.pick(long, [], "low", lv, cx),
+                         ("high", "Using high effort for this task: the design has lofted sections, declares an assembly"))
+
     def test_a_raise_is_said_in_the_conversation_and_can_be_turned_off(self):
         lv = ["low", "medium", "high"]
-        self.assertEqual(effort.pick("two gears that mesh", [], "low", lv),
-                         ("high", "Using high effort for this task: gears"))
         self.assertEqual(effort.pick("rebuild it", ["a.stl"], "low", lv)[1], "Using high effort for this task: a mesh attached")
         # the reply's start event carries it, and the feed shows it as a line from Form Studio
         talk = (ROOT / "form" / "app" / "qml" / "Form" / "Talk.qml").read_text(encoding="utf-8")

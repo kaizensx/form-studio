@@ -414,7 +414,9 @@ class Replay(unittest.TestCase):
         self.addCleanup(shutil.rmtree, tmp, True)
         data = tmp / "data"
         data.mkdir()
-        cfg = {"chat": {"agent": "fake", "model": "default", "effort": ""}, "_path": str(tmp / "studio.toml")}
+        # the replay is about relations; its designs are never checked, so the done gate is off here
+        cfg = {"chat": {"agent": "fake", "model": "default", "effort": "", "fail_gate": False},
+               "_path": str(tmp / "studio.toml")}
         ch = chat.Chat(cfg, data, "/nonexistent/form-mcp", adapters={"fake": Fake(data)})
         d = ch.store.create(agent="fake", draft=True)                     # the files are attached first, as in the app
         ids = [ch.store.attach(d["id"], m)["id"] for m in self.meshes]

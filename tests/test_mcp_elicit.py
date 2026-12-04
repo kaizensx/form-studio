@@ -240,7 +240,8 @@ class Elicitation(unittest.TestCase):
                  "render", "preview_change", "commit_change"}
         self.assertLessEqual(first, always)
         self.assertIn("triage", always)     # the instructions' first call for anything the person brings
-        self.assertLessEqual(len(always), 13)
+        self.assertIn("verify", always)      # the call before an agent says done
+        self.assertLessEqual(len(always), 14)
 
     def test_skills_and_tasks_extensions_register_when_present(self):
         import types

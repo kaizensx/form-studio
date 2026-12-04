@@ -53,14 +53,15 @@ class StagedWorkflow(unittest.TestCase):
                 one = data(await c.call_tool("design_examples", {"name": "planetary_gearbox"}))
                 self.assertIn("craft.planetary", one["source"])
 
-                refused = await c.call_tool("create_design", {"name": "Knurled knob", "source": src,
-                                                              "brief": "a knurled knob", "run": False})
-                self.assertTrue(refused.is_error)
-                self.assertIn("design_brief", texts(refused)[0])
+                first = await c.call_tool("create_design", {"name": "Knurled knob draft", "source": src,
+                                                            "brief": "a knurled knob", "run": False})
+                self.assertFalse(first.is_error, texts(first))          # code is never refused for its words
+                self.assertIn("texture", json.dumps(json.loads(texts(first)[0])["staged_advice"]))
 
                 b = data(await c.call_tool("design_brief", {"name": "Knurled knob", "goal": "A knurled knob for a 6 mm "
                                                             "D-shaft", "unknowns": ["panel thickness"]}))
-                self.assertTrue(b["complex"])
+                self.assertEqual(list(b)[0], "audit")                  # the audit first, before any code
+                self.assertTrue(b["audit"]["ok"])
                 self.assertIn("knurled_knob", [e["name"] for e in b["examples"]])
                 feats = [{"id": f, "label": f, "how": "see exemplar"} for f in ("skirt", "grip", "cap", "pointer", "bore")]
                 pl = data(await c.call_tool("plan_design", {"brief": b["brief"], "features": feats,

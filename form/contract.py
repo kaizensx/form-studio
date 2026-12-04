@@ -209,14 +209,80 @@ def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").replace("×", "x").replace("–", "-").replace("≥", ">=")).strip()
 
 
+#: things a brief names that are not the design: a size next to one of these is that thing's size (a 5 x 16 x 5 mm
+#: bearing, a 60 x 40 mm board, an M3x12 screw), kept as context and never read as the design's own bounding box
+COMPONENT_NOUNS = ("bearing", "bearings", "magnet", "magnets", "screw", "screws", "bolt", "bolts", "nut", "nuts",
+                   "insert", "inserts", "washer", "washers", "motor", "motors", "servo", "servos", "stepper", "battery",
+                   "batteries", "cell", "cells", "pcb", "pcbs", "board", "boards", "module", "modules", "sensor",
+                   "sensors", "display", "displays", "screen", "lcd", "oled", "led", "leds", "switch", "switches",
+                   "button", "buttons", "connector", "connectors", "phone", "phones", "card", "cards", "coin", "coins",
+                   "cable", "cables", "spring", "springs", "fan", "fans", "speaker", "speakers", "camera", "cameras",
+                   "chip", "chips", "dowel", "dowels", "rod", "rods", "tube", "tubes", "pipe", "pipes", "bottle",
+                   "bottles", "can", "jar", "book", "books", "tablet", "laptop", "cartridge", "filter", "lens", "lenses",
+                   "bulb", "socket", "plug", "puck", "o-ring", "gasket", "esp32", "arduino", "raspberry", "pi")
+#: words that name the design itself: a size next to one of these is the design's
+DESIGN_NOUNS = ("box", "enclosure", "case", "housing", "part", "body", "base", "plate", "bracket", "overall",
+                "outside", "outer", "envelope", "footprint", "lid", "panel", "block", "stand", "holder", "tray", "bin",
+                "mount", "cover", "shell", "frame", "handle", "design", "it", "size", "dimensions", "total", "max",
+                "maximum", "fit within", "within")
+_NOUN = re.compile(r"[a-z][a-z0-9\-]*", re.I)
+
+
+_STOP = {"a", "an", "the", "of", "with", "in", "for", "on", "to", "by", "at", "and", "or", "that", "which", "from",
+         "into", "its", "their", "is", "are", "be", "mm", "cm", "x", "each", "per", "two", "three", "four", "one",
+         "about", "approx", "approximately", "roughly", "size", "sized", "measuring", "nominal"}
+
+
+def _owner(t: str, start: int, end: int) -> str:
+    """Whose size is t[start:end]: "component" when it belongs to a part the design holds or uses (COMPONENT_NOUNS),
+    "design" otherwise. The noun right after the size decides ("a 5 x 16 x 5 mm bearing", "a 40 x 40 x 10 mm
+    tile"); with none there, the last noun before it in the same clause ("two 625 bearings (5 x 16 x 5 mm)", "a
+    wallet 95 x 62 x 8 mm"). A noun that names a feature ("bolt circle", "screw holes") is not a part."""
+    after = re.match(r"[\s)\]]*(?:mm\b)?\s*([a-z][a-z0-9\-]*)", t[end:], re.I)
+    if after and after.group(1).lower() not in _STOP:
+        w = after.group(1).lower()
+        return "component" if w in COMPONENT_NOUNS and not _feature_word(t, end + after.end()) else "design"
+    lo = max(t.rfind(";", 0, start), t.rfind(":", 0, start), t.rfind(". ", 0, start), start - 60)
+    words = [m for m in _NOUN.finditer(t, lo + 1, start) if m.group(0).lower() not in _STOP]
+    if not words:
+        return "design"
+    m = words[-1]
+    w = m.group(0).lower()
+    return "component" if w in COMPONENT_NOUNS and not _feature_word(t, m.end()) else "design"
+
+
+def _feature_word(t: str, at: int) -> bool:
+    """Is the word ending at `at` part of a feature's name ("bolt circle", "screw holes", "magnet pockets")?"""
+    return bool(re.match(r"[\s-]*(?:circle|pattern|holes?|heads?|spacing|pcd|clearance|pockets?|seats?|slots?|"
+                         r"recess(?:es)?|bores?)\b", t[at:], re.I))
+
+
 def parse_text(text: str) -> tuple[list, list]:
     """(assertions read from a sentence, things it mentions without enough numbers to check). Each assertion's
     provenance quotes the words it was read from. Patterns, not understanding: what they do not match is not a
-    requirement here, and the agent adds it as a typed assertion."""
+    requirement here, and the agent adds it as a typed assertion. Sizes of the parts it names (a bearing, a board,
+    an M3x12 screw) are not the design's: parse_context() returns them."""
+    found, missing, _context = parse_all(text)
+    return found, missing
+
+
+def parse_context(text: str) -> list:
+    """The sizes a sentence gives for things that are not the design (a 5 x 16 x 5 mm bearing, an M3x12 screw):
+    [{"what", "quote"}]. They are context for the design, never its requirements."""
+    return parse_all(text)[2]
+
+
+def parse_all(text: str) -> tuple[list, list, list]:
+    """parse_text's assertions and missing items, and the context parse_context returns."""
     t = _clean(text)
     found: list = []
     missing: list = []
     spans: list = []
+    context: list = []
+
+    def aside(m, what: str):
+        spans.append((m.start(), m.end()))
+        context.append({"what": what, "quote": t[m.start():m.end()].strip()})
 
     def take(m, a: dict):
         spans.append((m.start(), m.end()))
@@ -245,11 +311,21 @@ def parse_text(text: str) -> tuple[list, list]:
     # 80 mm x 80 mm, 8 mm thick
     for m in re.finditer(_N + r"\s*(?:mm)?\s*x\s*" + _N + r"\s*mm\s*,?\s*(?:and\s*)?" + _N + r"\s*mm\s*thick", t, re.I):
         if free(m):
+            if _owner(t, m.start(), m.end()) == "component":
+                aside(m, "size of a part the design holds or uses")
+                continue
             take(m, bbox(_f(m.group(1)), _f(m.group(2)), _f(m.group(3)), any_order=True))
-    # 80 x 60 x 20 mm
+    # 80 x 60 x 20 mm (the design's, unless the nearest noun is a part it holds: "a 5 x 16 x 5 mm bearing")
     for m in re.finditer(_N + r"\s*(?:mm)?\s*x\s*" + _N + r"\s*(?:mm)?\s*x\s*" + _N + r"\s*mm", t, re.I):
         if free(m):
+            if _owner(t, m.start(), m.end()) == "component":
+                aside(m, "size of a part the design holds or uses")
+                continue
             take(m, bbox(_f(m.group(1)), _f(m.group(2)), _f(m.group(3)), any_order=True))
+    # 60 x 40 mm board, 5x16x5 bearing without mm: never the design's box; kept as context
+    for m in re.finditer(r"(?<![A-Za-z\d.,])" + _N + r"\s*(?:mm)?\s*x\s*" + _N + r"(?:\s*(?:mm)?\s*x\s*" + _N + r")?\s*(?:mm)?", t, re.I):
+        if free(m) and not re.match(r"\s*\d", t[m.end():m.end() + 2]) and _owner(t, m.start(), m.end()) == "component":
+            aside(m, "size of a part the design holds or uses")
     # 3 holes Ø4 in a row 20 mm apart
     for m in re.finditer(_CNT + r"\s*(?:x\s*)?(?:holes?\s*)?" + _DIA + r"\s*" + _N + r"\s*(?:mm)?\s*(?:holes?)?\s*"
                          r"(?:in a (?:row|line)|spaced|pitch(?:ed)?)\s*(?:,?\s*(?:at|of)?\s*)?" + _N + r"\s*mm(?:\s*apart)?",
@@ -266,15 +342,30 @@ def parse_text(text: str) -> tuple[list, list]:
                 take(m, cylinder(_f(g[1]), "bore"))
             else:
                 take(m, holes(_n(g[0]), _f(g[1])))
-    # M6 thread | threaded M6x1 | M6 tapped
-    for m in re.finditer(r"\bM(\d+(?:\.\d+)?)(?:\s*x\s*" + _N + r")?\s*(?:internal |external )?(?:thread(?:ed|s)?|tapped|tap\b)"
-                         r"|(?:thread(?:ed)?|tapped)\s*(?:hole|bore|boss|insert)?s?\s*(?:for |of |: )?M(\d+(?:\.\d+)?)"
-                         r"(?:\s*x\s*" + _N + r")?", t, re.I):
+    # M6 thread | threaded M6x1 | M6 tapped | tapped for M3x12 (a second number above a pitch is a screw length)
+    msz = r"M(\d+(?:\.\d+)?)(?:\s*x\s*" + _N + r")?(?:\s*x\s*" + _N + r")?"
+    for m in re.finditer(r"\b" + msz + r"\s*(?:internal |external )?(?:thread(?:ed|s)?\b|tapped|tap\b)"
+                         r"|(?:thread(?:ed)?|tapped)\s*(?:hole|bore|boss|insert)?s?\s*(?:for (?:an? )?|of |: )?" + msz,
+                         t, re.I):
         if free(m):
-            major = m.group(1) or m.group(3)
-            pitch = m.group(2) or m.group(4)
-            take(m, thread(_f(major), _f(pitch) if pitch else None))
+            g = m.groups()
+            major, a, b = (g[0], g[1], g[2]) if g[0] else (g[3], g[4], g[5])
+            take(m, thread(_f(major), _pitch(_f(major), a, b)))
+    # M3x12 screw | M3 socket-head screws | M4x0.7x20 bolt: a fastener the design uses, not a thread it must have
+    for m in re.finditer(r"\b" + msz + r"(?=[\s-]*(?:[a-z-]+\s+){0,3}?(?:screws?|bolts?|fasteners?|shcs|cap|nuts?|"
+                         r"inserts?|standoffs?|studs?|washers?|grub)\b)", t, re.I):
+        if free(m):
+            aside(m, "fastener size")
+    for m in re.finditer(r"\bM\d+(?:\.\d+)?\s*x\s*\d", t, re.I):          # M3x12 on its own: a size, never a pitch of 12
+        if free(m):
+            mm = re.match(msz, t[m.start():], re.I)
+            spans.append((m.start(), m.start() + mm.end()))
+            context.append({"what": "fastener size", "quote": t[m.start():m.start() + mm.end()]})
+    sentences = [(x.start(), x.end()) for x in re.finditer(r"[^.;!?]+", t)]
     for m in re.finditer(r"\bthread(?:ed|s)?\b|\btapped\b", t, re.I):
+        sent = next((t[a:b] for a, b in sentences if a <= m.start() < b), "")
+        if re.search(r"\bM\d", sent) or re.search(r"\b(?:screws?|bolts?)\s+thread", sent, re.I):
+            continue                                       # the size is in the sentence, or "screws thread into"
         if free(m):
             missing.append({"what": "thread", "quote": t[max(0, m.start() - 30):m.end() + 30].strip(),
                             "need": "its size (for example M6, or M6x1)"})
@@ -337,7 +428,15 @@ def parse_text(text: str) -> tuple[list, list]:
                 a["outer"] = True
             take(m, a)
     found.sort(key=lambda a: t.find(a["provenance"]["quote"]))
-    return found, missing
+    return found, missing, context
+
+
+def _pitch(major: float, a, b):
+    """The pitch of M<major>x<a>[x<b>]: a when it can be a pitch (at most a quarter of the major diameter: M3x0.5,
+    M6x1), else None (M3x12 is a 12 mm long screw; M3x0.5x12 is pitch 0.5, 12 long)."""
+    if a and _f(a) <= major / 4.0:
+        return _f(a)
+    return None
 
 
 CHIP_NAMES = {"bbox": "size", "extent": "length", "volume": "volume", "part_count": "parts", "face_count": "faces",
@@ -373,8 +472,10 @@ def compile_brief(brief: dict, assertions: list | None = None) -> dict:
             problems.append({"what": f"assertion {i + 1}", "why": str(e)})
     texts = [("goal", brief.get("goal") or "")] + [("requirement", r) for r in brief.get("requirements") or []] \
         + [("constraint", c) for c in brief.get("constraints") or []]
+    context: list = []
     for where, tx in texts:
-        got, miss = parse_text(str(tx))
+        got, miss, ctx = parse_all(str(tx))
+        context += [{**c, "where": where} for c in ctx]
         for a in got:
             a = normalise(a)
             a["provenance"]["where"] = where
@@ -403,6 +504,8 @@ def compile_brief(brief: dict, assertions: list | None = None) -> dict:
     au["missing"] = missing + au["missing"]
     au["invalid"] = problems
     au["ok"] = not (au["conflicting"] or au["impossible"] or problems)
+    if context:
+        au["not_the_design"] = context              # sizes of the parts it holds or uses: context, not requirements
     return {"version": VERSION, "assertions": out, "audit": au}
 
 

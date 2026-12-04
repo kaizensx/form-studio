@@ -42,72 +42,57 @@ INSTRUCTIONS = """\
 Form Studio is an AI CAD studio: it designs parts, products and mechanisms as real, editable CAD and keeps an honest
 record of what is known. 3D printing is optional: off unless form_overview says has_printer.
 
-Workflow: form_overview -> create_design from your own code (design_guide), or create_project from a recipe
-(describe_recipe) -> render -> preview_change -> commit_change, or edit_design (ops on one feature or parameter;
-update_design: a whole file) -> get_project (checks, the brief's proof sheet, next actions). Only for purpose "print":
-run_pipeline (exports, print checks, a slice) -> request_release. After a build, background refinement lands as one
-more revision (refine_design undoes it). Rules: design_rules; a failing feature: repair_feature. Background jobs
-(exports, checks, proof): get_job.
+One workflow. Design it yourself: design_guide (a short quick start) -> write the code -> create_design. It is built
+at once and returns a six-view sheet and a section: look at them (no separate render needed). Change it with
+edit_design ops (one feature, helper or parameter per op; never resend the file), or preview_change ->
+commit_change for values. Before you say it is done: verify(project). Recipes (create_project) are only for standard
+parts: gridfinity, pegboard, hose adapters, test coupons. Only for purpose "print": run_pipeline -> request_release.
+
+Done means verify(project) says done: true. Otherwise say every item of its "open" list in your reply (a FAIL,
+checks not run, a proof row UNPROVEN or still measuring, a skipped feature, a craft fallback, stale exports, a check
+that timed out) or fix it. get_project returns the same done and open. Never call a design done over an open item.
 
 Rules:
-- Units: mm, degrees, grams. Change only parameters get_project lists; commit with expect_head.
+- Units: mm, degrees, grams. Commit with expect_head.
 - Provenance is evidence: "measured" only for a number the user measured and gave. Never invent physical results;
-  record_physical_result is only for what the user reports.
-- A slice is a simulation; fit yield is a model.
-- You cannot approve a release: request_release returns a link for the user. Nothing here starts a print or sends
-  files anywhere.
-- Every design has a purpose, "print" or "model" (get_project says). For a model never ask about a
-  printer, slicer, filament or orientation. Pass purpose to create_project/create_design when the person says it; a
-  "Purpose:" line in the message is binding.
-- Ask only what changes fit, load or safety and you cannot look up: ask_user, one question at a time, at
-  most three a task; ask_measurement for a dimension.
-- A new idea, not a precise specification: propose_concepts with 3-4 structurally different real designs, a line
-  each; then stop: the person picks. Do not offer recipes.
-- Anything the person brings (mesh, STEP, photo, sketch, PDF, link): triage(source) first; take its route. Ask
-  the person only when it returns "ask"; say what "cannot" lists.
-- A mesh to make editable: reconstruct(path): it triages, repairs what is safe and takes the route (features verified
-  against the mesh; a surface or mesh body for a sculpt or scan, design_guide(topic="organic")). Report its measured
-  distance as is.
-- A refusal's hint names the next call; never repeat a failed call unchanged.
-- After the fact: redefine_feature() re-picks a hand feature or a hole's standard; place_part() moves a part or sets
-  its joint; compare_reconstructions() shows a mesh's routes side by side (reconstruct makes the pick).
-- One feature per independent operation, never "X and Y": edit_design op split separates them. Numbers in features
-  become parameters (lift).
-- get_project's knowledge holds what earlier conversations settled. Record what the person settles:
-  project_knowledge(action="add", kind="decision"), their words as source; never "measured".
-- Rebuilding a mesh by hand: never embed it. design_guide(topic="reference_parts"): analyze_reference
-  -> features with Params -> compare_to_reference.
-- Photos: scale from a reference (bank card 85.60 x 53.98 mm, coin, ruler); sizes stay assumed until measured.
-  A sketch's JSON overrides the picture. STEP: import_reference. PDFs: read_document. Links: fetch_link.
-  Download only what they gave.
-- One request makes one design. Several files of one product: one design, several parts (reconstruct files=[...],
-  create_design relation="part_of"). A second create_design says its relation (replaces, part_of, alternative,
-  new).
-- "Will it hold?": strength_study, then get_strength_study. Quote its evidence and lower safety factor; not
-  converged means none. Lighter, still holding: inverse_design or topology_optimise.
-- Complex designs (mechanisms, organic or styled forms, textures, several parts) are staged: design_brief ->
-  design_examples -> plan_design -> create_design(plan=...) -> look -> critique.
-- A guide per kind of work: design_guide(topic="index") says which and when; "recovery" when a build fails,
-  "verify" before you say done.
+  record_physical_result is only for what the user reports. A slice is a simulation; fit yield is a model.
+- You cannot approve a release: request_release returns a link for the user. Nothing here starts a print.
+- Every design has a purpose, "print" or "model" (get_project says). For a model never ask about a printer, slicer,
+  filament or orientation. A "Purpose:" line in the message is binding.
+- Ask only what changes fit, load or safety and you cannot look up: ask_user, one at a time, at most three a task;
+  ask_measurement for a dimension.
+- A new idea, not a specification: propose_concepts with 3-4 structurally different designs; then stop for the pick.
+- Anything the person brings (mesh, STEP, photo, sketch, PDF, link): triage(source) first and take its route. A mesh
+  to make editable: reconstruct(path); report its measured distance as is.
+- A refusal's hint names the next call; never repeat a failed call unchanged. A build that fails: apply the
+  diagnosis' first fix, or repair_feature.
+- One feature per independent operation. Numbers you write in a feature become parameters (lift).
+- Specified numbers in the request: design_brief first. It reads them into a contract and returns its audit at the
+  top: settle audit.settle_first with the person before code. The proof sheet then measures each requirement.
+- Complex sources (lofts, sweeps, an assembly, textures, long files) are built and come back with advice: build
+  skeleton first, one feature per edit_design insert; plan_design is optional.
+- One request makes one design. A second create_design says its relation (replaces, part_of, alternative, new).
+- "Will it hold?": strength_study; quote its evidence and lower safety factor; not converged means none.
+- Photos: scale from a reference (bank card 85.60 x 53.98 mm); sizes stay assumed until measured.
+- get_project's knowledge holds what earlier conversations settled; record decisions with project_knowledge.
+- Guides: design_guide(topic="index") lists them with when; read one when you need it, not all.
 """
 
 #: form_overview's "workflow": which calls a kind of request starts with. Only tools that are always loaded or that
 #: INSTRUCTIONS already names; everything longer is a guide (design_guide(topic="index")).
 OVERVIEW_WORKFLOW = {
+    "a part or product": "design_guide (quick start) -> write the code -> create_design; look at the sheet it returns",
+    "a specification with numbers": "design_brief (its audit comes first: settle it) -> create_design(plan=<brief id>)",
     "a new idea, construction open": "propose_concepts with 3-4 structurally different concepts, then stop: the "
-                                     "person picks; the others stay as the picked design's alternatives",
-    "a specification": "design_brief (read its contract and audit) -> plan_design -> create_design(plan=...) with "
-                       "the skeleton -> one feature per call, with the plan's feature ids",
+                                     "person picks",
+    "a standard part (gridfinity, pegboard, hose adapter, test coupon)": "create_project from its recipe",
     "a file, photo, drawing or link": "triage(source), then the route it names",
-    "a change to a design": "get_project, get_design_source once, then edit_design ops (values: preview_change, "
-                            "commit_change); pass expect_head",
+    "a change to a design": "get_design_source once, then edit_design ops (values: preview_change, commit_change); "
+                            "pass expect_head",
     "a build that failed": 'the diagnosis\' first fix, or repair_feature; design_guide(topic="recovery")',
-    "before saying it is done": 'look at render(view="sheet"), measure, read get_project\'s proof and checks; '
-                                'design_guide(topic="verify")',
+    "before saying it is done": "verify(project): done must be true, or say each open item",
     "one design per conversation": "a second create_design says its relation to the design in front: replaces, "
                                    "part_of, alternative or new",
-    "a large design's exports and checks": "they run in the background after a change (a newer change replaces "
-                                           "them): keep working, then get_job or run_pipeline when you need them",
     "guides": 'design_guide(topic="index") lists every guide with when to read it',
 }
 
@@ -412,7 +397,19 @@ def digest(st: Studio, pid: str) -> dict:
     if state == "running" and isinstance(out.get("proof"), dict) and not out["proof"].get("rows"):
         out["proof"] = {"summary": "Being measured in the background; get_project shows the proof sheet when it is "
                                    "done.", "green": False, "rows": [], "pending": True}
-    return out
+    return _with_done(st, pid, out)
+
+
+def _with_done(st: Studio, pid: str, out: dict) -> dict:
+    """The digest with done and open right after verdict and blocking: whether the design is done, and every item
+    still open (form/done.py). An agent says each open item before it calls the design done."""
+    from . import done as done_mod
+    try:
+        dn = done_mod.of(st, pid, out)
+    except Exception as e:                            # noqa: BLE001 - never claim done when the answer is unknown
+        dn = {"done": False, "open": [{"kind": "unchecked", "text": f"could not tell: {e}", "do": "verify(project)"}]}
+    head = {k: out[k] for k in ("verdict", "blocking") if k in out}
+    return {**head, "done": dn["done"], "open": dn["open"], **{k: v for k, v in out.items() if k not in head}}
 
 
 def _quiet_pick(out: dict) -> dict:
@@ -544,7 +541,8 @@ async def _pipeline_after(st: Studio, pid: str, wait: bool = False) -> dict:
 # agent to call before it has searched for anything is here: a deferred one answers "No such tool available" when
 # called by name. Kept small: each one costs context in every run.
 ALWAYS_LOAD = ("form_overview", "get_project", "create_design", "update_design", "render", "preview_change",
-               "commit_change", "design_guide", "design_brief", "ask_user", "get_job", "edit_design", "triage")
+               "commit_change", "design_guide", "design_brief", "ask_user", "get_job", "edit_design", "triage",
+               "verify")
 ALWAYS = {"anthropic/alwaysLoad": True}
 
 
@@ -691,7 +689,7 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RO, meta=ALWAYS)
     async def form_overview() -> dict:
-        """Get an overview of Form Studio: engine, slicer, printer, available recipes, existing projects, the bench
+        """Get an overview of Form Studio: engine, slicer, printer, standard-part recipes, existing projects, the bench
         URL, the optional modules that are installed and the ones that are not (strength, Blender, FreeCAD, mesh to
         CAD, boards, study library...), and workflow: the calls each kind of request starts with. Start here."""
         st = studio()
@@ -703,6 +701,8 @@ def build() -> MCPServer:
                           {"presets": {k: v["name"] for k, v in env["slicer"].get("presets", {}).items()}},
                 "calibration_profile": env["profile"],
                 "recipes": [{"id": r.id, "title": r.title, "summary": r.summary} for r in st.recipes.builtins().values()],
+                "recipes_use": "Standard parts only (gridfinity, pegboard, hose adapters, test coupons): create_project. "
+                               "Design everything else yourself: design_guide, then create_design.",
                 "projects": [{k: q.get(k) for k in ("id", "name", "recipe", "head", "approved_rev", "purpose")} for q in st.list()],
                 "data_dir": env["data_dir"], "bench": _bench(),
                 "has_printer": env["purpose"]["printing"], "purpose_default": env["purpose"]["default"],
@@ -809,10 +809,10 @@ def build() -> MCPServer:
 
     @mcp.tool(annotations=RO, meta=ALWAYS)
     async def design_guide(topic: str = "core", purpose: str | None = None) -> dict:
-        """Read the design guide for code designs. Read this before designing anything the built-in recipes do not cover (any enclosure, bracket, adapter,
-        holder, mechanism...). topic="core" (default) returns the contract for a design written as code, the rules,
-        the staged workflow and a complete example that builds; it leads with skeleton first, one validated feature
-        at a time (a FeatureDesign, 2 retries per feature, then defer). topic="index" lists every guide with when
+        """Read the design guide for code designs: read it before you write a design (every part and product is
+        designed as code; recipes are only for standard parts). topic="core" (default) is a short quick start: the
+        FeatureDesign skeleton, editing with edit_design ops, the contract and verify; topic="contract" is the
+        full Recipe contract and rules, topic="freecad" FreeCAD files. topic="index" lists every guide with when
         to read it: read the one for the work in front of you. The core's parts, one topic each: sketch (the exact
         sketch schema of add_feature extrude/cut/revolve, with worked examples: a revolve's half section, a cut,
         holes), hardware (form.parts), assemblies, marks (text and patterns), robust (a build that fails or looks
@@ -843,7 +843,8 @@ def build() -> MCPServer:
         if seen:
             out["seen_in_library"] = seen
         if out["topic"] == "core":
-            out["built_in_recipes"] = ", ".join(studio().recipes.builtins()) + " (use create_project for these)"
+            out["standard_parts"] = ("Recipes only for standard parts (create_project): "
+                                     + ", ".join(studio().recipes.builtins()))
         return out
 
     @mcp.tool(annotations=RW, meta=ALWAYS)
@@ -892,15 +893,24 @@ def build() -> MCPServer:
         adv = staged.advice(" ".join([name, goal, " ".join(map(str, requirements or [])), style]))
         from . import tuning                          # the community tuning pack's hint for this kind of part, if any
         community = tuning.brief_hint(studio().cfg, words)
-        return {"brief": b["id"] if not project else project, "complex": a["complex"], "reasons": a["reasons"],
+        settle = bool(au.get("conflicting") or au.get("impossible") or au.get("invalid"))
+        # the audit first: numbers that cannot all hold are settled before any code, not found after 300 lines of it
+        head = {"audit": {"ok": not settle, **({"settle_first": ask} if settle else {}),
+                          **({"missing": [f"{x['what']}: {x['need']}" for x in au.get("missing", [])]}
+                             if au.get("missing") else {}),
+                          **({"not_the_design": au["not_the_design"]} if au.get("not_the_design") else {})}}
+        return {**head, "brief": b["id"] if not project else project,
                 **({"community": community} if community else {}),
-                "evidence": a["evidence"], "read_topics": staged.topics_for(a["families"], words),
+                "read_topics": staged.topics_for(a["families"], words),
                 "examples": ex, **adv,
                 "unknowns": b["unknowns"],
                 "contract": {"assertions": [{k: a[k] for k in ("id", "kind", "text", "tol", "provenance") if k in a}
                                             for a in con.get("assertions") or []], "audit": au},
-                "next": "design_guide(topic=...) for each topic, design_examples(name=...) for the closest exemplar, then "
-                        "plan_design(brief=...)."}
+                "next": ("Settle audit.settle_first with the person (ask_user, once, all of it), then design_brief "
+                         "again. " if settle else "")
+                        + "Then write the design with create_design(plan=<brief id>); design_guide(topic=...) for a "
+                          "read_topics entry only when you need it; plan_design is optional (it orders the features "
+                          "and checks the helpers you name)."}
 
     @mcp.tool(annotations=RW)
     async def plan_design(brief: str, features: list[dict], parts: list[dict] | None = None,
@@ -918,7 +928,7 @@ def build() -> MCPServer:
         (magnets, a lid, a faceplate, separate parts): parts, clearances ({"faceplate/shell": 0.3}, mm per side) and
         magnets ([{stock: "8x3", count, retention: press|glue|printed}]) are required.
         Returns the plan as ordered steps: the skeleton first (create_design with that feature only), then one
-        add_feature(kind="code") per feature, each with its risk class, a fallback and the retry cap.
+        edit_design insert op per feature, each with its risk class, a fallback and the retry cap.
         Each feature may name its construction route (route: kernel | subd_cage | sculpt_recon | procedural); without
         one it is read from the feature's words (heuristic, said so). feature_routes gives each with the words that
         chose it; a mechanical interface on a mesh-only route is warned about; mesh routes point at model_mesh.
@@ -931,7 +941,7 @@ def build() -> MCPServer:
                        approach, references_used, product_class, clearances, magnets)
         return {**r, "steps": r["plan"]["steps"], "route": r["plan"]["route"],
                 "next": f"Step 1: create_design(..., plan='{brief}') with a FeatureDesign holding only the first feature "
-                        "(or update_design for an existing project); look at the sheet; then one add_feature(kind=\"code\") "
+                        "(or update_design for an existing project); look at the sheet; then one edit_design insert op "
                         "per step. Defer a feature after 2 retries and list the deferred ones at the end."}
 
     @mcp.tool(annotations=RO)
@@ -1406,9 +1416,9 @@ def build() -> MCPServer:
         Python design can use self.reference("name.step").
         purpose: "print" (for 3D printing) or "model" (just a 3D model; not sliced, no print checks). Omitted: the
         person's default. process (models only): cnc, laser, injection, casting, sheet_metal, render, cad, other.
-        plan: the brief id from design_brief/plan_design. A complex brief (a mechanism, an organic or styled form, a
-        texture, several parts) is refused without one unless it is already a full specification (dimensions given,
-        or one solid named after a mechanism): it builds, with staged_advice. One brief serves the whole request.
+        plan: the brief id from design_brief (plan_design optional): its contract becomes the proof sheet. Code is
+        never refused for its words: a complex source (lofts, sweeps, an assembly, a texture, a long file) is built
+        and comes back with staged_advice. One brief serves the whole request.
         relation: in Form Studio's chat, when the conversation already has a design in front, say what this code is to
         it: "replaces" (a new revision of that design), "part_of" (one more part of that design, e.g. the lid of a
         box), "alternative" (a separate design in its family) or "new" (an unrelated design). One request makes one
@@ -1773,8 +1783,8 @@ def build() -> MCPServer:
     async def create_project(name: str, recipe: str, brief: str = "", values: dict[str, float] | None = None,
                              run: bool = True, purpose: str | None = None, process: str | None = None,
                              ctx: Context = None) -> dict:
-        """Create a project from a built-in recipe (form_overview lists them: gridfinity_bin, storage_box, pegboard, device_stand, ...).
-        For anything else, write a design: design_guide, then create_design. values override recipe defaults (all start as 'assumed').
+        """Create a standard part from a built-in recipe (gridfinity_bin, pegboard, hose_adapter, coupon...; form_overview lists them).
+        Only for standard parts: design everything else yourself (design_guide, then create_design). values override recipe defaults (all start as 'assumed').
         With run=True the solid, exports and checks are built (and sliced if a slicer is available and it is for printing).
         purpose: "print" or "model" (just a 3D model); omitted: the person's default. process: see create_design."""
         st = studio()
@@ -1792,6 +1802,44 @@ def build() -> MCPServer:
         checks, fit model, next best actions, simulated slice, file paths, release gate and bench link."""
         st = studio()
         return await _run(digest, st, project)
+
+    @mcp.tool(annotations=RW, meta=ALWAYS)
+    async def verify(project: str, wait_s: float = 90.0) -> dict:
+        """Verify a design before you say it is done: one call. Waits up to wait_s for the head revision's exports,
+        checks and proof sheet (starting them when nothing has run), then returns done (true or false) and every open
+        item with what to do: a FAIL, checks that have not run, a proof row UNPROVEN or still being measured, a
+        skipped feature, a craft fallback, missing or stale exports, a check that timed out, a missing critique.
+        While done is false, say each open item in your reply (or fix it) and do not call the design done."""
+        st = studio()
+        t0 = time.time()
+        p = await _run(st.load, project)
+        mine = [j for j in list(getattr(st.jobs, "_mem", {}).values())
+                if j.get("project") == project and j.get("state") == "running" and j.get("kind", "pipeline") == "pipeline"]
+        status = await _run(st.status, p)
+        if mine:
+            jid = mine[-1]["id"]
+        elif any((status.get(n) or {}).get("state") != "current" for n in ("exports", "checks")):
+            jid = st.run(project, supersede=True)
+        else:
+            jid = None
+        if jid:
+            await _wait_job(st, jid, max(0.0, wait_s - (time.time() - t0)))
+        from . import contract
+        left = max(1.0, wait_s - (time.time() - t0))
+        await _run(contract.prove_soon, st, await _run(st.load, project), left)
+        d = await _run(digest, st, project)
+        checks = [c for c in d.get("checks") or [] if not str(c).startswith("PASS")]
+        proof = d.get("proof") or {}
+        out = {"done": d["done"], "open": d["open"], "project": project, "verdict": d.get("verdict"), "head": d.get("head"),
+               "checks_not_passing": checks,
+               **({"proof": {"summary": proof.get("summary"),
+                             "rows": [r for r in proof.get("rows") or [] if r.get("status") != "PASS"]}}
+                  if proof else {}),
+               "waited_s": round(time.time() - t0, 1)}
+        out["say"] = ("Done: every check passes and nothing is open." if d["done"] else
+                      "Not done. Fix these or state each one in your reply: "
+                      + "; ".join(f"{o['kind']}: {o['text']}" for o in d["open"][:12]))
+        return out
 
     @mcp.tool(annotations=RO, meta=ALWAYS)
     async def preview_change(project: str, values: dict[str, float], ctx: Context = None) -> dict:
@@ -3894,11 +3942,11 @@ def build() -> MCPServer:
     def design_part(goal: str) -> str:
         """A guided Form Studio session for a part or a product."""
         return (f"Goal: {goal}\n\n"
-                "Use the Form Studio tools. 1) form_overview; design_brief and design_guide for anything complex. "
+                "Use the Form Studio tools. 1) design_guide (quick start); design_brief when I give numbers. "
                 "2) Ask me for any dimension you would otherwise assume, and how I measured it. "
-                "3) create_design with your own code (or create_project from a recipe), then render(view='sheet') "
-                "and look at it. 4) For each change: update_design, or preview_change then commit_change with "
-                "expect_head, and look again. 5) get_project and read the checks and next actions. "
+                "3) create_design with your own code, and look at the sheet it returns. "
+                "4) For each change: edit_design ops, or preview_change then commit_change with expect_head. "
+                "5) verify(project) before you call it done, and tell me every open item it lists. "
                 "Only if I want it printed (purpose \"print\"): run_pipeline, then request_release and give me the "
                 "link; report slices as simulated and fit as modelled, and never claim a print succeeded.")
 

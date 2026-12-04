@@ -24,10 +24,10 @@ _MODEL = {"pipeline": "renders, checks, exports (STEP, STL, OBJ, GLB and a 3MF),
 
 
 def guide(purpose: str | None = "model") -> str:
-    """The guide for a design made for `purpose`: "print" adds bed orientation, overhang and nozzle-wall rules.
-    The stored contract (cad-core/references/contract.md) is the model variant; a print swaps its two
-    purpose-dependent passages."""
-    text = _g.topic_text("core")
+    """The full contract (topic "contract") for a design made for `purpose`: "print" adds bed orientation,
+    overhang and nozzle-wall rules. The stored contract (cad-core/references/contract.md) is the model variant; a
+    print swaps its two purpose-dependent passages. The core topic is the short quick start (quickstart.md)."""
+    text = _g.topic_text("contract")
     if purpose != "print":
         return text
     for k in ("pipeline", "rules_5_6"):
@@ -51,7 +51,8 @@ GAME = _g.topic_text("game")
 STRENGTH = _g.topic_text("strength")
 
 # every topic of form/guidance.TOPICS, in its order: the reference file's text (core: built per purpose by guide())
-TOPICS = {name: (None if name == "core" else _g.topic_text(name)) for name in _g.TOPICS}
+TOPICS = {name: (None if name == "contract" else _g.topic_text(name)) for name in _g.TOPICS}
+QUICKSTART = _g.topic_text("core")
 
 #: the topic that lists every guide with when to read it (form/guidance.index_text)
 INDEX = "index"
@@ -98,8 +99,10 @@ def topic(name: str = "core", purpose: str | None = None) -> dict:
 
 
 def _topic(name: str, purpose: str | None) -> dict:
+    if name == "contract":
+        return {"topic": "contract", "guide": guide(purpose), "purpose": purpose, "topics": list(TOPICS)}
     if name == "core":
-        return {"topic": "core", "guide": guide(purpose), "purpose": purpose,
+        return {"topic": "core", "guide": QUICKSTART, "purpose": purpose,
                 "example_source": f'design_guide(topic="{EXAMPLE_RECIPE}") returns a complete Recipe-class design '
                                   "that builds (the FeatureDesign one is example_source_features, below)",
                 "example_source_features": FEATURE_EXAMPLE, "retries_per_feature": 2, "topics": list(TOPICS),

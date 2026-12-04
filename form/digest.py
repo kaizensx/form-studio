@@ -133,7 +133,7 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
 
 
 #: what a build tool's short status keeps of the digest, as it is (everything else: verbose=True or get_project)
-SHORT_KEEP = ("verdict", "blocking", "project", "name", "head", "partial", "proof", "craft_fallbacks", "export_mesh",
+SHORT_KEEP = ("verdict", "blocking", "done", "open", "project", "name", "head", "partial", "proof", "craft_fallbacks", "export_mesh",
               "fit_model", "slice_simulated", "mass", "mesh_design", "reference_parts", "slicer_unavailable",
               "recovered")
 

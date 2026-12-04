@@ -131,35 +131,30 @@ def assess(brief: str = "", source: str = "") -> dict:
     reasons = [f"{fam}: {', '.join(v)}" for fam, v in hits.items()]
     if len(w) > 60:
         reasons.append(f"long brief ({len(w)} words)")
-    if source:
-        m = re.search(r"^\s*solids\s*=\s*(\d+)", source, re.M)
-        if m and int(m.group(1)) >= 2:
-            reasons.append(f"{m.group(1)} separate solids")
-        if re.search(r"def\s+assembly\s*\(", source):
-            reasons.append("declares an assembly")
-        if re.search(r"def\s+mesh_texture\s*\(", source):
-            reasons.append("declares a mesh texture")
+    if source:                                     # what the code builds (source_facts); several solids alone are not
+        reasons += source_facts(source)["reasons"]
     return {"complex": bool(reasons), "reasons": reasons, "families": sorted(hits), "evidence": "heuristic"}
 
 
+MAX_TOPICS = 3                    # core and at most two more: a task reads what it needs, not every guide that matches
+
+
 def topics_for(families, text: str = "") -> list[str]:
-    """Which design_guide topics to read for these families of the brief, and for its words (text): a snap, a
-    handle, a fit or a process each has its own guide (form/guidance.TOPIC_WORDS)."""
-    m = {"mechanism": "mechanisms", "organic": "organic", "texture": "texture", "aesthetic": "aesthetics",
+    """Which design_guide topics to read for a brief: core, then at most two more (MAX_TOPICS). The words' own
+    guides come first (a snap, a handle, a fit or a process: form/guidance.TOPIC_WORDS), then the families'
+    (mechanism, organic, texture, aesthetic). Reading every guide that matched cost an agent 50-60k characters before
+    its first build; the index (design_guide(topic="index")) lists the rest."""
+    m = {"mechanism": "mechanisms", "organic": "surfacing", "texture": "texture", "aesthetic": "aesthetics",
          "assembly": "mechanisms"}
     out = ["core"]
+    if text:
+        from . import guidance
+        out += [t for t in guidance.topics_for_words(_words(_NOT.sub(" ", text))) if t not in out]
     for f in families:
         t = m.get(f)
         if t and t not in out:
             out.append(t)
-    if "organic" in families and "surfacing" not in out:
-        out.insert(1, "surfacing")
-    if {"organic", "texture"} & set(families):          # a construction route per feature (kernel, subd, sculpt...)
-        out.append("hybrid")
-    if text:
-        from . import guidance
-        out += [t for t in guidance.topics_for_words(_words(_NOT.sub(" ", text))) if t not in out]
-    return out
+    return out[:MAX_TOPICS]
 
 
 # ---- storage -----------------------------------------------------------------------------------------------------
@@ -348,67 +343,97 @@ _DIM = re.compile(r"\d+(?:[.,]\d+)?\s*(?:mm|cm|°|deg\b|degrees?\b|inch(?:es)?\b
                   r"|[Øø⌀]\s*\d"
                   r"|\bM\d+(?:[.,]\d+)?(?:\s*[x×]\s*\d+(?:[.,]\d+)?|\s+" + _FASTENER + r"\b|-" + _FASTENER + r"\b)"
                   r"|\d+(?:[.,]\d+)?\s*[x×]\s*\d", re.I | re.M)
-#: the families a single solid can carry as a mere word of its name ("Hinge leaf", "Pulley wheel"): the mechanism is
-#: elsewhere; organic, texture and aesthetic forms are what the staged route is for, whatever the name
-_NAME_ONLY = {"mechanism"}
 
 
-def full_specification(brief: str, source: str, a: dict) -> str:
-    """Why a complex-looking request is already a full specification, or "" when it is not. Heuristic: the words give
-    at least two dimensions, or the code is one solid (no assembly, no second solid, no mesh texture) whose only
-    complexity is a mechanism word, with its dimensions written as parameters or numbers. Several parts, an assembly
-    or a mesh texture in the code are never a full specification: those stay staged."""
-    if any("solids" in r or "assembly" in r or "mesh texture" in r for r in a["reasons"]):
-        return ""
+# ---- the gate: read from the source, never from the words --------------------------------------------------------
+#
+# The plan gate used to read the brief's words ("lamp", "handle", "knob", "parts", any brief over 60 words) and refuse
+# the code after it was written: a 46-line lamp base and a 71-line prismatic handle were sent back, and the agent then
+# wrote a brief and a plan and sent the same source again. Now the code decides: what the source builds (lofts,
+# sweeps, an assembly with joints, a texture, its size) says whether the staged route would help, and the design is
+# always built. The advice comes with the result.
+
+#: what in a source makes a design complex, by the construction it uses (regex on the code, not on the brief)
+_SRC_FACTS = {
+    "loft": re.compile(r"\b(?:loft|safe_loft|loft_sections|section_body|section_shell)\s*\("),
+    "sweep": re.compile(r"\b(?:sweep|safe_sweep|sweep_along)\s*\("),
+    "assembly": re.compile(r"\bdef\s+assembly\s*\("),
+    "joints": re.compile(r"\b(?:hinge|revolute|prismatic|slider|Joint|Mate|gear_pair|rack)\s*\("),
+    "texture": re.compile(r"\bdef\s+mesh_texture\s*\(|\b(?:texture|knurl|voronoi|apply_texture)\s*\("),
+    "sculpt": re.compile(r"\b(?:subd|subdivide|sculpt|smooth_body|organic_body)\w*\s*\("),
+}
+#: the guide topic each fact points at (one topic per fact; read only the ones the source uses)
+_FACT_TOPIC = {"loft": "surfacing", "sweep": "surfacing", "assembly": "assemblies", "joints": "mechanisms",
+               "texture": "texture", "sculpt": "organic"}
+_FACT_WORDS = {"loft": "lofted sections", "sweep": "a sweep", "assembly": "declares an assembly",
+               "joints": "joints or mates", "texture": "a texture", "sculpt": "a sculpted body"}
+LARGE_SOURCE_LINES = 250          # a source this long, sent in one go, is better built feature by feature
+
+
+def source_facts(source: str) -> dict:
+    """What a design's source builds, read from the code alone: {"lines", "features", "parts", "uses": [fact, ...],
+    "complex", "reasons", "topics"}. A fact is a construction (a loft, a sweep, an assembly, joints, a texture, a
+    sculpted body) or the size of the file. Several solids alone are not complex: a box and its lid are two Boxes."""
+    code = "\n".join(ln for ln in (source or "").splitlines() if not ln.lstrip().startswith("#"))
+    lines = sum(1 for ln in code.splitlines() if ln.strip())
+    feats = len(re.findall(r"^\s*@feature\s*\(", code, re.M))
+    m = re.search(r"^\s*solids\s*=\s*(\d+)", code, re.M)
+    parts = sum(int(x) for x in re.findall(r"@feature\([^)]*\bparts\s*=\s*(\d+)", code)) or (int(m.group(1)) if m else 1)
+    uses = [k for k, rx in _SRC_FACTS.items() if rx.search(code)]
+    reasons = [_FACT_WORDS[k] for k in uses]
+    if lines > LARGE_SOURCE_LINES:
+        reasons.append(f"{lines} lines in one file")
+    topics: list = []
+    for k in uses:
+        if _FACT_TOPIC[k] not in topics:
+            topics.append(_FACT_TOPIC[k])
+    return {"lines": lines, "features": feats, "parts": parts, "uses": uses, "complex": bool(reasons),
+            "reasons": reasons, "topics": topics, "evidence": "read from the source"}
+
+
+def full_specification(brief: str, source: str = "", a: dict | None = None) -> str:
+    """Do the words alone give a full specification? Two or more dimensions ("" when not). Advice only."""
     dims = _DIM.findall(brief or "")
     if len(dims) >= 2:
         return f"{len(dims)} dimensions given: {', '.join(d.strip() for d in dims[:4])}"
-    if not source or any(r.startswith("long brief") for r in a["reasons"]):
-        return ""
-    if not a["families"] or not set(a["families"]) <= _NAME_ONLY:
-        return ""
-    numbers = len(re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", source))
-    if numbers < 3:
-        return ""
-    return "one solid with its dimensions in the code; the mechanism word names the part"
+    return ""
 
 
 def require_plan(st, brief: str, source: str, plan_ref: str = "") -> dict:
-    """Raise unless a complex brief comes with a plan, or is a full specification (full_specification): then the
-    assessment carries "advice" instead, and the design is built. Returns the assessment (and the plan's brief when
-    given)."""
-    a = assess(brief, source)
+    """The staged-design gate, read from the source. It never refuses code: the design is built, and the result
+    carries "advice" when the source is complex (source_facts) and has no plan, or when its brief's numbers cannot all
+    hold. Only a call with no source and a brief (nothing to build) is refused when the brief conflicts or has no plan.
+    Returns {"complex", "reasons", "facts", "advice"?, "brief"?}."""
+    f = source_facts(source) if source else {"complex": False, "reasons": [], "topics": [], "uses": []}
+    out = {"complex": f["complex"], "reasons": f["reasons"], "facts": f, "evidence": "read from the source"}
     if plan_ref:
         b = load_brief(st, plan_ref)
         au = (b.get("contract") or {}).get("audit") or {}
-        if au.get("conflicting") or au.get("impossible") or au.get("invalid"):
+        bad = {k: au.get(k, []) for k in ("conflicting", "impossible", "invalid") if au.get(k)}
+        if bad:
             from . import contract
-            raise StudioError(f"Brief {plan_ref} has numbers that cannot all hold, so there is nothing to build to yet.",
-                              contract.audit_text({k: au.get(k, []) for k in ("conflicting", "impossible", "invalid")})
-                              + " Settle them with the person (ask_user, once, with all of them), then write the "
-                              "brief again with design_brief.", status=409, audit=au)
-        if not b.get("plan"):
-            raise StudioError(f"Brief {plan_ref} has no plan yet.", "Call plan_design(brief=...) with the features, then "
-                              "create_design(plan=...).", status=409)
-        a["brief"] = b
-        return a
-    if a["complex"]:
-        full = full_specification(brief, source, a)
-        if full:
-            a["advice"] = {"staged": "advised, not required",
-                           "why": f"Reads as a complex design (heuristic: {'; '.join(a['reasons'])}), and as a full "
-                                  f"specification ({full}), so it is built as written.",
-                           "next": "If the person's request leaves choices open, or the build disappoints: "
-                                   "design_brief, design_guide for topics " + ", ".join(topics_for(a["families"]))
-                                   + ", plan_design, then create_design(..., plan=<brief id>). Look at the sheet "
-                                   "and critique(project) before calling it done."}
-            return a
-        raise StudioError("This is a complex design; brief and plan it before writing code.",
-                          "Reasons (heuristic): " + "; ".join(a["reasons"]) + ". Call design_brief (requirements, key "
-                          "dimensions, unknowns), read design_guide for topics " + ", ".join(topics_for(a["families"]))
-                          + " and design_examples for a close exemplar, then plan_design (features, how each is built, "
-                          "risks), then create_design(..., plan=<brief id>).", status=409, reasons=a["reasons"])
-    return a
+            text = contract.audit_text(bad)
+            if not source:
+                raise StudioError(f"Brief {plan_ref} has numbers that cannot all hold, so there is nothing to build to "
+                                  "yet.", text + " Settle them with the person (ask_user, once, with all of them), then "
+                                  "write the brief again with design_brief.", status=409, audit=au)
+            out["advice"] = {"brief_conflicts": text,
+                             "next": "Built as written. The brief's numbers above cannot all hold: settle them with the "
+                                     "person (ask_user, once) and write the brief again with design_brief; the proof "
+                                     "sheet shows which requirement the design misses."}
+        elif not b.get("plan") and not source:
+            raise StudioError(f"Brief {plan_ref} has no plan yet.", "Call plan_design(brief=...) with the features, "
+                              "then create_design(..., plan=...).", status=409)
+        out["brief"] = b
+        return out
+    if f["complex"]:
+        tops = (", reading design_guide topic " + " and ".join(f["topics"][:2])) if f["topics"] else ""
+        out["advice"] = {"staged": "advised, not required",
+                         "why": f"Built as written. The source is complex ({'; '.join(f['reasons'])}: read from the code).",
+                         "next": "Look at the sheet it returns. If a feature fails or the result disappoints, build it "
+                                 "feature by feature (design_guide core, SKELETON FIRST)" + tops
+                                 + "; verify(project) before you call it done."}
+    return out
 
 
 def record_critique(st, pid: str, rev: int, summary: dict, notes: str = "") -> dict:
@@ -436,7 +461,7 @@ def needs_critique(p: dict) -> str | None:
 #
 # design_brief returns a route (how the skeleton is built); plan_design checks every `how` against the helpers that
 # really exist and returns the plan as ordered steps an agent can execute one call at a time: the first step is the
-# skeleton (create_design with only that feature), each later one is add_feature(kind="code"), with a risk class, a
+# skeleton (create_design with only that feature), each later one is an edit_design insert op, with a risk class, a
 # fallback made of real helper names, and the retry cap.
 
 ROUTES = ("prismatic", "revolve", "skin+features", "mechanism")
@@ -645,8 +670,8 @@ def steps(features: list, route_: str = "prismatic") -> list[dict]:
             call = {"tool": "create_design", "with": "a FeatureDesign whose only @feature method is this one (the "
                     "skeleton); look at the sheet before adding more"}
         else:
-            call = {"tool": "add_feature", "with": f"kind=\"code\", feature=\"{f['id']}\", "
-                    f"code=\"def {f['id']}(self, v, body): ...\""}
+            call = {"tool": "edit_design", "with": f"ops=[{{\"op\": \"insert\", \"feature\": \"{f['id']}\", "
+                    f"\"code\": \"def {f['id']}(self, v, body): ...\"}}]"}
             if risk == "high":
                 call["alternative"] = {"tool": "build_candidates", "with": "project=..., candidates=[{label, feature: "
                                        f"\"{f['id']}\", code}}, ...]: built on the shared checkpoint of the features "
@@ -670,7 +695,7 @@ def advice(text: str, features: list | None = None) -> dict:
     out = {"route": r["route"], "route_because": r["because"], "skeleton": r["skeleton"], "multi_part": r["multi_part"],
            "retries_per_feature": RETRIES,
            "loop": "skeleton first (create_design with the main body only), then one feature per call "
-                   "(add_feature(kind=\"code\") or update_design(feature=, code=)); render and look after each; a "
+                   "(an edit_design insert op); look at the sheet each build returns; a "
                    f"feature that still fails after {RETRIES} retries is deferred, listed at the end, and never "
                    "blocks the design",
            "evidence": "heuristic"}

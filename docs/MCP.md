@@ -88,53 +88,40 @@ Every client receives these instructions when it connects:
 Form Studio is an AI CAD studio: it designs parts, products and mechanisms as real, editable CAD and keeps an honest
 record of what is known. 3D printing is optional: off unless form_overview says has_printer.
 
-Workflow: form_overview -> create_design from your own code (design_guide), or create_project from a recipe
-(describe_recipe) -> render -> preview_change -> commit_change, or edit_design (ops on one feature or parameter;
-update_design: a whole file) -> get_project (checks, the brief's proof sheet, next actions). Only for purpose "print":
-run_pipeline (exports, print checks, a slice) -> request_release. After a build, background refinement lands as one
-more revision (refine_design undoes it). Rules: design_rules; a failing feature: repair_feature. Background jobs
-(exports, checks, proof): get_job.
+One workflow. Design it yourself: design_guide (a short quick start) -> write the code -> create_design. It is built
+at once and returns a six-view sheet and a section: look at them (no separate render needed). Change it with
+edit_design ops (one feature, helper or parameter per op; never resend the file), or preview_change ->
+commit_change for values. Before you say it is done: verify(project). Recipes (create_project) are only for standard
+parts: gridfinity, pegboard, hose adapters, test coupons. Only for purpose "print": run_pipeline -> request_release.
+
+Done means verify(project) says done: true. Otherwise say every item of its "open" list in your reply (a FAIL,
+checks not run, a proof row UNPROVEN or still measuring, a skipped feature, a craft fallback, stale exports, a check
+that timed out) or fix it. get_project returns the same done and open. Never call a design done over an open item.
 
 Rules:
-- Units: mm, degrees, grams. Change only parameters get_project lists; commit with expect_head.
+- Units: mm, degrees, grams. Commit with expect_head.
 - Provenance is evidence: "measured" only for a number the user measured and gave. Never invent physical results;
-  record_physical_result is only for what the user reports.
-- A slice is a simulation; fit yield is a model.
-- You cannot approve a release: request_release returns a link for the user. Nothing here starts a print or sends
-  files anywhere.
-- Every design has a purpose, "print" or "model" (get_project says). For a model never ask about a
-  printer, slicer, filament or orientation. Pass purpose to create_project/create_design when the person says it; a
-  "Purpose:" line in the message is binding.
-- Ask only what changes fit, load or safety and you cannot look up: ask_user, one question at a time, at
-  most three a task; ask_measurement for a dimension.
-- A new idea, not a precise specification: propose_concepts with 3-4 structurally different real designs, a line
-  each; then stop: the person picks. Do not offer recipes.
-- Anything the person brings (mesh, STEP, photo, sketch, PDF, link): triage(source) first; take its route. Ask
-  the person only when it returns "ask"; say what "cannot" lists.
-- A mesh to make editable: reconstruct(path): it triages, repairs what is safe and takes the route (features verified
-  against the mesh; a surface or mesh body for a sculpt or scan, design_guide(topic="organic")). Report its measured
-  distance as is.
-- A refusal's hint names the next call; never repeat a failed call unchanged.
-- After the fact: redefine_feature() re-picks a hand feature or a hole's standard; place_part() moves a part or sets
-  its joint; compare_reconstructions() shows a mesh's routes side by side (reconstruct makes the pick).
-- One feature per independent operation, never "X and Y": edit_design op split separates them. Numbers in features
-  become parameters (lift).
-- get_project's knowledge holds what earlier conversations settled. Record what the person settles:
-  project_knowledge(action="add", kind="decision"), their words as source; never "measured".
-- Rebuilding a mesh by hand: never embed it. design_guide(topic="reference_parts"): analyze_reference
-  -> features with Params -> compare_to_reference.
-- Photos: scale from a reference (bank card 85.60 x 53.98 mm, coin, ruler); sizes stay assumed until measured.
-  A sketch's JSON overrides the picture. STEP: import_reference. PDFs: read_document. Links: fetch_link.
-  Download only what they gave.
-- One request makes one design. Several files of one product: one design, several parts (reconstruct files=[...],
-  create_design relation="part_of"). A second create_design says its relation (replaces, part_of, alternative,
-  new).
-- "Will it hold?": strength_study, then get_strength_study. Quote its evidence and lower safety factor; not
-  converged means none. Lighter, still holding: inverse_design or topology_optimise.
-- Complex designs (mechanisms, organic or styled forms, textures, several parts) are staged: design_brief ->
-  design_examples -> plan_design -> create_design(plan=...) -> look -> critique.
-- A guide per kind of work: design_guide(topic="index") says which and when; "recovery" when a build fails,
-  "verify" before you say done.
+  record_physical_result is only for what the user reports. A slice is a simulation; fit yield is a model.
+- You cannot approve a release: request_release returns a link for the user. Nothing here starts a print.
+- Every design has a purpose, "print" or "model" (get_project says). For a model never ask about a printer, slicer,
+  filament or orientation. A "Purpose:" line in the message is binding.
+- Ask only what changes fit, load or safety and you cannot look up: ask_user, one at a time, at most three a task;
+  ask_measurement for a dimension.
+- A new idea, not a specification: propose_concepts with 3-4 structurally different designs; then stop for the pick.
+- Anything the person brings (mesh, STEP, photo, sketch, PDF, link): triage(source) first and take its route. A mesh
+  to make editable: reconstruct(path); report its measured distance as is.
+- A refusal's hint names the next call; never repeat a failed call unchanged. A build that fails: apply the
+  diagnosis' first fix, or repair_feature.
+- One feature per independent operation. Numbers you write in a feature become parameters (lift).
+- Specified numbers in the request: design_brief first. It reads them into a contract and returns its audit at the
+  top: settle audit.settle_first with the person before code. The proof sheet then measures each requirement.
+- Complex sources (lofts, sweeps, an assembly, textures, long files) are built and come back with advice: build
+  skeleton first, one feature per edit_design insert; plan_design is optional.
+- One request makes one design. A second create_design says its relation (replaces, part_of, alternative, new).
+- "Will it hold?": strength_study; quote its evidence and lower safety factor; not converged means none.
+- Photos: scale from a reference (bank card 85.60 x 53.98 mm); sizes stay assumed until measured.
+- get_project's knowledge holds what earlier conversations settled; record decisions with project_knowledge.
+- Guides: design_guide(topic="index") lists them with when; read one when you need it, not all.
 ```
 
 ## Study library (optional)
@@ -187,7 +174,7 @@ Earlier protocol versions get `elicitation/create` on the session. A client with
 ## Tool search
 
 Claude Code can defer MCP tools and find them with its ToolSearch tool. These tools carry
-`_meta["anthropic/alwaysLoad"]: true` and are always loaded: `form_overview`, `get_project`, `create_design`, `update_design`, `render`, `preview_change`, `commit_change`, `design_guide`, `design_brief`, `ask_user`, `get_job`, `edit_design`, `triage`. Every tool's description opens with what it
+`_meta["anthropic/alwaysLoad"]: true` and are always loaded: `form_overview`, `get_project`, `create_design`, `update_design`, `render`, `preview_change`, `commit_change`, `design_guide`, `design_brief`, `ask_user`, `get_job`, `edit_design`, `triage`, `verify`. Every tool's description opens with what it
 does (a verb and its object), so a search finds it; descriptions and the instructions above stay within the 4,096
 characters Claude Code reads. Form Studio's own chat runs Claude Code with `ENABLE_TOOL_SEARCH=auto` and ToolSearch
 in its tools; `[chat] tool_search = "false"` in studio.toml (or `FORM_TOOL_SEARCH=false`) loads every tool up front
@@ -195,15 +182,15 @@ instead.
 
 ## Tools at a glance
 
-185 tools. Read-only tools never change a project.
+186 tools. Read-only tools never change a project.
 
 | Tool | Access | What it does |
 |---|---|---|
-| [`form_overview`](#form_overview) | read-only | Get an overview of Form Studio: engine, slicer, printer, available recipes, existing projects, the bench URL, the optional modules that are installed and the ones that are not (strength, Blender, FreeCAD, mesh to CAD, boards, study library...), and workflow: the calls each kind of request starts with. |
+| [`form_overview`](#form_overview) | read-only | Get an overview of Form Studio: engine, slicer, printer, standard-part recipes, existing projects, the bench URL, the optional modules that are installed and the ones that are not (strength, Blender, FreeCAD, mesh to CAD, boards, study library...), and workflow: the calls each kind of request starts with. |
 | [`setup_status`](#setup_status) | read-only | Check this machine's setup. What FORM can use on this machine (kernel, slicer, printer, agents) and the exact command that fixes each gap. |
 | [`install_software`](#install_software) | changes | Install one thing from FORM's registry (ids come from setup_status → software), e.g. "parts", "claude", "slicer.orca". |
 | [`describe_recipe`](#describe_recipe) | read-only | Describe a recipe's parameters. |
-| [`design_guide`](#design_guide) | read-only | Read the design guide for code designs. |
+| [`design_guide`](#design_guide) | read-only | Read the design guide for code designs: read it before you write a design (every part and product is designed as code; recipes are only for standard parts). |
 | [`design_brief`](#design_brief) | changes | Write a design brief. Stage 1 of a complex design: store the structured brief before any geometry. |
 | [`plan_design`](#plan_design) | changes | Plan a design's features. Stage 2: store the feature plan for a brief (the id design_brief returned, or a project id). |
 | [`design_examples`](#design_examples) | read-only | Search example designs and their code. |
@@ -226,8 +213,9 @@ instead.
 | [`build_candidates`](#build_candidates) | changes | Build 2-6 versions of a risky design or step at the same time (one kernel worker each), verify and score every one, and keep the best. |
 | [`refine_design`](#refine_design) | changes | Show, rerun, undo or turn off design refinement of a project. |
 | [`get_design_source`](#get_design_source) | read-only | Get a design's source code: the code a revision was built from (built-in recipes return their recipe file). |
-| [`create_project`](#create_project) | changes | Create a project from a built-in recipe (form_overview lists them: gridfinity_bin, storage_box, pegboard, device_stand, ...). |
+| [`create_project`](#create_project) | changes | Create a standard part from a built-in recipe (gridfinity_bin, pegboard, hose_adapter, coupon...; form_overview lists them). |
 | [`get_project`](#get_project) | read-only | Get a project's state: current revision with every parameter and its provenance, output status (current/stale/failed/missing), checks, fit model, next best actions, simulated slice, file paths, release gate and bench link. |
+| [`verify`](#verify) | changes | Verify a design before you say it is done: one call. |
 | [`preview_change`](#preview_change) | read-only | Build a candidate change for real and report what it would touch, without saving anything: changed features, interface dimensions, stability, fit yield, which outputs it would invalidate. |
 | [`commit_change`](#commit_change) | changes | Save a change as a new revision (history is never rewritten). |
 | [`run_pipeline`](#run_pipeline) | changes | Regenerate whatever is not current: solid -> exports -> checks -> slice. |
@@ -391,7 +379,7 @@ instead.
 
 *Read-only.*
 
-Get an overview of Form Studio: engine, slicer, printer, available recipes, existing projects, the bench
+Get an overview of Form Studio: engine, slicer, printer, standard-part recipes, existing projects, the bench
 URL, the optional modules that are installed and the ones that are not (strength, Blender, FreeCAD, mesh to
 CAD, boards, study library...), and workflow: the calls each kind of request starts with. Start here.
 
@@ -431,10 +419,10 @@ recipe: a built-in recipe id, the src:/scad: id get_design_source shows, or a pr
 
 *Read-only.*
 
-Read the design guide for code designs. Read this before designing anything the built-in recipes do not cover (any enclosure, bracket, adapter,
-holder, mechanism...). topic="core" (default) returns the contract for a design written as code, the rules,
-the staged workflow and a complete example that builds; it leads with skeleton first, one validated feature
-at a time (a FeatureDesign, 2 retries per feature, then defer). topic="index" lists every guide with when
+Read the design guide for code designs: read it before you write a design (every part and product is
+designed as code; recipes are only for standard parts). topic="core" (default) is a short quick start: the
+FeatureDesign skeleton, editing with edit_design ops, the contract and verify; topic="contract" is the
+full Recipe contract and rules, topic="freecad" FreeCAD files. topic="index" lists every guide with when
 to read it: read the one for the work in front of you. The core's parts, one topic each: sketch (the exact
 sketch schema of add_feature extrude/cut/revolve, with worked examples: a revolve's half section, a cut,
 holes), hardware (form.parts), assemblies, marks (text and patterns), robust (a build that fails or looks
@@ -507,7 +495,7 @@ patterns.x a how names must exist (an unknown one is refused with the closest re
 (magnets, a lid, a faceplate, separate parts): parts, clearances ({"faceplate/shell": 0.3}, mm per side) and
 magnets ([{stock: "8x3", count, retention: press|glue|printed}]) are required.
 Returns the plan as ordered steps: the skeleton first (create_design with that feature only), then one
-add_feature(kind="code") per feature, each with its risk class, a fallback and the retry cap.
+edit_design insert op per feature, each with its risk class, a fallback and the retry cap.
 Each feature may name its construction route (route: kernel | subd_cage | sculpt_recon | procedural); without
 one it is read from the feature's words (heuristic, said so). feature_routes gives each with the words that
 chose it; a mechanical interface on a mesh-only route is warned about; mesh routes point at model_mesh.
@@ -834,9 +822,9 @@ references: absolute paths of parts to import first (STEP, IGES, BREP, any mesh 
 Python design can use self.reference("name.step").
 purpose: "print" (for 3D printing) or "model" (just a 3D model; not sliced, no print checks). Omitted: the
 person's default. process (models only): cnc, laser, injection, casting, sheet_metal, render, cad, other.
-plan: the brief id from design_brief/plan_design. A complex brief (a mechanism, an organic or styled form, a
-texture, several parts) is refused without one unless it is already a full specification (dimensions given,
-or one solid named after a mechanism): it builds, with staged_advice. One brief serves the whole request.
+plan: the brief id from design_brief (plan_design optional): its contract becomes the proof sheet. Code is
+never refused for its words: a complex source (lofts, sweeps, an assembly, a texture, a long file) is built
+and comes back with staged_advice. One brief serves the whole request.
 relation: in Form Studio's chat, when the conversation already has a design in front, say what this code is to
 it: "replaces" (a new revision of that design), "part_of" (one more part of that design, e.g. the lid of a
 box), "alternative" (a separate design in its family) or "new" (an unrelated design). One request makes one
@@ -1019,8 +1007,8 @@ whether it is suppressed, and what it depends on (parameters it reads, features 
 
 ### `create_project`
 
-Create a project from a built-in recipe (form_overview lists them: gridfinity_bin, storage_box, pegboard, device_stand, ...).
-For anything else, write a design: design_guide, then create_design. values override recipe defaults (all start as 'assumed').
+Create a standard part from a built-in recipe (gridfinity_bin, pegboard, hose_adapter, coupon...; form_overview lists them).
+Only for standard parts: design everything else yourself (design_guide, then create_design). values override recipe defaults (all start as 'assumed').
 With run=True the solid, exports and checks are built (and sliced if a slicer is available and it is for printing).
 purpose: "print" or "model" (just a 3D model); omitted: the person's default. process: see create_design.
 
@@ -1044,6 +1032,19 @@ checks, fit model, next best actions, simulated slice, file paths, release gate 
 | Argument | Type | Required |
 |---|---|---|
 | `project` | string | yes |
+
+### `verify`
+
+Verify a design before you say it is done: one call. Waits up to wait_s for the head revision's exports,
+checks and proof sheet (starting them when nothing has run), then returns done (true or false) and every open
+item with what to do: a FAIL, checks that have not run, a proof row UNPROVEN or still being measured, a
+skipped feature, a craft fallback, missing or stale exports, a check that timed out, a missing critique.
+While done is false, say each open item in your reply (or fix it) and do not call the design done.
+
+| Argument | Type | Required |
+|---|---|---|
+| `project` | string | yes |
+| `wait_s` | number |  |
 
 ### `preview_change`
 

@@ -102,9 +102,9 @@ class Index(unittest.TestCase):
         self.assertIn('design_guide(topic="index")', sp)
         for t in ("concepts", "brief", "recovery", "verify", "tolerances", "snaps", "grips", "processes"):
             self.assertIn(f'"{t}"', sp)
-        # the rules of pass 1.3 the in-app agent works by: one board, one design in front, the plan's own ids
-        for words in ("join it", "its alternatives", 'relation: "replaces"', "feature=<the step's id>",
-                      "leave the web"):
+        # the in-app rules: the concepts view, one design in front, the done gate, no web without web search
+        for words in ("concepts view", "its alternatives", "the one in front", "verify(project)",
+                      "Without web search", "relation (replaces"):
             self.assertIn(words, " ".join(sp.split()), words)
 
     def test_overview_workflow_names_only_tools_the_server_has(self):
