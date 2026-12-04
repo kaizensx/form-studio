@@ -652,6 +652,44 @@ def stock_triangles(Z: np.ndarray, st: np.ndarray, tol: float = 1e-5) -> np.ndar
     return np.concatenate(out).astype(np.int64)
 
 
+def _light_stock(V: np.ndarray, Zs: np.ndarray, st: np.ndarray, cols: np.ndarray, tol: float = 1e-5) -> dict:
+    """The stock's grid (V: (nx * ny, 3) in the design's frame, Zs its heights along the tool axis, st the status per
+    grid point) as the triangles stock_triangles keeps and only the corners they use."""
+    nxs, nys = Zs.shape
+    I = stock_triangles(Zs, st, tol)
+    used = np.unique(I)                         # the corners a merged flat lost are not sent
+    remap = np.full(nxs * nys, -1, np.int64)
+    remap[used] = np.arange(len(used))
+    I = remap[I]
+    return {"positions": _b64(V[used], np.float32), "indices": _b64(I, np.uint32),
+            "colors": _b64(cols[used], np.uint8), "status": _b64(st.ravel()[used], np.uint8),
+            "vertices": int(len(used)), "triangles": int(len(I))}
+
+
+def lighten_view(v: dict) -> bool:
+    """A view written before the stock was drawn light (its every grid point sent, no "triangles"): the flat stock
+    merged as `view` does now, from the grid stored in it, in place. Nothing is simulated again. True when it changed."""
+    changed = False
+    for s in (v or {}).get("setups") or []:
+        stock = s.get("stock") or {}
+        g = stock.get("grid")
+        if not stock or stock.get("triangles") is not None or not g or len(g) != 2:
+            continue
+        nxs, nys = int(g[0]), int(g[1])
+        V = np.frombuffer(base64.b64decode(stock.get("positions") or ""), np.float32).reshape(-1, 3)
+        st = np.frombuffer(base64.b64decode(stock.get("status") or ""), np.uint8)
+        cols = np.frombuffer(base64.b64decode(stock.get("colors") or ""), np.uint8).reshape(-1, 4)
+        if nxs < 2 or nys < 2 or len(V) != nxs * nys or len(st) != len(V) or len(cols) != len(V):
+            continue
+        fr = s.get("frame") or {}
+        Rm, org = np.asarray(fr.get("R") or np.eye(3), float), np.asarray(fr.get("origin") or [0, 0, 0], float)
+        Zs = (V.astype(np.float64) @ Rm.T - org)[:, 2].reshape(nxs, nys)
+        # heights read back from float32: equal ones agree to a few float32 steps, so flat is judged to 0.1 µm
+        stock.update(_light_stock(V, Zs, st.reshape(nxs, nys), cols, tol=1e-4))
+        changed = True
+    return changed
+
+
 def view(plan: dict, sims: list) -> dict:
     """What the viewport draws, in the design's frame.
 
@@ -702,14 +740,7 @@ def view(plan: dict, sims: list) -> dict:
             nxs, nys = Zs.shape
             gx, gy = np.meshgrid(lo[0] + (np.arange(nxs) * k + 0.5) * c, lo[1] + (np.arange(nys) * k + 0.5) * c, indexing="ij")
             V = back(np.stack([gx.ravel(), gy.ravel(), Zs.ravel()], axis=1))
-            I = stock_triangles(Zs, st)
-            used = np.unique(I)                         # the corners a merged flat lost are not sent
-            remap = np.full(nxs * nys, -1, np.int64)
-            remap[used] = np.arange(len(used))
-            I = remap[I]
-            entry["stock"] = {"positions": _b64(V[used], np.float32), "indices": _b64(I, np.uint32),
-                              "colors": _b64(cols[st.ravel()[used]], np.uint8), "status": _b64(st.ravel()[used], np.uint8),
-                              "cell_mm": c * k, "grid": [int(nxs), int(nys)], "vertices": int(len(used)), "triangles": int(len(I)),
+            entry["stock"] = {**_light_stock(V, Zs, st, cols[st.ravel()]), "cell_mm": c * k, "grid": [int(nxs), int(nys)],
                               "what": "the top of the remaining stock over a grid, along the tool axis"}
         for g in (s.get("gouge") or {}).get("marks", []):
             entry["marks"].append({"at": back(g["at"]).round(3).tolist(), "kind": "gouge",

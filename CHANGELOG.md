@@ -6,6 +6,13 @@
 
 - Leaving a design for Home now also asks Windows to decommit the pages the low-fragmentation heaps keep free (HeapOptimizeResources). On the Windows runners the heaps' bytes in use stayed level over ten trips into a design and back while what they kept committed grew 1.4 to 1.8 MB a trip, most of the private bytes that grew (2.25 and 2.57 MB a trip, over the 2.0 allowed). The memory journey also writes what the heaps that are not compacted keep, and how many of these calls took.
 - ctypes structures are declared once, at module level, everywhere: heap_report, the memory journey, the hardware and peak-memory readings declared theirs on every call, and ctypes keeps every type it makes (a structure type, its pointer type and their fields: 27 Python objects a cycle in the journey on Windows). A test finds any structure declared inside a function in the app, its journeys and scripts.
+### Result maps turn as lightly as the part
+
+- The manufacturability overlay is drawn with the kernel's own triangles wherever a triangle's samples share one status, and the rest of its sample triangles are merged back where they agree. The surface, the colours and the faceted shading are the samples' own (a split triangle lies in its parent's plane); a bracket's moulding overlay went from 219 690 triangles to 696.
+- The analysis maps (thickness, overhang, section, small features, zebra, curvature, draft) do the same. A kernel triangle is drawn whole only where every vertex split from it has the same colour, value and normal, so curved faces keep every sample. On the same bracket that is 139 932 triangles down to 14 996, or 29 364 for thickness.
+- Drawn on the processor (Linux, software renderer), the app's own time per frame while turning the view: moulding and CNC checks 40 ms to 4.2–4.9 ms (the part alone 3.9–5.0), 6 to 13 frames a second; the draft, curvature and zebra maps 28–30 ms to 6.5–7.6 ms, thickness 29 to 11 ms, 7 to 10–12 frames a second.
+- Results saved before this are made light the first time they are opened, and nothing is computed again. A moulding or CNC overlay and a cached map have their sample triangles merged. A CNC simulation's stock is re-meshed from the grid it stored.
+- A bend note's fold point on a flat pattern is worked out when the fold moves, not on every frame of a turn. The notes themselves cost nothing measurable: turning a flat pattern with and without them takes the same time (Linux, software renderer).
 
 ### CNC results turn as lightly as the part
 

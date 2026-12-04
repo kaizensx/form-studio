@@ -217,8 +217,11 @@ class Overhang(unittest.TestCase):
             r = an.op_analysis(f"lean{deg}", "x", {}, map="overhang", orientation="as_modelled")
             vals = arr(r["values"], np.float32, 1)[:, 0]
             P = arr(r["positions"], np.float32, 3)
-            under = (P[:, 2] > 1) & (P[:, 2] < 19) & (np.abs(P[:, 1] - 10) < 8) & (P[:, 0] > 10 + P[:, 2] * math.tan(math.radians(deg)) - 0.01)
-            self.assertGreater(under.sum(), 5)
+            # the underside is one plane of one angle: drawn with the kernel's own triangles, its corners carry it
+            N = arr(r["normals"], np.float32, 3)
+            under = (np.abs(P[:, 0] - (10 + P[:, 2] * math.tan(math.radians(deg)))) < 0.01) & (N[:, 0] > 0.3) & (N[:, 2] < -0.3)
+            self.assertGreaterEqual(under.sum(), 4)
+            self.assertLess(r["drawn_triangles"], r["triangles"] / 4)
             np.testing.assert_allclose(vals[under], deg, atol=0.05)     # the underside leans exactly that far past vertical
             slant = 20 / math.cos(math.radians(deg)) * 20                # the underside's area
             self.assertAlmostEqual(r["stats"]["steep_mm2"], slant if steep else 0.0, delta=0.01)

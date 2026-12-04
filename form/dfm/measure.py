@@ -722,7 +722,8 @@ def measure_model(model, process: str, spec: dict, options: dict) -> dict:
     flags = data.pop("_flags", {})
     out["data"] = data
     Q = surf.Q.reshape(-1, 3).astype(np.float32)
-    ov = {"positions": _b64(Q), "tri_face": _b64(surf.F.astype(np.int32)), "triangles": int(len(surf.F))}
+    ov = {"positions": _b64(Q), "tri_face": _b64(surf.F.astype(np.int32)), "triangles": int(len(surf.F)),
+          "coarse": _b64(surf.coarse.reshape(-1, 3).astype(np.float32)), "up": _b64(surf.up.astype(np.int32))}
     if mp is not None:
         ov["map"] = mp[0]
         ov["values"] = _b64(np.asarray(mp[1], dtype=np.float32))
