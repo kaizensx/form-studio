@@ -11,7 +11,7 @@ orbiting at distance 30: el -23 → el -21 goes through the part's wall (the cut
 orbiting at distance 30: worst step part 0.134 of iso, frame 0.080
 sweep d=420: darkest el -89 part 85.3, brightest 186.1
 orbiting at distance 420: worst step part 0.137 of iso, frame 0.069
-sweep d=3000: darkest el -41 part 57.1, brightest 142.9
+sweep d=3000: darkest el -41 part 57.0, brightest 142.9
 orbiting at distance 3000: worst step part 0.077 of iso, frame 0.076
 zooming at elevation 28.4: worst step part 0.060 of iso, frame 0.039
 zooming at elevation -30: worst step part 0.060 of iso, frame 0.023
