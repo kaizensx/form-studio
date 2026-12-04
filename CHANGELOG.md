@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Boards that come out clean
+
+- Placement and routing leave the silkscreen clean too: each part's reference that lands over a pad, over another reference or at the board edge is moved to the nearest free spot around its courtyard (smaller down to 0.8 mm when that is what fits, the fab layer when nothing does, said so). On a packed board this was most of the 9 to 20 findings KiCad's DRC gave. Courtyards keep the board's own copper-to-edge clearance; vias stay out of pads of every net.
+- `board_place`, `board_route` and `board_check(what="board")` return `findings`: everything left on the board grouped by type (copper, edge, holes, courtyards, silkscreen, dangling tracks and vias, and KiCad's DRC rows when it ran), each group with its count, examples, who found it and the fix.
+
 ### Refinement on slow machines
 
 - Refinement's time budgets follow the machine's measured pace: a run, a round and a batch of proposals get at least three times the design's own build time per candidate (two rounds for a run, capped at 4 minutes for CAD). On a slow Windows runner the fixed 20 s kept the quick material zones and silently lost the fillet hierarchy. A candidate the time still runs out on is listed under `not_tried` ("not tried: over budget", with the design's build time), never counted as a gate failure or a miss in the ledger; operators left untried when a run's time ends are listed the same way.

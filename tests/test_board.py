@@ -415,6 +415,14 @@ class OnTheKernel(unittest.TestCase):
         f.write_text(f.read_text(encoding="utf-8") + " ", encoding="utf-8")
         self.assertNotEqual(st.keys(st.load(self.pid))["exports"], before)
 
+    def test_3bc_board_check_groups_what_is_left_with_its_fix(self):
+        out = api.checks(self.st, self.st.load(self.pid), None, kicad=False)
+        f = out["findings"]
+        self.assertIn("groups", f)
+        self.assertEqual(f["total"], sum(g["count"] for g in f["groups"]))
+        self.assertTrue(all(g["fix"] for g in f["groups"]))
+        self.assertIn("left on the board", out["headline"])
+
     def test_3c_placing_the_parts_makes_the_enclosure_again(self):
         from form.board import k2
         st = self.st

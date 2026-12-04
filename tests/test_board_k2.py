@@ -31,7 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 TMP = tempfile.mkdtemp(prefix="form-board-k2-")
 atexit.register(shutil.rmtree, TMP, True)
 
-from form.board import drc, geom, kicad, kicad_cli, pcb, place, route, schematic, sexpr, specctra, synth  # noqa: E402
+from form.board import drc, geom, k2, kicad, kicad_cli, pcb, place, route, schematic, sexpr, specctra, synth  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -568,6 +568,76 @@ class Placement(unittest.TestCase):
         self.assertEqual({z["max_h"] for z in d["height_zones"]}, {9.9})
         stand = next(k for k in d["keepouts"] if "standoff under H1" in k["why"])
         self.assertEqual(stand["circle"], [[103.5, 103.5], 3.8])             # in the board file's own coordinates
+
+
+class CleanBoards(unittest.TestCase):
+    """Placement and routing leave a board KiCad's DRC has nothing to say about: courtyards apart and inside the
+    edge, references off every pad and inside the edge, no copper too close, no via in a pad, nothing dangling. What
+    is left is grouped with its fix (k2.findings)."""
+
+    def test_a_packed_board_has_its_references_over_pads_until_it_is_placed(self):
+        doc = synth.header_to_ic()
+        before = place.silk_check(doc)
+        self.assertGreaterEqual(sum(r["type"] == "silk_over_copper" for r in before["rows"]), 5)
+        cons = place.constraints(doc, max_height=10.0)
+        r = place.place(doc, cons)
+        self.assertTrue(r["complete"], (r["check"]["rows"], r["silk"]["rows"]))
+        self.assertTrue(r["references"]["moved"])
+        self.assertEqual(r["references"]["to_fab"], [])
+        res = route.route(doc)
+        self.assertTrue(res["complete"], res.get("unrouted"))
+        again = pcb.Pcb.load(doc.save(tmp("clean.kicad_pcb")))             # as written, read back
+        f = k2.findings(again, placement=place.check(again, place.constraints(again, max_height=10.0)))
+        self.assertTrue(f["ok"], f["groups"])
+        self.assertEqual(f["headline"], "no findings")
+        self.assertIn("note", f)                                            # says KiCad's DRC did not run
+        for v in again.vias():                                              # no via in a pad, of any net
+            for p in again.pads():
+                if set(p["layers"]) & set(v["layers"]):
+                    self.assertGreater(geom.gap(geom.circle(v["at"], v["size"]), pcb.pad_copper(p)[0]), -1e-6)
+
+    def test_a_board_from_a_netlist_places_and_routes_clean(self):
+        synth.footprint_library(TMP)
+        doc, _info = pcb.from_netlist(demo_schematic().netlist(), (40.0, 30.0), [Path(TMP)])
+        cons = place.constraints(doc, max_height=10.0)
+        self.assertTrue(place.place(doc, cons)["complete"])
+        self.assertTrue(route.route(doc)["complete"])
+        f = k2.findings(doc, placement=place.check(doc, cons))
+        self.assertTrue(f["ok"], f["groups"])
+
+    def test_a_reference_with_no_room_goes_to_the_fab_layer_and_says_so(self):
+        doc = pcb.blank(6.0, 4.0)
+        pcb.add_part(doc, "R1", (103.0, 102.0), [{"num": "1", "at": (-0.8, 0), "size": (0.8, 0.95), "net": "A"},
+                                                 {"num": "2", "at": (0.8, 0), "size": (0.8, 0.95), "net": "B"}])
+        self.assertFalse(place.silk_check(doc)["ok"])
+        r = place.place_references(doc)
+        self.assertEqual([x["ref"] for x in r["to_fab"]], ["R1"])
+        self.assertTrue(place.silk_check(doc)["ok"])
+        self.assertIsNone(place._ref_text(doc.footprint("R1")))             # on F.Fab now, not the silkscreen
+
+    def test_what_is_left_is_grouped_with_its_fix(self):
+        doc = synth.channel()
+        f = k2.findings(doc)
+        g = {x["type"]: x for x in f["groups"]}
+        self.assertIn("unconnected", g)
+        self.assertIn("board_route", g["unconnected"]["fix"])
+        self.assertIn("silk_over_copper", g)
+        self.assertIn("board_place", g["silk_over_copper"]["fix"])
+        self.assertLessEqual(len(g["silk_over_copper"]["examples"]), 3)
+        self.assertEqual(f["total"], sum(x["count"] for x in f["groups"]))
+        kicad = {"ran": True, "rows": [{"type": "lib_footprint_issues", "description": "R1: library not found"}]}
+        g2 = {x["type"]: x for x in k2.findings(doc, kicad_drc=kicad)["groups"]}
+        self.assertEqual(g2["lib_footprint_issues"]["by"], "KiCad DRC")
+        self.assertIn("libraries", g2["lib_footprint_issues"]["fix"])
+
+    def test_a_dangling_track_and_via_are_found(self):
+        doc = synth.header_to_ic()
+        net = doc.net_id("D0")
+        doc.add_segment((130.0, 125.0), (132.0, 125.0), 0.25, "F.Cu", net)
+        doc.add_via((132.0, 125.0), 0.6, 0.3, net)
+        kinds = [r["type"] for r in k2.dangling(doc)]
+        self.assertIn("track_dangling", kinds)
+        self.assertIn("via_dangling", kinds)
 
 
 class NetClasses(unittest.TestCase):

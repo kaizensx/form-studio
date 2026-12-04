@@ -307,7 +307,9 @@ def place(st, project: str | None = None, file: str | None = None, out: str | No
                        "Parts: " + ", ".join(sorted(refs)) + ".")
     cons = place_mod.constraints(doc, board, layout, values, fixed, keepouts, max_height, gap=gap)
     if check_only:
-        return {"file": str(pcb), "constraints": cons.describe(), "check": place_mod.check(doc, cons)}
+        chk = place_mod.check(doc, cons)
+        return {"file": str(pcb), "constraints": cons.describe(), "check": chk, "silk": place_mod.silk_check(doc),
+                "findings": findings(doc, placement=chk)}
     res = place_mod.place(doc, cons, rotate=rotate, only=only)
     cleared = 0
     if res["moved"]:
@@ -328,6 +330,7 @@ def place(st, project: str | None = None, file: str | None = None, out: str | No
         doc.save(target)
         kept = None
     res.update({"file": str(target), "kept_previous": kept, "tracks_removed": cleared})
+    res["findings"] = findings(doc, placement=res["check"])
     if cleared:
         res["note"] = (f"{cleared} tracks and vias of the nets of the moved parts were removed: they no longer reach their "
                        "pads. board_route routes them again.")
@@ -594,6 +597,7 @@ def route(st, project: str | None = None, file: str | None = None, out: str | No
                 return {"file": str(pcb), "changed": False, **res, "next": 'engine="form" routes with Form Studio\'s own router.'}
     except ValueError as e:
         raise _err(str(e))
+    res["references"] = place_mod.place_references(doc)       # the silkscreen too: references clear of the pads
     if p is not None:
         kept = _keep(pcb)
         doc.save(pcb)
@@ -612,6 +616,7 @@ def route(st, project: str | None = None, file: str | None = None, out: str | No
     written = Pcb.load(target)
     res["check"] = drc_mod.check(written)
     res["kicad_drc"] = _kicad_drc(st, target, kicad)
+    res["findings"] = findings(written, res["check"], kicad_drc=res["kicad_drc"])
     un = res["check"]["unconnected_total"]
     res.update({"file": str(target), "kept_previous": kept, "changed": True,
                 "checked_by": [drc_mod.BY] + ([res["kicad_drc"]["by"]] if res["kicad_drc"].get("ran") else []),
@@ -639,11 +644,138 @@ def _rules_line(rules, report: dict) -> str:
 
 def copper_check(st, p: dict, kicad: bool = False) -> dict:
     _p, _board, pcb, _sch = _project_files(st, p["id"])
-    res = drc_mod.check(Pcb.load(pcb))
+    doc = Pcb.load(pcb)
+    res = drc_mod.check(doc)
     res["file"] = pcb.name
     if kicad:
         res["kicad_drc"] = _kicad_drc(st, pcb, True)
+    res["findings"] = findings(doc, res, kicad_drc=res.get("kicad_drc"))
     return res
+
+
+# ---- what is left, grouped, each with what fixes it -----------------------------------------------------------------
+# KiCad's DRC types (and Form Studio's own checks') -> what to do. A finding is never hidden: the groups list every
+# type with its count, a few examples and the fix.
+FIXES = {
+    "clearance": "Copper of two nets is too close: board_route(keep_existing=False) routes it again at the rule, or give "
+                 "the nets a class with more clearance (net_classes).",
+    "shorting_items": "Two nets touch: board_route(keep_existing=False) routes them again.",
+    "tracks_crossing": "Two tracks cross on one layer: board_route(keep_existing=False) routes them again.",
+    "edge": "Copper is too near the board edge: board_route(keep_existing=False) keeps tracks the edge clearance away; "
+            "a connector's pads at the edge are there by design (allow them with a rule in KiCad's Board Setup).",
+    "copper_edge_clearance": "Copper is too near the board edge: board_place keeps courtyards the board's "
+                             "copper-to-edge clearance inside the outline, board_route keeps tracks off it; a connector "
+                             "that mates through the edge has its pads there by design (allow them with a rule).",
+    "hole_to_hole": "Two drilled holes are too close: board_route(keep_existing=False) keeps vias the hole-to-hole "
+                    "distance away; move the parts apart (board_place) when it is two parts' holes.",
+    "hole_clearance": "Copper is too near a hole: board_route(keep_existing=False) routes it again.",
+    "keepout": "Copper is in a keep-out: board_route(keep_existing=False) routes around it.",
+    "track_width": "A track is narrower than the board's minimum: route again with net_classes at the minimum or more.",
+    "via_size": "A via is smaller than the board's minimum: route again with net_classes (via_diameter, via_drill).",
+    "unconnected": "A net is not joined: board_route routes what is missing; a pad no way reaches is named in unrouted.",
+    "unconnected_items": "A net is not joined: board_route routes what is missing.",
+    "via_dangling": "A via joins nothing on one side: board_route(keep_existing=False) routes the net again.",
+    "track_dangling": "A track ends on nothing: board_route(keep_existing=False) routes the net again.",
+    "overlap": "Two parts' courtyards are closer than the gap: board_place moves them apart.",
+    "courtyards_overlap": "Two parts' courtyards overlap: board_place moves them apart.",
+    "outside": "A part is not inside the board outline by the margin: board_place moves it in.",
+    "cutout": "A part is over a cut-out: board_place moves it.",
+    "keepout_part": "A part is in a keep-out: board_place moves it out.",
+    "height": "A part is taller than the room over the board: a taller enclosure (headroom), or another part.",
+    "silk_over_copper": "A reference is over pads: board_place moves each reference clear of the pads (the parts stay).",
+    "silk_overlap": "Two references overlap: board_place moves them apart.",
+    "silk_edge_clearance": "A reference is at or over the board edge: board_place moves it inside.",
+    "solder_mask_bridge": "Two nets' pads are closer than the solder mask can bridge: space the parts (board_place gap=) "
+                          "or set the mask web in KiCad's Board Setup.",
+    "lib_footprint_issues": "A footprint is not in the KiCad libraries the project knows (Form Studio's own synthetic "
+                            "footprints are not): assign library footprints in KiCad, or add the library.",
+    "lib_footprint_mismatch": "A footprint differs from its library copy: update it from the library in KiCad.",
+    "text_height": "A text is smaller than the board's minimum: board_place writes references at 0.8 mm or more.",
+    "text_thickness": "A text's stroke is thinner than the board's minimum: board_place writes references at 0.15 mm.",
+}
+
+
+def with_findings(st, p: dict, out: dict) -> dict:
+    """board_check(what="board"): out with "findings", the board's remaining findings grouped with their fix (KiCad's
+    DRC rows among them when it ran). Unchanged for a board that is not a KiCad file."""
+    try:
+        _p, board, pcb, _sch = _project_files(st, p["id"])
+        if (board or {}).get("format") != "kicad_pcb" or not pcb.is_file():
+            return out
+        out["findings"] = findings(Pcb.load(pcb), kicad_drc=out.get("drc"))
+    except Exception as e:                               # noqa: BLE001 - the KiCad report stands; why this did not
+        out["findings"] = {"ok": None, "why": f"the board's own checks could not run: {type(e).__name__}: {e}"[:300]}
+    return out
+
+
+def dangling(doc: Pcb) -> list:
+    """Tracks that end on nothing and vias that join nothing on a layer (KiCad's track_dangling and via_dangling),
+    measured on the copper shapes."""
+    from . import geom
+    from .pcb import pad_copper
+    rows = []
+    shapes = []                                      # (shape, net, layers, kind, id)
+    for f in doc.footprints():
+        for p in f["pads"]:
+            if p["layers"] and p["kind"] != "np_thru_hole":
+                shapes.append((pad_copper(p)[0], p["net"], set(p["layers"]), "pad", id(p["node"])))
+    ts = doc.tracks()
+    for i, t in enumerate(ts):
+        shapes.append((geom.capsule(t["a"], t["b"], t["w"]), t["net"], {t["layer"]}, "track", ("t", i)))
+    vs = doc.vias()
+    for i, v in enumerate(vs):
+        shapes.append((geom.circle(v["at"], v["size"]), v["net"], set(v["layers"]), "via", ("v", i)))
+
+    def touches(pt, net, layer, own, r):
+        return any(n == net and layer in ls and k != own and geom.pt_gap(pt, s) <= r + 1e-6
+                   for s, n, ls, _kind, k in shapes)
+    for i, t in enumerate(ts):
+        for end in (t["a"], t["b"]):
+            if not touches(end, t["net"], t["layer"], ("t", i), t["w"] / 2):
+                rows.append({"type": "track_dangling", "text": f"a track of {doc.nets().get(t['net'], '?')} ends on "
+                                                               f"nothing at {end[0]:.3f}, {end[1]:.3f} ({t['layer']})"})
+    for i, v in enumerate(vs):
+        cu = [x for x in v["layers"] if x.endswith(".Cu")] or list(v["layers"])
+        joined = [la for la in cu if touches(v["at"], v["net"], la, ("v", i), v["size"] / 2)]
+        if len(joined) < 2:
+            rows.append({"type": "via_dangling", "text": f"a via of {doc.nets().get(v['net'], '?')} at "
+                                                         f"{v['at'][0]:.3f}, {v['at'][1]:.3f} joins copper on "
+                                                         f"{len(joined)} layer(s)"})
+    return rows
+
+
+def findings(doc: Pcb, copper: dict | None = None, placement: dict | None = None, kicad_drc: dict | None = None) -> dict:
+    """Every finding left on the board, grouped by type, each group with its count, up to three examples, who found
+    it and the fix: Form Studio's copper check, its silkscreen and dangling-copper checks, the placement check when
+    given, and KiCad's DRC when it ran (KiCad's rows are KiCad's own words)."""
+    copper = copper if copper is not None else drc_mod.check(doc)
+    rows = [(r["type"], r.get("description", ""), drc_mod.BY) for r in copper.get("rows") or []]
+    rows += [("unconnected", f"{u['net']}: {u['missing_connections']} connection(s) not made", drc_mod.BY)
+             for u in copper.get("unconnected") or []]
+    sc = place_mod.silk_check(doc)
+    rows += [(r["type"], r["text"], sc["by"]) for r in sc["rows"]]
+    rows += [(r["type"], r["text"], "Form Studio dangling-copper check") for r in dangling(doc)]
+    if placement:
+        rows += [("keepout_part" if r["type"] == "keepout" else r["type"], r["text"], "Form Studio placement check")
+                 for r in placement.get("rows") or []]
+    if kicad_drc and kicad_drc.get("ran"):
+        rows += [(str(r.get("type") or "kicad"), str(r.get("description") or ""), "KiCad DRC") for r in kicad_drc.get("rows") or []]
+    groups: dict = {}
+    for t, text, by in rows:
+        g = groups.setdefault((t, by), {"type": t, "by": by, "count": 0, "examples": [],
+                                        "fix": FIXES.get(t, "See the examples; KiCad's DRC explains this type in its report.")})
+        g["count"] += 1
+        if len(g["examples"]) < 3:
+            g["examples"].append(text)
+    out = sorted(groups.values(), key=lambda g: (-g["count"], g["type"]))
+    return {"groups": out, "total": len(rows), "ok": not rows,
+            "headline": ("no findings" if not rows else
+                         f"{len(rows)} finding(s) in {len(out)} group(s): " + ", ".join(f"{g['type']} ×{g['count']}" for g in out)),
+            "checked": ["Form Studio copper check", "silkscreen (references)", "dangling copper"] +
+                       (["placement"] if placement else []) + (["KiCad DRC"] if kicad_drc and kicad_drc.get("ran") else []),
+            **({} if kicad_drc and kicad_drc.get("ran") else
+               {"note": "KiCad's DRC did not run: these are Form Studio's checks of the same rules (copper, edge, holes, "
+                        "courtyards, silkscreen, dangling copper), not KiCad's report."})}
 
 
 # ---- the Bench -----------------------------------------------------------------------------------------------------------
