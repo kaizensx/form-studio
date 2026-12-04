@@ -314,7 +314,7 @@ class Design(FeatureDesign):
         from form.refine import engine
         from form.refine.ledger import Ledger
         p = self.st.create_design("Block", self.SRC, brief="a desk block", purpose="model")
-        r = engine.refine(self.st, p["id"], ops=list(ops_cad.OPERATORS), ledger=Ledger.memory(), budget_s=60)
+        r = engine.refine(self.st, p["id"], "on", ops=list(ops_cad.OPERATORS), ledger=Ledger.memory(), budget_s=60)
         self.assertTrue(r["changed"], r.get("rounds"))
         ops = [a["operator"] for a in r["applied"]]
         self.assertEqual(ops[0], "fillet_hierarchy", r.get("rounds"))
@@ -323,7 +323,7 @@ class Design(FeatureDesign):
         self.assertEqual(q["head"], 2)
         src = self.st.source_text(q)
         self.assertIn('role=\'refine\'', src.replace('"', "'"))
-        d, ev, _ = engine.prepare(self.st, p["id"])
+        d, ev, _ = engine.prepare(self.st, p["id"], "on")
         b, n = ev.evaluate([self.st.source_text(q, 1), src])
         self.assertEqual(b.extra["signature"]["bore"]["faces"], n.extra["signature"]["bore"]["faces"])
         self.assertAlmostEqual(b.extra["signature"]["bore"]["area"], n.extra["signature"]["bore"]["area"], places=2)
@@ -347,7 +347,7 @@ class Design(FeatureDesign):
             return out
 
         with mock.patch.object(engine, "prepare", prepare_then_edit):
-            r = engine.refine(self.st, p["id"], ops=list(ops_cad.OPERATORS), ledger=Ledger.memory(), budget_s=60)
+            r = engine.refine(self.st, p["id"], "on", ops=list(ops_cad.OPERATORS), ledger=Ledger.memory(), budget_s=60)
         self.assertEqual(r["from_rev"], 1)
         self.assertTrue(r["changed"], r.get("rounds"))
         self.assertEqual((r.get("commit_error") or {}).get("status"), 409, r.get("commit_error"))

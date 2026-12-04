@@ -1,7 +1,14 @@
-"""Refinement after every build: one background job per project, its progress on disk, cancelled by the next edit.
+"""Automatic refinement: one background job per project, its progress on disk, cancelled by the next edit.
+
+Off by default. Nothing lands on a design unless an agent or the person asked: refine_design(action="propose") then
+action="apply" (form/refine/engine.py propose / apply_proposals) is how refinement is used. These jobs run only when
+the person turned automatic refinement on ([refine] enabled = true, Settings › General › Designing, or
+FORM_REFINE=on) or turned it on for one design (refine_design action="on", create_design refine="on"); they run
+under the strict rules of engine.refine(auto=True): unlabelled features frozen, no operator that adds parts or
+paints, and the brief's proof sheet must not regress.
 
     jobs.after_design(st, pid, origin="agent")   # what create_design, update_design and add_feature call
-    jobs.status(st, pid)                         # {"state": "running" | "done" | ..., "stage", "events", "applied"}
+    jobs.status(st, pid)                         # {"state": "running" | "done" | "off" | ..., "stage", "events", "applied"}
     jobs.wait(st, pid, 60)                       # until the job has finished (benches, refine_design(wait=))
     jobs.cancel(pid)
 
@@ -19,8 +26,8 @@ the refusal names refinement and what it changed (form/studio.moved_on).
 Progress is written to <project>/refine.json (any process can read it: the app shows it while the MCP server that
 made the design runs the job) and to the activity log (kind "refine"), stage by stage. When the app's engine for the
 same data folder is running in another process, the job runs there instead (POST /api/projects/<id>/refine), so it
-does not end with an agent's MCP server. Off: refine="off" on the call, `refine = False` on the design class,
-[refine] enabled = false (Settings), or FORM_REFINE=off. A game asset is refined only when asked: refine="on",
+does not end with an agent's MCP server. Off: [refine] enabled = false (the default), refine="off" on the call,
+`refine = False` on the design class, or FORM_REFINE=off. A game asset is refined automatically only when asked:
 the design turned on (set_project "on"), or [refine] game = true (Settings › General › Refine game assets).
 """
 from __future__ import annotations
@@ -71,13 +78,26 @@ def _alive(os_pid) -> bool:
 def status(st, pid: str) -> dict:
     """The project's refinement record. A job that was running in a process that is gone reads "interrupted"."""
     rec = _read(st, pid) or {"state": "none"}
-    if rec.get("state") in ("running", "queued") and pid not in _RUN and not _alive(rec.get("os_pid")):
+    if rec.get("state") in ("running", "queued", "proposing") and pid not in _RUN and not _alive(rec.get("os_pid")):
         rec = {**rec, "state": "interrupted", "stage": "The process that was refining this design stopped."}
     try:
         from . import engine
-        rec["changes"] = engine.changes(st, st.load(pid))
+        p = st.load(pid)
+        rec["changes"] = engine.changes(st, p)
+        got = engine.read_proposals(st, pid)
+        # proposals are for the revision they were made for; after any other revision they are gone from the record
+        current = bool(got) and got.get("rev") == p["head"] and got.get("head_sha") == engine._sha(st.source_text(p) or "")
+        rec["proposals"] = engine.public_proposals(got) if current else []
+        can, why_not = engine.enabled(getattr(st, "cfg", {}), st.source_text(p) or "", engine.PROPOSE, False)
+        rec["can_propose"] = can                         # the workspace's Refine button
+        if not can:
+            rec["why_not"] = why_not
+        rec["proposals_rev"] = got.get("rev") if current else None
+        if current and got.get("rejected"):
+            rec["proposals_rejected"] = got["rejected"]
     except Exception:                                    # noqa: BLE001 - a status read never fails over this
         rec.setdefault("changes", [])
+        rec.setdefault("proposals", [])
     rec["enabled"] = enabled_text(st, pid)
     return rec
 
@@ -159,7 +179,7 @@ def wait(st, pid: str, timeout: float = 60.0, poll: float = 0.25) -> dict:
     t0 = time.monotonic()
     while True:
         rec = status(st, pid)
-        if rec.get("state") not in ("running", "queued") or time.monotonic() - t0 >= timeout:
+        if rec.get("state") not in ("running", "queued", "proposing") or time.monotonic() - t0 >= timeout:
             return rec
         time.sleep(poll)
 
@@ -189,8 +209,9 @@ def _delegate(st, pid: str, refine, kw: dict) -> str | None:
 
 
 def after_design(st, pid: str, origin: str = "agent", refine=None) -> str | None:
-    """Start refining a design that was just built (create_design, update_design, add_feature, a kept candidate,
-    a game asset's design). None when it is off or the revision is refinement's own."""
+    """Start the automatic refinement of a design that was just built (create_design, update_design, add_feature, a
+    kept candidate, a game asset's design), when the person turned it on. None when it is off (the default) or the
+    revision is refinement's own."""
     if origin in SKIP_ORIGINS:
         return None
     try:
@@ -200,14 +221,14 @@ def after_design(st, pid: str, origin: str = "agent", refine=None) -> str | None
 
 
 def start(st, pid: str, refine=None, **kw) -> str | None:
-    """A background refinement of the project's head. Cancels the one running for it. The job id, or None when off
-    (the reason goes to refine.json as state "off")."""
+    """A background refinement of the project's head that lands on its own (engine.refine(auto=True)). Cancels the
+    one running for it. The job id, or None when off (the reason goes to refine.json as state "off")."""
     from . import engine
     p = st.load(pid)
     src = st.source_text(p) or ""
     on, why = engine.enabled(getattr(st, "cfg", {}), src, engine.asked(p, refine), engine.is_game(p, src))
     if not on and p.get("refine") == "off" and refine in (None, "auto", ""):
-        why = "refinement is off for this design (refine_design action=\"off\", or create_design refine=\"off\")"
+        why = "automatic refinement is off for this design (refine_design action=\"off\")"
     cancel(pid)
     if not on:
         _write(st, pid, {"state": "off", "why": why, "rev": p["head"], "finished": time.time()})
@@ -244,7 +265,7 @@ def start(st, pid: str, refine=None, **kw) -> str | None:
             r = engine.refine(st, pid, refine, progress=progress, cancel=ev.is_set,
                               before_commit=lambda: hold(st, pid, ev.is_set,
                                                          lambda t: progress({"kind": "refine_hold", "text": t})),
-                              **kw)
+                              auto=True, **kw)
             rec.update(finished=time.time(), seconds=r.get("wall_s"), budget_s=r.get("budget_s"),
                        stopped=r.get("stopped"), skipped=r.get("skipped"), style=r.get("style"),
                        base=(r.get("base") or {}).get("total"), final=(r.get("final") or {}).get("total"),
@@ -290,14 +311,78 @@ def start(st, pid: str, refine=None, **kw) -> str | None:
     return jid
 
 
+# ---- proposals: asked for, never landed on their own (engine.propose / engine.apply_proposals) ---------------------
+
+def propose_now(st, pid: str, style: str | None = None, **kw) -> dict:
+    """Make refinement proposals for the head now (engine.propose), with the stage on <project>/refine.json so the
+    app shows it while it runs. Cancels an automatic job running for the design (its result would land on a design
+    the proposals are about). The head is not changed. Returns engine.propose's result."""
+    from . import engine
+    cancel(pid)
+    p = st.load(pid)
+    jid = uuid.uuid4().hex[:10]
+    rec = {"job": jid, "state": "proposing", "from_rev": p["head"], "started": time.time(), "os_pid": os.getpid(),
+           "stage": "Measuring the design", "events": [], "applied": []}
+    _write(st, pid, rec)
+    st.activity(pid, "refine", f"Proposing refinements for r{p['head']:02d}", by="engine", stage="propose", job=jid)
+
+    def progress(e: dict):
+        k = e.get("kind")
+        text = ("Trying " + ", ".join(dict.fromkeys(x.lower() for x in e.get("labels") or []))
+                if k == "refine_try" else e.get("text") or k or "")
+        rec["stage"] = text
+        rec["events"] = (rec["events"] + [{"ts": time.time(), "kind": k, "text": text}])[-EVENTS_KEPT:]
+        _write(st, pid, rec)
+    try:
+        r = engine.propose(st, pid, style, progress=progress, **kw)
+        n = len(r.get("proposals") or [])
+        rec.update(state="proposed", finished=time.time(), seconds=r.get("seconds"), style=r.get("style"),
+                   stage=(f"{n} proposal{'s' if n != 1 else ''} to choose from" if n else
+                          "Nothing to propose: " + str(r.get("stopped") or "no candidate passed every check")))
+    except Exception as e:                               # noqa: BLE001 - reported on the record, then raised
+        rec.update(state="failed", finished=time.time(), error=f"{type(e).__name__}: {e}"[:400],
+                   stage="Proposing refinements failed")
+        raise
+    finally:
+        if (_read(st, pid) or {}).get("job") in (jid, None):
+            _write(st, pid, rec)
+        st.activity(pid, "refine", rec.get("stage") or "", by="engine", stage=rec["state"], job=jid)
+    return r
+
+
+def propose_start(st, pid: str, style: str | None = None) -> str:
+    """propose_now in a background thread (the app's Refine button: the window follows refine.json). The job id."""
+    th_id: dict = {}
+
+    def run():
+        try:
+            propose_now(st, pid, style)
+        except Exception:                                # noqa: BLE001 - the record says it failed
+            pass
+        finally:
+            with _lock:
+                if (_RUN.get(pid) or {}).get("id") == th_id.get("id"):
+                    _RUN.pop(pid, None)
+    jid = uuid.uuid4().hex[:10]
+    th_id["id"] = jid
+    th = threading.Thread(target=run, daemon=True, name=f"refine-propose-{pid}")
+    # what status() reads at once: the thread writes its own record as it starts
+    _write(st, pid, {"job": jid, "state": "proposing", "from_rev": st.load(pid)["head"], "started": time.time(),
+                     "os_pid": os.getpid(), "stage": "Measuring the design", "events": [], "applied": []})
+    with _lock:
+        _RUN[pid] = {"id": jid, "cancel": threading.Event(), "thread": th}
+    th.start()
+    return jid
+
+
 def task_id(pid: str, jid: str) -> str:
     """The task id a refinement job has in the task list (form/taskstore.py: <kind>.<project>.<job>)."""
     return f"refine.{pid}.{jid}"
 
 
 def set_project(st, pid: str, value: str | None) -> dict:
-    """Turn automatic refinement off ("off"), on ("on": also for a game asset, which is not refined unless asked) or
-    back to the default (None) for one design (the project's "refine" field)."""
+    """Turn automatic refinement on for one design ("on": it then lands after every build, under the strict rules,
+    also for a game asset), off ("off") or back to the person's Settings (None) (the project's "refine" field)."""
     with st.lock(pid):
         p = st.load(pid)
         if value is None:

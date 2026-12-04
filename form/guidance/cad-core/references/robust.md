@@ -1,4 +1,4 @@
-When a build fails or looks wrong, heavy designs, and the automatic refinement (design_guide(topic="robust")).
+When a build fails or looks wrong, heavy designs, and refinement (design_guide(topic="robust")).
 The retry ladder is design_guide(topic="recovery"); the core contract is design_guide(topic="core").
 
 WHEN IT FAILS OR LOOKS WRONG
@@ -39,13 +39,20 @@ WHEN IT FAILS OR LOOKS WRONG
   * Through form tool (the CLI), pictures come back as file paths under "images": open them, they are the sheet,
     the section and the close-ups.
 
-AFTER THE BUILD: REFINEMENT (automatic)
-  * Every build is refined in the background: named refine features (role="refine": fillet tiers, an edge break, a
-    parting line, a grip texture, a recessed panel, button pads, ribs; materials and contrast) land as one more
-    revision, "Refined: N changes", each kept only when the checks still pass, the faces of fit, access, mechanism
-    and interface features are unchanged and the walls hold. Give your interfaces those roles and they stay exact.
-  * A plain Recipe is refined too: its build() becomes the skeleton feature of a FeatureDesign and the refine
-    features follow it. refine = False on the design class, create_design(refine="off") or
-    refine_design(action="off") turn it off; refine_design(action="undo", feature=...) takes one change out.
-  * A game asset (purpose "game") is not refined unless it is asked for: refine_design(action="on") for one design,
-    or Settings › General › Refine game assets ([refine] game = true) for all.
+AFTER THE BUILD: REFINEMENT (when you ask for it)
+  * Nothing is added to a design behind your back. refine_design(action="propose") tries each refine operator alone
+    on the head (named refine features, role="refine": fillet tiers, an edge break, a parting line, a draft, a grip
+    texture, a recessed panel, button pads, ribs; materials and contrast) and returns the ones that pass every gate:
+    the checks do not get worse, the faces of fit, access, mechanism and interface features are unchanged, the walls
+    hold and the brief's requirements still pass. Each comes with the code it adds, the measured change and a
+    picture; the head does not move. refine_design(action="apply", names=[...]) lands exactly the ones you pick as
+    one revision "Refined: N changes"; action="undo" (feature=...) takes one out again.
+  * The measures are heuristics: a proposal that lowers a score is not better by itself. Apply what serves the
+    design and its brief; leave the rest. style= works in a named style; without one there is no house look.
+  * A plain Recipe can be refined too: its build() becomes the skeleton feature of a FeatureDesign and the refine
+    features follow it.
+  * Automatic refinement (a background revision after every build) runs only when the person turns it on in
+    Settings › General › Designing, or refine_design(action="on") for one design. It is stricter: features without a
+    role stay frozen, it never adds parts or paint, and the brief's requirements must still pass. refine = False on
+    the design class stops it for that design. Game assets also need Settings › General › Refine game assets
+    ([refine] game = true) or action="on".

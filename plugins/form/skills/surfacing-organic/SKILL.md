@@ -24,4 +24,4 @@ FORM tools: `design_guide()`, `design_brief()`, `design_examples()`, `plan_desig
    `critique()` and fix the lowest item. For the design language and radius hierarchy see industrial-design;
    for a handle or anything a hand holds, grips-and-ergonomics.
 
-The automatic refinement after each build adds fillet tiers and parting lines without touching interface faces.
+`refine_design(action="propose")` offers fillet tiers and parting lines that leave interface faces alone; apply the ones that suit the form.

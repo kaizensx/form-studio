@@ -1,5 +1,5 @@
 """Design refinement wired into Form Studio (WP5): a plain Recipe is wrapped so refine features can follow it, the
-opt-outs hold, recorded edits undo alone, frozen faces are compared on the B-rep, the analysis does not count fillets
+opt-outs hold (automatic refinement is off unless turned on), recorded edits undo alone, frozen faces are compared on the B-rep, the analysis does not count fillets
 or grip grooves against a design, geomdiff leaves the kernel's shapes alone, and the background job lands one
 revision "Refined: N changes" whose changes undo one by one. Kernel tests use a real Studio in a temporary folder."""
 import json
@@ -81,32 +81,39 @@ class Adapter(unittest.TestCase):
 
 class OptOuts(unittest.TestCase):
     def test_every_level(self):
-        self.assertTrue(engine.enabled({}, FEATURES)[0])
-        self.assertFalse(engine.enabled({}, FEATURES, "off")[0])
+        on = {"refine": {"enabled": True}}
+        self.assertFalse(engine.enabled({}, FEATURES)[0])                          # automatic: off by default
+        self.assertTrue(engine.enabled(on, FEATURES)[0])
+        self.assertFalse(engine.enabled(on, FEATURES, "off")[0])
         self.assertFalse(engine.enabled({"refine": {"enabled": False}}, FEATURES)[0])
-        self.assertFalse(engine.enabled({}, FEATURES.replace('    title, summary', '    refine = False\n    title, summary'))[0])
+        self.assertFalse(engine.enabled(on, FEATURES.replace('    title, summary', '    refine = False\n    title, summary'))[0])
         old = os.environ.get("FORM_REFINE")
         os.environ["FORM_REFINE"] = "off"
         try:
-            self.assertFalse(engine.enabled({}, FEATURES)[0])
+            self.assertFalse(engine.enabled(on, FEATURES)[0])
+            self.assertFalse(engine.enabled({}, FEATURES, "propose")[0])
+            os.environ["FORM_REFINE"] = "on"                                        # the bench's switch
+            self.assertTrue(engine.enabled({}, FEATURES)[0])
         finally:
             if old is None:
                 os.environ.pop("FORM_REFINE")
             else:
                 os.environ["FORM_REFINE"] = old
-        self.assertFalse(engine.enabled({}, "")[0])
+        self.assertFalse(engine.enabled(on, "")[0])
 
     def test_game_assets_only_when_asked(self):
-        # a game asset (purpose "game" or a cage source) is not refined unless asked; CAD designs are
-        off = engine.enabled({}, FEATURES, None, True)
+        # a game asset (purpose "game" or a cage source) is not refined automatically unless asked; CAD designs are
+        # when the person turned automatic refinement on
+        off = engine.enabled({"refine": {"enabled": True}}, FEATURES, None, True)
         self.assertFalse(off[0])
         self.assertIn("Refine game assets", off[1])
-        self.assertFalse(engine.enabled({}, "CAGES = []\n")[0])                    # a cage source is a game asset
+        self.assertFalse(engine.enabled({"refine": {"enabled": True}}, "CAGES = []\n")[0])   # a cage source is a game asset
         self.assertFalse(engine.enabled({}, FEATURES, "auto", True)[0])
-        self.assertTrue(engine.enabled({}, FEATURES, "on", True)[0])               # refine_design on / rerun
-        self.assertTrue(engine.enabled({"refine": {"game": True}}, FEATURES, None, True)[0])   # Settings
+        self.assertTrue(engine.enabled({}, FEATURES, "on", True)[0])               # refine_design on
+        self.assertTrue(engine.enabled({}, FEATURES, "propose", True)[0])          # proposals, always
+        self.assertTrue(engine.enabled({"refine": {"game": True, "enabled": True}}, FEATURES, None, True)[0])   # Settings
         self.assertFalse(engine.enabled({"refine": {"game": True, "enabled": False}}, FEATURES, None, True)[0])
-        self.assertTrue(engine.enabled({}, FEATURES, None, False)[0])              # CAD stays on
+        self.assertTrue(engine.enabled({"refine": {"enabled": True}}, FEATURES, None, False)[0])
         from form import config
         self.assertIs(config.DEFAULTS["refine"]["game"], False)
         self.assertTrue(engine.is_game({"purpose": "game"}))
@@ -224,9 +231,11 @@ class StudioRefine(unittest.TestCase):
     def test_job_lands_one_revision_and_undoes_per_change(self):
         from form.refine import ops_cad
         st = self.st
-        p = st.create_design("Block", FEATURES, brief="a desk block with a bore", purpose="model")
+        # automatic refinement, turned on for this design: the body says its role, so it may change
+        p = st.create_design("Block", FEATURES.replace('@feature("Body")', '@feature("Body", role="structure")'),
+                             brief="a desk block with a bore", purpose="model")
         pid = p["id"]
-        jid = jobs.start(st, pid, ops=list(ops_cad.OPERATORS), budget_s=120, ledger=Ledger.memory())
+        jid = jobs.start(st, pid, "on", ops=list(ops_cad.OPERATORS), budget_s=120, ledger=Ledger.memory())
         self.assertTrue(jid)
         rec = jobs.wait(st, pid, 300)
         self.assertEqual(rec["state"], "done", rec)
@@ -248,6 +257,16 @@ class StudioRefine(unittest.TestCase):
         # the undo revision does not start a refinement of its own
         self.assertIsNone(jobs.after_design(st, pid, "refine"))
 
+    def test_automatic_runs_keep_unlabelled_features_frozen(self):
+        st = self.st
+        p = st.create_design("Block", FEATURES, purpose="model")
+        d, ev, _ = engine.prepare(st, p["id"], "on", auto=True)
+        self.assertEqual(ev.frozen, {"body", "bore"})                              # Body has no role: frozen too
+        d, ev, _ = engine.prepare(st, p["id"], "propose")
+        self.assertEqual(ev.frozen, {"bore"})
+        self.assertIsNone(jobs.after_design(st, p["id"]))                          # nothing asked: no job
+        self.assertEqual(st.load(p["id"])["head"], 1)
+
     def test_off_for_a_design(self):
         st = self.st
         p = st.create_design("Block", FEATURES, purpose="model")
@@ -259,8 +278,14 @@ class StudioRefine(unittest.TestCase):
     def test_a_game_asset_waits_until_turned_on(self):
         st = self.st
         p = st.create_design("Block", FEATURES, purpose="game")
-        self.assertIsNone(jobs.start(st, p["id"]))
-        rec = jobs.status(st, p["id"])
+        st.cfg.setdefault("refine", {})
+        was = st.cfg["refine"].get("enabled")
+        st.cfg["refine"]["enabled"] = True                     # automatic refinement on: still not for a game asset
+        try:
+            self.assertIsNone(jobs.start(st, p["id"]))
+            rec = jobs.status(st, p["id"])
+        finally:
+            st.cfg["refine"]["enabled"] = was
         self.assertEqual(rec["state"], "off")
         self.assertFalse(rec["enabled"]["on"])
         self.assertIn("game assets", rec["why"])
@@ -275,7 +300,7 @@ class StudioRefine(unittest.TestCase):
         st = self.st
         p = st.create_design("Bored block", RECIPE, brief="a desk block with a bore", purpose="model")
         base = st.view(p)
-        r = engine.refine(st, p["id"], ops=list(ops_cad.OPERATORS), budget_s=120, ledger=Ledger.memory())
+        r = engine.refine(st, p["id"], "on", ops=list(ops_cad.OPERATORS), budget_s=120, ledger=Ledger.memory())
         self.assertTrue(r.get("wrapped"), r)
         self.assertTrue(r.get("changed"), r.get("rejected"))
         q = st.load(p["id"])

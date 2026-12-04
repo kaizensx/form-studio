@@ -21,8 +21,9 @@ Three scales
    state. For a print also the print orientation and support scars.
 
 `critique()` records the review against the head revision (close-ups per feature, metrics, a checklist, aesthetic
-scores from photos); a briefed design cannot be released without a critique pass. The automatic refinement lands as
-its own "Refined" revision: review it like any other, and `refine_design()` can take one change out.
+scores from photos); a briefed design cannot be released without a critique pass. Refine changes you applied
+(`refine_design(action="apply")`) are their own "Refined" revision: review it like any other, and
+`refine_design(action="undo")` can take one change out.
 
 A design with a brief carries a proof sheet in `get_project()` (`proof`): each requirement of the brief with what
 the kernel measured on this revision, the tolerance, the evidence class and PASS, FAIL or UNPROVEN. Start the

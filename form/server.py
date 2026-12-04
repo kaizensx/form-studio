@@ -842,16 +842,25 @@ def make_handler(st: Studio):
             recipe = st.recipe(p)
             auto = lambda proj: st.run(pid) if proj.get("auto_run", True) else None
             # -- the game asset (form/game/app.py): build, validate or export; reads the project, never changes it --
-            # -- design refinement (form/refine): start (an MCP server hands its job here), rerun, undo, off, on --
+            # -- design refinement (form/refine): propose and apply (the Refine button), undo, off, on; start (an MCP
+            # server hands an automatic job here, when the person turned automatic refinement on) --
             if action == "refine":
                 from .refine import engine as refine_engine, jobs as refine_jobs
                 body = body if isinstance(body, dict) else {}
                 what = body.get("action") or "status"
-                if what in ("start", "rerun"):
-                    jid = refine_jobs.start(st, pid, body.get("refine") or ("on" if what == "rerun" else None))
-                    if what == "rerun":
-                        st.activity(pid, "refine", "Refining again" if jid else "Refinement is off for this design",
-                                    by="you")
+                if what in ("propose", "rerun"):          # in the background: the window follows refine.json
+                    jid = refine_jobs.propose_start(st, pid, body.get("style") or None)
+                    st.activity(pid, "refine", "Proposing refinements", by="you")
+                    return self._json({**refine_jobs.status(st, pid), "job": jid})
+                if what == "apply":
+                    refine_jobs.cancel(pid)
+                    names = body.get("names") or []
+                    out = refine_engine.apply_proposals(st, pid, names if isinstance(names, list) else [names],
+                                                        body.get("expect_head"), "user")
+                    st.activity(pid, "commit", f"r{out['head']:02d}: {out['note']}", by="you")
+                    return self._json({**refine_jobs.status(st, pid), "head": out["head"], "applied": out["applied"]})
+                if what == "start":
+                    jid = refine_jobs.start(st, pid, body.get("refine"))
                     return self._json({**refine_jobs.status(st, pid), "job": jid})
                 if what == "undo":
                     refine_jobs.cancel(pid)

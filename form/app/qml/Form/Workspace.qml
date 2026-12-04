@@ -849,9 +849,13 @@ Item {
             readonly property bool showMap: false      // the map's legend is the strip under the part (ResultStrip), not a panel here
             readonly property bool showMeasures: Store.measures.length > 0
             readonly property bool showSel: ws.tool === "annotate" || Store.selItems.length > 0 || !!Store.annFocus
-            // refinement: while it runs, and while the head carries refine changes (or the last run failed)
+            // refinement: in Design, with Refine on its header (a design that can take refine features); anywhere
+            // while a job runs or proposes, while there are proposals to pick from, while the head carries refine
+            // changes, or when the last run failed
             readonly property bool showRefine: !!Store.refine && !Store.scrub && (Store.refine.state === "running"
-                || (Store.refine.changes || []).length > 0 || Store.refine.state === "failed")
+                || Store.refine.state === "proposing" || (Store.refine.proposals || []).length > 0
+                || (Store.refine.changes || []).length > 0 || Store.refine.state === "failed"
+                || (Store.stage === "shape" && Store.refine.can_propose === true && !Store.hasDraft))
             readonly property bool open: (showMap || showMeasures || showSel || showRefine) && !folded
             readonly property real room: Math.max(120, Math.round(Math.min(300, (ws.colFoot - ws.headY) * 0.4)))
             function flip() { var now = folded; Ws.dockTouched = true; Ws.dockCollapsed = !now }
@@ -871,7 +875,8 @@ Item {
                 // keeps the column. A click on its header always answers: it opens wherever it is (the pane above
                 // gives it the room, insp.room_) and folds again, whatever the stage and whatever else the dock holds.
                 readonly property bool byStage: dock.folded || dock.showMap || dock.showMeasures || dock.showSel || Store.stage !== "shape"
-                collapsed: Ws.refineWant < 0 ? byStage : Ws.refineWant === 0
+                // with nothing to say yet it is its header, Refine on it: the stage keeps the column
+                collapsed: Ws.refineWant < 0 ? (byStage || idle) : Ws.refineWant === 0
                 maxHeight: dock.room - (dock.showMap ? 44 : 0) - (dock.showMeasures ? 44 : 0) - (dock.showSel ? 44 : 0)
                 onToggled: Ws.refineWant = collapsed ? 1 : 0 }
         }

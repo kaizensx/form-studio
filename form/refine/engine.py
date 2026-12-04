@@ -1,10 +1,22 @@
 """The refinement search: after the functional build, try named operators, keep the ones that lower the deficit
 vector while every function gate holds, and write each kept one into the source as a @feature(role="refine").
 
+Nothing here changes a design behind anyone's back. Refinement is asked for:
+
     from form.refine import engine
-    job = engine.start(st, pid)                 # background thread; engine.status(st, pid, job) follows it
-    r = engine.refine(st, pid)                  # the same, synchronously: {"applied": [...], "head": n, ...}
-    engine.undo(st, pid, "refine_parting_line") # one refine feature out again (featureprog.delete_feature)
+    r = engine.propose(st, pid)                 # candidates, built, gated, measured and drawn; the head is unchanged
+    engine.apply_proposals(st, pid, ["refine_fillet_hierarchy"])   # exactly those, as one new revision
+    engine.undo(st, pid, "refine_fillet_hierarchy")                # one refine feature out again
+
+Automatic refinement (a background job after every build that lands its result, form/refine/jobs.py) runs only
+when the person turned it on ([refine] enabled = true, Settings › General › Designing; off by default) or turned it on
+for one design (refine_design action="on"). It runs under stricter rules than proposals (refine(auto=True)): the
+features the source gives no role are frozen like fit, access, mechanism and interface features; the operators that
+add parts or paint (AUTO_EXCLUDED: button pads, a recessed panel, a parting line, material zones) never run; and the
+brief's requirements (the proof sheet, form/contract.py) must not regress. A style is used only when the agent or
+the brief's own style line names one (style_of); otherwise "neutral".
+
+    r = engine.refine(st, pid)                  # the search synchronously: {"applied": [...], "head": n, ...}
 
 The search (search()) is independent of Studio: it takes a Design, an Evaluator (builds sources and measures them)
 and operators, so tests drive it with stubs and Studio drives it with StudioEvaluator.
@@ -16,18 +28,19 @@ and operators, so tests drive it with stubs and Studio drives it with StudioEval
     is kept when it lowers the score by at least MIN_GAIN (2 %) of the base deficit total.
   * Hard gates (gate()): the candidate builds; its function checks are not worse (every PASS stays PASS and the
     FAIL count does not rise, the lighten._compare rule); the faces of frozen features (roles fit, access,
-    mechanism, interface) are identical (per-feature area, face count and bounding box); the walls stay above the
-    minimum; for a game asset, the validator and the triangle budgets pass. A candidate that fails a gate is never
-    kept, whatever its score. An operator that fails gates twice is dropped for the rest of the run.
+    mechanism, interface; automatic runs also the features without a role) are identical (per-feature area, face
+    count and bounding box); the walls stay above the minimum; for a game asset, the validator and the triangle
+    budgets pass. A candidate that fails a gate is never kept, whatever its score. An operator that fails gates
+    twice is dropped for the rest of the run.
   * Stops when no step gains 2 %, the time budget is spent (CAD 20 s, game 300 s; never past featureprog.time_left()
     when called inside a feature), or no operator is left.
   * Game candidates are judged on a quick bake each (form/refine/game_eval.py: the game evidence of 256 px maps);
     final_check (one full bake and form.game.validate) runs on the result,
     and the path is shortened one step at a time until it passes.
 
-Opt-out at three levels: `refine = False` on the design class, refine="off" from the caller, `[refine] enabled =
-false` in studio.toml. Game assets are opt-in: refine="on", the design turned on (refine_design action="on"), or
-`[refine] game = true` (Settings › General › Refine game assets). Learning: form/refine/ledger.py records every try (local file, never uploaded).
+Opt-outs: `refine = False` on the design class (automatic runs), refine="off" from the caller, `[refine] enabled =
+false` in studio.toml (the default). Game assets also need `[refine] game = true` (Settings › General › Refine game
+assets) or the design turned on. Learning: form/refine/ledger.py records every try (local file, never uploaded).
 """
 from __future__ import annotations
 
@@ -397,7 +410,8 @@ def search(design: Design, evaluator: Evaluator, ops: list[Operator] | None = No
                 continue
             nd = Design(source=src, purpose=purpose, values=design.values, brief=design.brief,
                         product_class=design.product_class, style=style, features=parse_features(src),
-                        frozen_boxes=design.frozen_boxes, bbox=ev.bbox or design.bbox)
+                        frozen_boxes=design.frozen_boxes, bbox=ev.bbox or design.bbox,
+                        also_frozen=set(design.also_frozen))
             step = Step(op.name, fid, patch.label or op.label or op.name, patch.reason, patch.params,
                         s.eval.analysis.total, ev.analysis.total,
                         {k: round(s.eval.analysis.deficits.get(k, 0) - v, 4) for k, v in ev.analysis.deficits.items()},
@@ -594,6 +608,14 @@ def kind_of(source: str) -> tuple[str | None, str]:
 
 
 ASKED_ON = (True, "on", "yes", 1, "force")
+PROPOSE = "propose"                     # refine_design(action="propose"): candidates for the agent or person to pick
+OFF = (False, "off", "no", 0)
+_FALSY = (False, "off", 0, "false", "no", None, "")
+
+# operators that never run automatically: they add parts or paint the design (fake button pads on anything called a
+# "device", a recessed panel, a parting line, a fixed material palette) and are a design decision, offered only as
+# proposals the agent or the person picks (refine_design action="propose")
+AUTO_EXCLUDED = frozenset({"button_pads", "recessed_panel", "parting_line", "material_zones"})
 
 
 def is_game(p: dict | None, source: str = "") -> bool:
@@ -603,25 +625,40 @@ def is_game(p: dict | None, source: str = "") -> bool:
     return bool(re.search(r"^CAGES\s*=", source or "", re.M))
 
 
-def enabled(cfg: dict | None, source: str, refine=None, game: bool | None = None) -> tuple[bool, str]:
-    """(on, why not) from the opt-outs, in order: the caller, FORM_REFINE=off, the config, the design class; then
-    whether the source can take refinement at all (kind_of). A game asset (game=True, or a cage source when game is
-    None) is refined only when it is asked for: refine="on" (refine_design action="on" or "rerun") or
-    [refine] game = true (Settings › General › Refine game assets). CAD designs are refined unless turned off."""
+def automatic_setting(cfg: dict | None) -> bool:
+    """Has the person turned automatic refinement on? [refine] enabled = true (Settings › General › Designing) or
+    FORM_REFINE=on. Off by default: nothing lands on a design unless an agent or the person asks for it."""
     import os
-    if refine in (False, "off", "no", 0):
+    env = str(os.environ.get("FORM_REFINE", "")).lower()
+    if env in ("on", "1", "true", "yes"):
+        return True
+    rc = (cfg or {}).get("refine") or {}
+    return rc.get("enabled", False) not in _FALSY
+
+
+def enabled(cfg: dict | None, source: str, refine=None, game: bool | None = None) -> tuple[bool, str]:
+    """(on, why not). refine is the request: "propose" (proposals asked for now: refine_design action="propose"),
+    "on" (asked for this design: create_design refine="on", refine_design action="on"), "off", or None/"auto"
+    (nobody asked: only the person's Settings switch, [refine] enabled = true, turns automatic refinement on; it is
+    off by default). The opt-outs come first, in order: the caller, FORM_REFINE=off; then automatic refinement needs
+    the switch, and a game asset also [refine] game = true; the design class's `refine = False` stops it unless
+    proposals are asked for; then whether the source can take refinement at all (kind_of)."""
+    import os
+    if refine in OFF:
         return False, "refine=\"off\" was asked for"
     if str(os.environ.get("FORM_REFINE", "")).lower() in ("off", "0", "false", "no"):
         return False, "FORM_REFINE=off in the environment"
     rc = (cfg or {}).get("refine") or {}
-    if rc.get("enabled", True) in (False, "off", 0, "false"):
-        return False, "refinement is turned off in Settings ([refine] enabled = false)"
+    asked_now = refine in ASKED_ON or refine == PROPOSE
+    if not asked_now and not automatic_setting(cfg):
+        return False, ("automatic refinement is off (the default): refine_design(action=\"propose\") offers changes "
+                       "to choose from, and nothing lands until one is applied")
     if game is None:
         game = is_game(None, source)
-    if game and refine not in ASKED_ON and rc.get("game", False) in (False, "off", 0, "false", None):
+    if game and not asked_now and rc.get("game", False) in _FALSY:
         return False, ("refinement of game assets is off unless you turn it on (Settings › General › Refine game assets, or "
                        "refine_design action=\"on\" for this design)")
-    if class_opt_out(source):
+    if refine != PROPOSE and class_opt_out(source):
         return False, "the design class says refine = False"
     kind, why = kind_of(source)
     if kind is None:
@@ -901,13 +938,32 @@ class StudioEvaluator(Evaluator):
                 raise
 
 
+def style_of(p: dict | None, style: str | None = None) -> str:
+    """The style refinement works in: the one asked for (a style id or words naming one), else the one the brief's own
+    style line names (design_brief style=...), else "neutral". Never inferred from a design's name or product class
+    (a windshield phone holder and a wooden spoon rest are not "clean consumer" products). Raises ValueError for a
+    style that names none."""
+    if style:
+        if style in styles_mod.STYLES:
+            return style
+        got = styles_mod.detect(style)
+        if not got:
+            raise ValueError(f"No refinement style “{style}”. Styles: " + ", ".join(styles_mod.STYLES) + ".")
+        return got
+    line = (((p or {}).get("design") or {}).get("brief") or {}).get("style") or ""
+    return (styles_mod.detect(str(line)) if line else None) or styles_mod.DEFAULT
+
+
 def prepare(st, pid: str, refine=None, style: str | None = None,
-            game: dict | None = None) -> tuple[Design | None, Evaluator | None, str]:
+            game: dict | None = None, auto: bool = False) -> tuple[Design | None, Evaluator | None, str]:
     """(design, evaluator, why not) for a project's head revision. A plain Recipe is wrapped first
-    (form/refine/adapter.py), so design.source is the source the refine features go into."""
+    (form/refine/adapter.py), so design.source is the source the refine features go into. auto: a refinement that
+    lands on its own (form/refine/jobs.py): features whose source gives no role are frozen too, so only what the
+    agent marked as free to change may change."""
     from .. import critique
     from . import adapter
     from .analyze import texture_features
+    from . import FROZEN_ROLES
     p = st.load(pid)
     src = st.source_text(p) or ""
     on, why = enabled(getattr(st, "cfg", {}), src, asked(p, refine), is_game(p, src))
@@ -917,11 +973,16 @@ def prepare(st, pid: str, refine=None, style: str | None = None,
     if kind == "recipe":
         src = adapter.wrap(src)
     feats = parse_features(src)
-    frozen = {k for k, f in feats.items() if f.get("role") in ("fit", "access", "mechanism", "interface")}
+    frozen = {k for k, f in feats.items() if f.get("role") in FROZEN_ROLES}
+    unlabelled = {k for k, f in feats.items() if f.get("role") != REFINE_ROLE and not f.get("role_given", True)}
+    if auto:
+        frozen |= unlabelled
     brief = (p.get("brief") or {}).get("text", "") or ""
     pc = critique.product_class(p)
-    sty = style or styles_mod.detect(brief + " " + (p.get("name") or ""), pc)
-    from .. import purpose as purpose_mod
+    try:
+        sty = style_of(p, style)
+    except ValueError as e:
+        return None, None, str(e)
     if kind == "cage":                          # a cage: Blender replays it, a quick bake per candidate, one full bake
         from .game_eval import GameEvaluator
         ev = GameEvaluator(st, p, pc, frozen=frozen, **(game or {}))
@@ -929,7 +990,7 @@ def prepare(st, pid: str, refine=None, style: str | None = None,
         ev = StudioEvaluator(st, p, pc, frozen=frozen, texture=texture_features(feats))
     ev.weights = styles_mod.deficit_weights(sty)
     d = Design(source=src, purpose=ev.purpose, values=st.rev(p)["values"], brief=brief, product_class=pc, style=sty,
-               features=feats, head=p["head"])
+               features=feats, head=p["head"], also_frozen=unlabelled if auto else set())
     return d, ev, ""
 
 
@@ -947,12 +1008,15 @@ def _base_for(d: Design, ev: Evaluator, base: Evaluation) -> None:
 
 def refine(st, pid: str, refine=None, style: str | None = None, budget_s: float | None = None, commit: bool = True,
            ops: list | None = None, ledger: Ledger | None = None, progress=None, cancel=None,
-           game: dict | None = None, before_commit=None) -> dict:
+           game: dict | None = None, before_commit=None, auto: bool = False) -> dict:
     """Refine a project's head revision. With commit, the kept steps land as one new revision "Refined: N changes"
     (origin "refine"), with what each change was in the revision's "refine" record; nothing is committed when no
     step was kept or the head moved meanwhile. before_commit(): called once the result is ready and before it
-    lands; False holds it back (form/refine/jobs.py waits there while an agent is working on the design)."""
-    d, ev, why = prepare(st, pid, refine, style, game)
+    lands; False holds it back (form/refine/jobs.py waits there while an agent is working on the design).
+    auto: the result lands without anyone picking it (form/refine/jobs.py, only when the person turned automatic
+    refinement on): features without a role are frozen, the operators in AUTO_EXCLUDED never run, and the brief's
+    requirements (the proof sheet) must not regress, else the steps are taken out until they do not."""
+    d, ev, why = prepare(st, pid, refine, style, game, auto=auto)
     if d is None:
         return {"project": pid, "skipped": why}
     # the head the source was read from: an edit that lands while refine runs makes the commit below refuse (409)
@@ -980,6 +1044,8 @@ def refine(st, pid: str, refine=None, style: str | None = None, budget_s: float 
     led = ledger if ledger is not None else Ledger.open()
     total = engine_budget(d.purpose) if budget_s is None else float(budget_s)
     reserve = FINAL_RESERVE_S if getattr(ev, "final_base", False) else 0.0   # the exported-mesh check of the result
+    if auto:
+        ops = [o for o in (all_operators() if ops is None else ops) if o.name not in AUTO_EXCLUDED]
     try:
         r = search(d, ev, ops=ops, ledger=led, budget_s=max(0.0, total - reserve - (time.monotonic() - t0 - prime_s)),
                    base=base, progress=progress, cancel=cancel)
@@ -991,7 +1057,10 @@ def refine(st, pid: str, refine=None, style: str | None = None, budget_s: float 
     r["budget_s"] = total
     r["wall_s"] = round(time.monotonic() - t0, 2)
     r["base_s"] = round(base.seconds, 2)
-    r.update(project=pid, from_rev=head, measure=getattr(ev, "stats", None))
+    r.update(project=pid, from_rev=head, measure=getattr(ev, "stats", None), auto=auto)
+    if auto and r["changed"] and not (cancel is not None and cancel()):
+        emit({"kind": "refine_contract", "text": "Checking the brief's requirements"})
+        _contract_trim(st, p, measured, r)
     if commit and r["changed"] and before_commit is not None and not (cancel is not None and cancel()):
         if not before_commit():
             r["held"] = True
@@ -1019,6 +1088,390 @@ def record_revision(st, pid: str, n: int, meta: dict) -> None:
             if rev["n"] == n:
                 rev["refine"] = json.loads(json.dumps(meta, default=str))
         st.save(p)
+
+
+# ---- the brief's contract as a gate ------------------------------------------------------------------------------------
+
+CONTRACT_TIMEOUT_S = 120.0
+
+
+def _built(st, p: dict, source: str) -> tuple[str, object, dict, str]:
+    """(recipe id, recipe, values, kernel key) of a source built with the head's values."""
+    from ..studio import H
+    rid = st._load_design(source, "python")
+    rec = st.recipes[rid]
+    head = st.rev(p)["values"]
+    full = {**rec.defaults(), **{k: v for k, v in head.items() if k in rec.defaults()}}
+    return rid, rec, full, "pv-" + H(rid, full)
+
+
+def contract_rows(st, p: dict, source: str, timeout: float = CONTRACT_TIMEOUT_S) -> list | None:
+    """The brief's proof sheet rows (form/contract.py) measured on a source built with the head's values; None when
+    the design has no contract. Raises when it cannot be measured."""
+    from .. import contract
+    c = contract.of(p)
+    if not c:
+        return None
+    rid, rec, full, key = _built(st, p, source)
+    meta = getattr(type(rec), "_form_meta", {}) or {}
+    feats = [{"id": f.id, "label": getattr(f, "label", "") or "", "role": getattr(f, "role", ""),
+              "expects": (meta.get(f.id) or {}).get("expects") or []} for f in getattr(rec, "features", None) or []]
+    asserts = contract.assign(c.get("assertions") or [], feats)
+    r = st._k("prove", key=key, recipe_id=rid, values=full, assertions=asserts, p=p, rev=p["head"], timeout=timeout)
+    return r["rows"]
+
+
+def contract_regressions(base: list | None, cand: list | None) -> list[str]:
+    """The requirements a candidate no longer meets: every row that PASSes on the base must PASS on the candidate,
+    and the FAIL count must not rise. [] when nothing regressed (or there is no contract)."""
+    if base is None:
+        return []
+    if cand is None:
+        return ["the brief's requirements could not be measured on the candidate"]
+    by = {(r.get("id") or r.get("requirement")): r for r in cand}
+    out = [f"{r.get('requirement')} (measured {(by.get(r.get('id') or r.get('requirement')) or {}).get('measured_text') or (by.get(r.get('id') or r.get('requirement')) or {}).get('measured')})"
+           for r in base if r.get("status") == "PASS"
+           and (by.get(r.get("id") or r.get("requirement")) or {}).get("status") != "PASS"]
+    nb, nc = sum(1 for r in base if r.get("status") == "FAIL"), sum(1 for r in cand if r.get("status") == "FAIL")
+    if nc > nb and not out:
+        out.append(f"{nc} requirement(s) of the brief fail, the base had {nb}")
+    return ["brief: no longer met: " + x for x in out]
+
+
+def _undo_applied(src: str, a: dict) -> str:
+    from ..featureprog import delete_feature
+    if a.get("feature"):
+        return delete_feature(src, a["feature"])
+    if a.get("edit"):
+        return undo_edit(src, a["edit"])
+    return src
+
+
+def _contract_trim(st, p: dict, base_src: str, r: dict) -> None:
+    """Automatic refinement: take steps out of r (the last first) until the brief's proof sheet does not regress; no
+    step lands when it cannot be measured. Writes r["contract"] and, when steps were taken out, r["contract_note"]."""
+    from .. import contract
+    if not contract.of(p):
+        return
+    try:
+        base_rows = contract_rows(st, p, base_src)
+    except Exception as e:                                          # noqa: BLE001 - not measured: nothing lands
+        r.update(changed=False, applied=[], source=base_src,
+                 stopped=f"the brief's requirements could not be measured on the design ({type(e).__name__}: {e})"[:300])
+        return
+    src, applied, dropped = r["source"], list(r["applied"]), []
+    while applied:
+        try:
+            bad = contract_regressions(base_rows, contract_rows(st, p, src))
+        except Exception as e:                                      # noqa: BLE001
+            bad = [f"brief: not measured ({type(e).__name__}: {e})"[:200]]
+        if not bad:
+            break
+        last = applied.pop()
+        try:
+            src = _undo_applied(src, last)
+        except Exception:                                           # noqa: BLE001 - cannot take it out alone: none
+            applied, src = [], base_src
+        dropped.append((last.get("operator"), bad[0]))
+    r["contract"] = "held" if applied else "nothing kept"
+    if dropped:
+        r["contract_note"] = "took out " + ", ".join(f"{o} ({w})" for o, w in dropped)
+    r.update(source=src if applied else base_src, applied=applied, changed=bool(applied))
+    if not applied:
+        r["stopped"] = "every step regressed a requirement of the brief: " + (dropped[0][1] if dropped else "")
+
+
+# ---- proposals: candidates the agent or the person picks (refine_design action="propose" / "apply") ---------------
+
+PROPOSALS = "refine_proposals.json"
+PROPOSE_MAX = 8                    # candidates built per proposal run
+PROPOSE_BUDGET_S = 90.0            # seconds the builds of one proposal run may take
+
+
+def _proposals_path(st, pid: str):
+    return st.dir(pid) / PROPOSALS
+
+
+def read_proposals(st, pid: str) -> dict | None:
+    try:
+        return json.loads(_proposals_path(st, pid).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _write_proposals(st, pid: str, rec: dict) -> None:
+    from .. import fsutil
+    f = _proposals_path(st, pid)
+    tmp = f.with_name(f".{PROPOSALS}.{uuid.uuid4().hex[:6]}.tmp")
+    tmp.write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")
+    fsutil.replace(tmp, f)
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha1((text or "").encode()).hexdigest()[:16]
+
+
+def _measured(base: Evaluation, cand: Evaluation) -> dict:
+    """What a candidate changed, measured on the kernel's solids: volume, area, faces, size, thinnest wall, and the
+    checks whose status moved."""
+    fb, fc = base.extra.get("fingerprint"), cand.extra.get("fingerprint")
+    out: dict = {}
+    if fb and fc:
+        out["volume_mm3"] = [fb[0], fc[0]]
+        out["volume_change_mm3"] = round(fc[0] - fb[0], 3)
+        out["area_mm2"] = [fb[1], fc[1]]
+        out["faces"] = [fb[2], fc[2]]
+        out["size_mm"] = [[round(f[4][3 + i] - f[4][i], 3) for i in range(3)] for f in (fb, fc) if len(f[4]) == 6]
+    if base.wall_mm is not None or cand.wall_mm is not None:
+        out["thinnest_wall_mm"] = [base.wall_mm, cand.wall_mm]
+    if base.checks is not None and cand.checks is not None:
+        by = {c["id"]: c.get("status") for c in cand.checks}
+        moved = [{"check": c.get("label") or c["id"], "from": c.get("status"), "to": by.get(c["id"])}
+                 for c in base.checks if by.get(c["id"]) != c.get("status")]
+        out["checks"] = moved or "unchanged"
+    return out
+
+
+def _render(st, p: dict, source: str, highlight: str | None, title: str, path) -> str | None:
+    """A PNG of a source built with the head's values (the change picked out), or None when it cannot be drawn."""
+    from .. import render as rendering
+    try:
+        rid, rec, full, key = _built(st, p, source)
+        v = st._k("view", key=key, recipe_id=rid, values=full, tol=0.1, p=p, timeout=180)
+        feats = [{"id": f.id, "label": f.label} for f in getattr(rec, "features", None) or []]
+        hl = highlight if highlight in {f["id"] for f in feats} else None
+        png = rendering.render_png(v, feats, "iso", hl, size=(640, 460), title=title)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(png)
+        return str(path)
+    except Exception:                                               # noqa: BLE001 - a proposal without a picture
+        return None
+
+
+def propose(st, pid: str, style: str | None = None, budget_s: float | None = None, ops: list | None = None,
+            ledger: Ledger | None = None, render: bool = True, progress=None, limit: int = PROPOSE_MAX) -> dict:
+    """Candidate refine changes for the head, built and measured, nothing saved to the design: the head stays as it
+    is. Each operator that applies is tried alone on the head; a candidate is offered only when every gate holds
+    (it builds, the checks do not get worse, the faces of fit, access, mechanism and interface features are
+    unchanged, the walls hold, the brief's requirements do not regress) and lowers the measured deficit. Each
+    proposal has a name (apply it with apply_proposals), what it is and why, the measured change (deficits, volume,
+    faces, size, checks) and a picture.
+    The proposals are kept in <project>/refine_proposals.json for the head they were made for."""
+    from ..studio import StudioError
+    from . import adapter
+    emit = progress or (lambda e: None)
+    d, ev, why = prepare(st, pid, PROPOSE, style)
+    if d is None:
+        raise StudioError(f"No refinement proposals for this design: {why}.", "")
+    p = st.load(pid)
+    head = d.head
+    t0 = time.monotonic()
+    head_src = st.source_text(p, head) or ""
+    wrapped = adapter.is_wrapped(d.source) and d.source != head_src
+    measured_src = head_src if wrapped else d.source
+    emit({"kind": "refine_base", "text": "Measuring the design"})
+    base = ev.measure_base(measured_src) if hasattr(ev, "measure_base") else ev.evaluate([measured_src])[0]
+    _base_for(d, ev, base)
+    out = {"project": pid, "rev": head, "style": d.style, "proposals": [], "rejected": [], "wrapped": wrapped}
+    if not base.ok or base.analysis is None:
+        out["stopped"] = f"the design did not build: {base.error}"
+        return out
+    if wrapped and hasattr(ev, "prime"):
+        emit({"kind": "refine_base", "text": "Preparing the design for refine features"})
+        ev.prime(d.source)
+    led = ledger if ledger is not None else Ledger.open()
+    want = ("cage", "material") if d.purpose == "game" else ("cad", "material")
+    pool = sorted((o for o in (all_operators() if ops is None else ops) if o.domain in want), key=lambda o: o.name)
+    root = State(d.source, d, base, [], 0.0)
+    cands, seen = [], {_h(d.source)}
+    for op in pool:
+        ok, _w = op.check(d, base.analysis)
+        if not ok:
+            continue
+        pr = _priority(op, base.analysis, d.style, led, d.product_class)
+        if pr <= 0:
+            continue
+        made = _apply(root, op, d.style, FEATURE_BUDGET_S)
+        if made is None or _h(made[0]) in seen:
+            continue
+        seen.add(_h(made[0]))
+        cands.append((pr, op, *made))
+    cands.sort(key=lambda c: (-c[0], c[1].name))
+    cands = cands[:max(1, int(limit))]
+    out["tried"] = [c[1].name for c in cands]
+    if not cands:
+        out["stopped"] = "no refine operator applies to this design"
+        return out
+    emit({"kind": "refine_try", "round": 1, "operators": [c[1].name for c in cands],
+          "labels": [c[3].label or c[1].label or c[1].name for c in cands]})
+    try:
+        evals = ev.evaluate([c[2] for c in cands], timeout=PROPOSE_BUDGET_S if budget_s is None else budget_s)
+    finally:
+        if hasattr(ev, "close"):
+            ev.close()
+    from .. import contract
+    base_rows = None
+    if contract.of(p):
+        emit({"kind": "refine_contract", "text": "Checking the brief's requirements"})
+        try:
+            base_rows = contract_rows(st, p, measured_src)
+        except Exception as e:                                      # noqa: BLE001 - said on each proposal
+            out["contract"] = f"the brief's requirements could not be measured on the head: {type(e).__name__}: {e}"[:300]
+    from ..featureprog import method_spans
+    pics = st.dir(pid) / "artifacts" / "refine"
+    for (_pr, op, src, patch, fid), e in zip(cands, evals):
+        name = fid or f"refine_{op.name}"
+        label = patch.label or op.label or op.name.replace("_", " ").capitalize()
+        why = gate(base, e, d.purpose, ev.budgets) if e.ok and e.analysis is not None else \
+            [f"build: {e.error or 'not measured'}"]
+        if not why and e.analysis.total >= base.analysis.total:
+            why = [f"no measured gain: deficit {base.analysis.total:.3f} to {e.analysis.total:.3f}"]
+        if not why and base_rows is not None:
+            try:
+                why = contract_regressions(base_rows, contract_rows(st, p, src))
+            except Exception as x:                                  # noqa: BLE001
+                why = [f"brief: not measured ({type(x).__name__}: {x})"[:200]]
+        if why:
+            out["rejected"].append({"name": name, "operator": op.name, "label": label, "why": why})
+            continue
+        deltas = {k: round(base.analysis.deficits.get(k, 0) - v, 4) for k, v in e.analysis.deficits.items()
+                  if abs(base.analysis.deficits.get(k, 0) - v) >= 0.005}
+        doc = (patch.reason + " " if patch.reason else "") + "[" + _delta_text_steps(
+            Step(op.name, fid, label, patch.reason, patch.params, base.analysis.total, e.analysis.total, deltas,
+                 float(op.cost), op.domain)) + "]"
+        if fid:
+            sp = method_spans(src).get(fid)
+            code = textwrap.dedent("\n".join(src.splitlines()[sp[0] - 1:sp[1]])) if sp else ""
+            change = {"fid": fid, "code": code, "after": patch.after or ""}
+        else:
+            change = {"edit": edit_record(d.source, src, op.domain), "result": src}
+        item = {"name": name, "operator": op.name, "label": label, "reason": patch.reason, "doc": doc,
+                "kind": "feature" if fid else ("ops" if change.get("edit", {}).get("ops") is not None else "edit"),
+                "domain": op.domain, "params": patch.params,
+                "deficit": [round(base.analysis.total, 4), round(e.analysis.total, 4)], "deficits": deltas,
+                "measured": _measured(base, e), "automatic": op.name not in AUTO_EXCLUDED,
+                **({"brief": "every requirement still met"} if base_rows is not None else {}),
+                **({"code": change["code"]} if fid else {}), "change": change}
+        if render:
+            item["render"] = _render(st, p, src, fid, f"{p['name']} - r{head:02d} + {label} (proposal, not saved)",
+                                     pics / f"r{head:02d}-{name}.png")
+        out["proposals"].append(item)
+    out["proposals"].sort(key=lambda x: x["deficit"][1])
+    if render and out["proposals"]:
+        out["render_head"] = _render(st, p, measured_src, None, f"{p['name']} - r{head:02d} (as it is)",
+                                     pics / f"r{head:02d}-head.png")
+    out["seconds"] = round(time.monotonic() - t0, 2)
+    _write_proposals(st, pid, {"rev": head, "source": d.source, "head_sha": _sha(head_src), "style": d.style,
+                               "ts": time.time(), "proposals": out["proposals"], "rejected": out["rejected"],
+                               "base": {"total": base.analysis.total, "deficits": base.analysis.deficits}})
+    return out
+
+
+def public_proposals(rec: dict | None) -> list:
+    """The proposals without what apply needs internally (the stored change)."""
+    return [{k: v for k, v in x.items() if k != "change"} for x in (rec or {}).get("proposals") or []]
+
+
+def _gate_together(st, p: dict, pid: str, rec: dict, src: str) -> list[str]:
+    """Why several proposals may not land together ([] when every gate holds on their combined source)."""
+    from .. import contract
+    from ..studio import StudioError
+    from . import adapter
+    d, ev, why = prepare(st, pid, PROPOSE, rec.get("style"))
+    if d is None:
+        raise StudioError(f"Refinement cannot run on this design: {why}.", "")
+    head_src = st.source_text(p) or ""
+    measured_src = head_src if (adapter.is_wrapped(d.source) and d.source != head_src) else d.source
+    try:
+        base = ev.measure_base(measured_src) if hasattr(ev, "measure_base") else ev.evaluate([measured_src])[0]
+        if adapter.is_wrapped(d.source) and d.source != head_src and hasattr(ev, "prime"):
+            ev.prime(d.source)
+        cand = ev.evaluate([src], timeout=PROPOSE_BUDGET_S)[0]
+    finally:
+        if hasattr(ev, "close"):
+            ev.close()
+    bad = gate(base, cand, d.purpose, ev.budgets) if cand.ok and cand.analysis is not None else \
+        [f"build: {cand.error or 'not measured'}"]
+    if not bad and contract.of(p):
+        try:
+            bad = contract_regressions(contract_rows(st, p, measured_src), contract_rows(st, p, src))
+        except Exception as x:                                      # noqa: BLE001
+            bad = [f"brief: not measured ({type(x).__name__}: {x})"[:200]]
+    return bad
+
+
+def apply_proposals(st, pid: str, names: list, expect_head: int | None = None, origin: str = "agent") -> dict:
+    """Land the named proposals (and only those) as one new revision "Refined: N changes", each a named refine feature
+    (or recorded edit) that refine_design(action="undo") takes out again. The proposals must be for the head as it
+    is (a design that moved on is refused: propose again). The result is built and gated again before it lands: the
+    checks, the frozen faces and the brief's requirements; a combination that fails a gate is refused with why."""
+    from ..featureprog import insert_feature
+    from ..studio import StudioError
+    rec = read_proposals(st, pid)
+    if not rec or not rec.get("proposals"):
+        raise StudioError("There are no refinement proposals for this design.",
+                          "refine_design(project, action=\"propose\") makes them.")
+    p = st.load(pid)
+    if p["head"] != rec.get("rev") or _sha(st.source_text(p) or "") != rec.get("head_sha"):
+        raise StudioError(f"The proposals were made for r{int(rec.get('rev') or 0):02d}; the design is at "
+                          f"r{p['head']:02d} now.", "Propose again (refine_design action=\"propose\").",
+                          status=409, head=p["head"])
+    if expect_head is not None and int(expect_head) != p["head"]:
+        raise StudioError(f"The design is at r{p['head']:02d}, not r{int(expect_head):02d}.", "Read it again.",
+                          status=409, head=p["head"])
+    names = [str(n) for n in dict.fromkeys(names or []) if str(n).strip()]
+    by = {x["name"]: x for x in rec["proposals"]}
+    unknown = [n for n in names if n not in by]
+    if not names or unknown:
+        raise StudioError(("No proposal " + ", ".join(f"“{n}”" for n in unknown) + ".") if unknown else
+                          "Name the proposals to apply.", "Proposals: " + ", ".join(by) + ".")
+    src = rec["source"]
+    # source edits (materials, cage ops) first, while the text they were recorded on is still there; then features
+    for n in sorted(names, key=lambda n: 0 if by[n]["change"].get("edit") else 1):
+        ch = by[n]["change"]
+        try:
+            if ch.get("fid"):
+                src = insert_feature(src, ch["fid"], ch["code"], after=ch.get("after") or "")
+                src = _redoc(src, ch["fid"], by[n].get("doc") or by[n].get("reason") or "")
+            elif ch.get("edit", {}).get("ops") is not None:
+                from .ops_cage import refine_ops_of, with_refine_ops
+                src = with_refine_ops(src, refine_ops_of(src) + list(ch["edit"]["ops"]))
+            elif src == rec["source"] and ch.get("result"):
+                src = ch["result"]                                  # the first edit: exactly the candidate's text
+            else:
+                e = ch.get("edit") or {}
+                if not e.get("before") or e["before"] not in src:
+                    raise ValueError("it edits the same text as another proposal")
+                src = src.replace(e["before"], e["after"], 1)
+        except Exception as x:                                      # noqa: BLE001
+            raise StudioError(f"“{by[n]['label']}” cannot be applied together with the others: {x}.",
+                              "Apply it alone, or propose again after the first ones land.")
+    # several: built and gated as one (each passed alone when it was proposed; together they must still pass)
+    bad = _gate_together(st, p, pid, rec, src) if len(names) > 1 else []
+    if bad:
+        raise StudioError("Those proposals do not pass together: " + "; ".join(bad[:3]) + ".",
+                          "Apply fewer of them, or one at a time.", gate=bad)
+    steps = []
+    for n in names:
+        x = by[n]
+        ch = x["change"]
+        steps.append({"operator": x["operator"], "feature": ch.get("fid"), "id": x["name"], "kind": x["kind"],
+                      "domain": x.get("domain"), "label": x["label"], "reason": x.get("reason"),
+                      "params": x.get("params"), "before": x["deficit"][0], "after": x["deficit"][1],
+                      "doc": x.get("doc"), "deltas": x.get("deficits") or {},
+                      **({"edit": ch["edit"]} if ch.get("edit") else {})})
+    note = f"Refined: {len(steps)} change{'s' if len(steps) != 1 else ''} (" + ", ".join(s["label"] for s in steps) + ")"
+    q = st.update_design(p, src, note, None, origin or "agent", p["head"], "python")
+    record_revision(st, pid, q["head"], {"from_rev": p["head"], "style": rec.get("style"), "steps": steps,
+                                         "picked": True, "base": rec.get("base")})
+    try:
+        _proposals_path(st, pid).unlink()                           # they were for the revision before this one
+    except OSError:
+        pass
+    from .. import usage_log
+    for s_ in steps:
+        usage_log.record("refine_keep", "refine", op=str(s_["operator"]), data_dir=st.root)
+    return {"head": q["head"], "applied": [s_["id"] for s_ in steps], "note": note, "project": q}
 
 
 # ---- the changes a design carries, and undo --------------------------------------------------------------------------

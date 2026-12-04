@@ -87,12 +87,13 @@ DEFAULTS = {
     # program instead of the tested copy Form Studio installed in its folder. Off: the tested copy, when installed.
     "own": {"blender": False, "freecad": False, "openscad": False, "kicad": False, "freerouting": False, "bambu": False,
             "orca": False, "prusa": False, "superslicer": False, "qidi": False, "elegoo": False, "snapmaker": False},
-    # Design refinement (form/refine): after every build, named and reversible refine features (fillet tiers, parting
-    # lines, grip zones, materials; cage ops for game assets) kept only when the function checks hold, as one more
-    # revision. Off here, per design (refine_design action="off"), per call (create_design refine="off") or with
-    # `refine = False` on a design class. game: game assets (Beta) are refined only when this is true or when it is
-    # asked for one design (refine_design action="on"); CAD designs follow enabled.
-    "refine": {"enabled": True, "game": False},
+    # Design refinement (form/refine): named, reversible refine features (fillet tiers, an edge break, a knurl, ribs;
+    # cage ops for game assets) are proposals an agent or the person picks (refine_design action="propose", then
+    # "apply"; the Refine button in the workspace). enabled: automatic refinement, a background revision after every
+    # build that nobody picked. Off by default (since 1.1.0; a file that never set it reads as off, a file that set
+    # it keeps its value). On, it runs under strict rules: features without a role stay frozen, no parts or paint
+    # are added, and the brief's requirements must still pass. game: the same for game assets (Beta).
+    "refine": {"enabled": False, "game": False},
     # Standard parts (form/catalog.py, form/bom.py). catalogue: an optional supplier catalogue service, off by
     # default; before each search it says what is sent and to whom. catalogue_provider: its id (none ships yet).
     "parts": {"catalogue": False, "catalogue_provider": ""},

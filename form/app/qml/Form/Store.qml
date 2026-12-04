@@ -1133,8 +1133,11 @@ QtObject {
             }, function () {})
         }
     }
-    // ── design refinement (form/refine/jobs.py): the job after every build, and the head's refine changes ──
-    property var refine: null          // GET /projects/<id>/refine: { state, stage, events, changes: [{ id, label, reason, kind }] }
+    // ── design refinement (form/refine): proposals to pick from (Refine), the head's refine changes, and the automatic
+    //    job when the person turned it on in Settings (form/refine/jobs.py). Nothing lands that nobody picked. ──
+    // GET /projects/<id>/refine: { state, stage, events, changes: [{ id, label, reason, kind }],
+    //   proposals: [{ name, label, reason, measured, render }], can_propose }
+    property var refine: null
     property bool refineBusy: false
     function loadRefine() {
         if (!pid) { refine = null; return }
@@ -1189,7 +1192,20 @@ QtObject {
         if (!project || project.head < 2) { toast("Nothing before this revision", "Before and after needs a revision to compare with."); return }
         compareWith(project.head - 1)
     }
-    function refineAgain() { return _refinePost({ action: "rerun" }, "Starting refinement") }
+    // Refine: candidate changes, built and measured in the engine; the head does not change (the panel follows them)
+    function refinePropose() {
+        refineBusy = true
+        return act("Proposing refinements", ppost("/refine", { action: "propose" })).then(function (r) { s.refineBusy = false; s.refine = r; return r },
+                                                                                       function (e) { s.refineBusy = false; s.fail(e) })
+    }
+    // the picked proposals, and only those, as one new revision
+    function refineApply(names) {
+        if (!names || !names.length) return
+        return _refinePost({ action: "apply", names: names, expect_head: project ? project.head : null },
+                           names.length > 1 ? "Applying " + names.length + " refinements" : "Applying the refinement")
+    }
+    function refineAgain() { return refinePropose() }
+    function fileUrl(path) { return path ? Bridge.fileUrl(path) : "" }     // a local picture's URL (the proposals' renders)
     // the timings Form Studio learned on this computer (form/metrics.py): they size kernel time limits; never sent
     function forgetMetrics() {
         return act("Forgetting the local timings", post("/metrics/forget", {})).then(function (r) {
@@ -1201,7 +1217,7 @@ QtObject {
             s.toast("Refinement starts fresh", r.rows ? F.plural(r.rows, "learned row") + " cleared on this computer." : "Nothing was learned yet.") }, fail)
     }
     property var _refinePoll: Timer {
-        interval: 1500; repeat: true; running: s.screen === "work" && s.pid !== "" && !!s.refine && s.refine.state === "running"
+        interval: 1500; repeat: true; running: s.screen === "work" && s.pid !== "" && !!s.refine && (s.refine.state === "running" || s.refine.state === "proposing")
         onTriggered: s.loadRefine()
     }
     property var _refineReset: Connections { target: s; function onPidChanged() { s.refine = null; s.loadRefine() } }

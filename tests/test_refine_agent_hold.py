@@ -105,7 +105,7 @@ class MovedOn(unittest.TestCase):
                                                      {"n": 6, "origin": "refine", "note": "Refined: 1 change (Fillet)"}]}
         e = moved_on(p, 5)
         self.assertIsInstance(e, StudioError)
-        self.assertIn("background refinement", str(e))
+        self.assertIn("automatic refinement", str(e))
         self.assertIn("Refined: 1 change (Fillet)", str(e))
         self.assertIn("expect_head=6", e.hint)
         self.assertIn('action="undo"', e.hint)

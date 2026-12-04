@@ -45,9 +45,9 @@ record of what is known. 3D printing is optional: off unless form_overview says 
 Workflow: form_overview -> create_design from your own code (design_guide), or create_project from a recipe
 (describe_recipe) -> render -> preview_change -> commit_change, or edit_design (ops on one feature or parameter;
 update_design: a whole file) -> get_project (checks, the brief's proof sheet, next actions). Only for purpose "print":
-run_pipeline (exports, print checks, a slice) -> request_release. After a build, background refinement lands as one
-more revision (refine_design undoes it). Rules: design_rules; a failing feature: repair_feature. Background jobs
-(exports, checks, proof): get_job.
+run_pipeline (exports, print checks, a slice) -> request_release. Nothing changes your design unless you ask:
+refine_design(action="propose") offers measured, drawn refine changes; action="apply" lands the ones you pick.
+Rules: design_rules; a failing feature: repair_feature. Background jobs (exports, checks, proof): get_job.
 
 Rules:
 - Units: mm, degrees, grams. Change only parameters get_project lists; commit with expect_head.
@@ -323,8 +323,9 @@ def _partial_line(info: dict) -> str:
 
 
 def _refine_after(st, pid: str | None, ctx=None, refine: str | None = None) -> dict | None:
-    """Start the background refinement of a design that was just built (form/refine/jobs.py), and say so in the
-    result. None when it is off for this design (the reason is in refine_design(action="status"))."""
+    """Start the automatic refinement of a design that was just built (form/refine/jobs.py) when the person turned
+    it on in Settings or it was asked for this design (refine="on"), and say so in the result. None otherwise: off
+    is the default, and nothing lands on a design unless someone asked."""
     if not pid:
         return None
     from .refine import jobs
@@ -332,10 +333,22 @@ def _refine_after(st, pid: str | None, ctx=None, refine: str | None = None) -> d
     if not jid:
         return None
     return {"state": "running", "job": jid,
-            "note": "Refinement runs in the background: named, reversible refine features (fillet tiers, parting "
-                    "lines, grip zones, materials) kept only when the function checks hold, landing as one new "
-                    "revision \"Refined: N changes\". refine_design(project, action=\"status\") follows it; "
-                    "action=\"off\" turns it off for this design."}
+            "note": "Automatic refinement is on for this design (Settings or refine=\"on\"): it runs in the "
+                    "background and lands one new revision \"Refined: N changes\" only when every check, the brief's "
+                    "requirements and the faces of your features hold. refine_design(project, action=\"status\") "
+                    "follows it; action=\"undo\" takes changes out; action=\"off\" stops it for this design."}
+
+
+def _refine_asked(st, pid: str, ctx=None, refine: str = "off") -> dict | None:
+    """create_design's refine=: "on" turns automatic refinement on for this design (and starts it now); "auto" follows
+    the person's Settings; "off" (the default) starts nothing, so the agent's design is what it wrote."""
+    if refine == "on":
+        from .refine import jobs
+        jobs.set_project(st, pid, "on")
+        return _refine_after(st, pid, ctx)
+    if refine == "auto":
+        return _refine_after(st, pid, ctx)
+    return None
 
 
 def _made(pid: str | None, tool: str, role: str = "made", group: str | None = None, family: bool = True) -> None:
@@ -1383,7 +1396,7 @@ def build() -> MCPServer:
     async def create_design(name: str, source: str, brief: str = "", values: dict[str, float] | None = None,
                             run: bool = True, language: str = "python", references: list[str] | None = None,
                             purpose: str | None = None, process: str | None = None, plan: str = "",
-                            relation: str = "", partial: bool = True, refine: str = "auto", preflight: str = "block",
+                            relation: str = "", partial: bool = True, refine: str = "off", preflight: str = "block",
                             verbose: bool = False, ctx: Context = None) -> list:
         """Create a project from your own design code (see design_guide): one Python file defining one Recipe subclass,
         built with build123d. Form Studio builds it and returns a six-view sheet and a section to look at; with
@@ -1413,9 +1426,10 @@ def build() -> MCPServer:
         it: "replaces" (a new revision of that design), "part_of" (one more part of that design, e.g. the lid of a
         box), "alternative" (a separate design in its family) or "new" (an unrelated design). One request makes one
         design: use part_of for the parts of one product.
-        refine: "auto" (default): after the build, design refinement runs in the background and lands as one more
-        revision, "Refined: N changes", each change a named refine feature you can undo (refine_design); "off": not
-        for this design; "on": also for a game asset, which is not refined unless asked.
+        refine: "off" (default): nothing is added to your design after it builds; when you want refine changes, call
+        refine_design(action="propose") and apply the ones you pick. "on": refine this design automatically after
+        every build (a background revision "Refined: N changes", kept only when the checks, the brief's requirements
+        and the faces of your features hold). "auto": follow the person's Settings (off unless they turned it on).
         preflight: before the kernel is asked for anything, the source is checked without it and every problem comes
         back at once (a constraint its own values violate, a name or keyword build123d and form.craft do not have,
         a parameter that is read but not declared, a Polygon wound clockwise and extruded upward, a thread pair
@@ -1425,7 +1439,8 @@ def build() -> MCPServer:
         st = studio()
         from . import staged
         if refine not in ("auto", "off", "on", ""):
-            raise ToolError("refine is \"auto\" (the default), \"off\" or \"on\" (also refine a game asset).")
+            raise ToolError("refine is \"off\" (the default), \"on\" (refine this design automatically after each "
+                            "build) or \"auto\" (follow Settings).")
         if relation and relation not in RELATIONS:
             raise ToolError(f"Unknown relation “{relation}”: use {', '.join(RELATIONS)}.")
         front = _front()
@@ -1460,10 +1475,7 @@ def build() -> MCPServer:
             res: dict[str, Any] = {"relation": relation, "head": p["head"]}
             if advice:
                 res["staged_advice"] = advice
-            if refine == "off":
-                from .refine import jobs
-                await _run(jobs.set_project, st, front, "off")
-            rf = _refine_after(st, front, ctx)
+            rf = await _run(_refine_asked, st, front, ctx, refine)
             if rf:
                 res["refinement"] = rf
             if run:
@@ -1481,10 +1493,7 @@ def build() -> MCPServer:
         _made(p["id"], "create_design", family=relation != "new")
         if plan:
             await _run(staged.attach_pending, st, p["id"], plan)
-        if refine == "off":
-            from .refine import jobs
-            await _run(jobs.set_project, st, p["id"], "off")
-        rf = _refine_after(st, p["id"], ctx)
+        rf = await _run(_refine_asked, st, p["id"], ctx, refine)
         job = None
         if run:
             job = await _pipeline_after(st, p["id"])
@@ -1690,42 +1699,87 @@ def build() -> MCPServer:
         r["project"] = await _run(digest, st, pid)
         return await _with_views(st, pid, r)
 
-    @mcp.tool(annotations=RW)
-    async def refine_design(project: str, action: str = "status", feature: str = "", wait: float = 0,
-                            expect_head: int | None = None, ctx: Context = None) -> dict:
-        """Show, rerun, undo or turn off design refinement of a project. It runs on its own after every build (create_design, update_design,
-        add_feature, a kept candidate): named, reversible refine features (fillet tiers, an edge break, a parting
-        line, a grip texture, a recessed panel, button pads, ribs; materials and contrast; for game assets cage ops
-        such as support loops, panel lines and silhouette breakers), each kept only when the function checks still
-        pass, the faces of fit, access, mechanism and interface features are unchanged and the walls hold. What it
-        keeps lands as one new revision, "Refined: N changes", each change with its reason and measured change.
-        action: "status" (the job's stage and events, and the refine changes the head carries; wait=s waits up to s
-        seconds for a running job), "rerun" (refine the head again now), "undo" (feature="refine_..." takes one change
-        out, no feature takes all of them out, as a new revision; expect_head guards it), "off" (no automatic
-        refinement for this design from now on; "on" turns it back on). Game assets (Beta) are not refined unless
-        asked: "on" or "rerun" for this design, or Settings › General › Refine game assets for all. Measures are computed
-        heuristics (form/refine/analyze.py); the checks are the kernel's."""
+    @mcp.tool(annotations=RW, structured_output=False)
+    async def refine_design(project: str, action: str = "status", names: list[str] | None = None, feature: str = "",
+                            style: str = "", wait: float = 0, expect_head: int | None = None,
+                            ctx: Context = None) -> list:
+        """Refine a design when you choose to: candidate refine changes, built and measured, that you pick from.
+        Nothing is added to a design unless you (or the person) apply it.
+        action:
+          "propose": try each refine operator alone on the head (fillet tiers, an edge break, a parting line, a
+            draft, a knurl or grip zone, a recessed panel, button pads, ribs; materials and contrast; for game assets
+            cage ops) and return the ones that pass every gate (it builds; the checks do not get worse; the faces of
+            fit, access, mechanism and interface features are unchanged; the walls hold; the brief's requirements do
+            not regress). Each proposal: its name, label, reason, the code it adds, the measured change (heuristic
+            deficits, volume, faces, size, thinnest wall, checks) and a picture with the change picked out; one sheet
+            of the head and every proposal is returned to look at. The head does not change. style: a style to work
+            in (neutral, clean_consumer, rugged_tool, scifi_hard_surface, stylised_fantasy, organic); default the
+            brief's own style line, else neutral (no house look).
+          "apply": names=[...] lands exactly those proposals as one new revision "Refined: N changes", each a named
+            refine feature (role="refine"); the proposals must be for the head as it is (else propose again). Several
+            are built and gated together before they land.
+          "undo": feature="refine_..." takes one refine change out, no feature takes all of them out, as a new
+            revision (expect_head guards it).
+          "status": the proposals for the head, the refine changes it carries, and whether automatic refinement is
+            on (wait=s waits for a running job).
+          "on" / "off": automatic refinement for this design: after every build a background job lands what it keeps
+            (stricter: features without a role are frozen too, no parts or paint are added). Off unless the person
+            or you turn it on. "rerun" is an older name for "propose".
+        Measures are computed heuristics (form/refine/analyze.py); the checks and the proof sheet are the kernel's."""
         st = studio()
         from .refine import engine, jobs
-        if action not in ("status", "rerun", "undo", "off", "on"):
-            raise ToolError("action is status, rerun, undo, off or on.")
+        if action == "rerun":
+            action = "propose"
+        if action not in ("status", "propose", "apply", "undo", "off", "on"):
+            raise ToolError("action is propose, apply, undo, status, on or off.")
         if action == "status":
             if wait and wait > 0:
-                return await _run(jobs.wait, st, project, min(float(wait), 300.0))
-            return await _run(jobs.status, st, project)
-        if action == "rerun":
-            jid = await _run(jobs.start, st, project, "on")
-            act(project, "refine", "Refining again" if jid else "Refinement is off for this design", ctx)
-            return {**(await _run(jobs.status, st, project)), "job": jid}
+                return [json.dumps(await _run(jobs.wait, st, project, min(float(wait), 300.0)), indent=1, default=str)]
+            return [json.dumps(await _run(jobs.status, st, project), indent=1, default=str)]
+        if action == "propose":
+            act(project, "refine", "Proposing refinements", ctx)
+            r = await _run(jobs.propose_now, st, project, style or None)
+            pics = [x["render"] for x in r.get("proposals") or [] if x.get("render")]
+            n = len(r.get("proposals") or [])
+            act(project, "refine", f"{n} refinement proposal{'s' if n != 1 else ''}" if n else
+                "No refinement to propose", ctx)
+            out = {k: v for k, v in r.items() if k != "proposals"}
+            out["proposals"] = engine.public_proposals(r)
+            out["next"] = ("Look at the sheet; apply the ones that serve the design: refine_design(project, "
+                           "action=\"apply\", names=[...]). Nothing changes until you do." if n else
+                           "Nothing passed every gate; the design stays as you wrote it.")
+            res: list = [json.dumps(out, indent=1, default=str)]
+            if pics:
+                def sheet():
+                    from pathlib import Path as _P
+                    files = [r["render_head"]] if r.get("render_head") else []
+                    pngs = [_P(f).read_bytes() for f in files + pics[:8]]
+                    f = st.dir(project) / "artifacts" / "refine" / f"r{int(r['rev']):02d}-proposals.png"
+                    f.write_bytes(pngs[0] if len(pngs) == 1 else rendering.contact_sheet(pngs))
+                    return f
+                try:
+                    res.append(Image(path=await _run(sheet)))
+                except Exception:                               # noqa: BLE001 - the per-proposal pictures stay
+                    pass
+            return res
+        if action == "apply":
+            jobs.cancel(project)
+            out = await _run(engine.apply_proposals, st, project, names or ([feature] if feature else []), expect_head,
+                             _origin(ctx))
+            q = out.pop("project")
+            act(project, "commit", f"r{q['head']:02d}: {out['note']}", ctx)
+            out["changes"] = await _run(engine.changes, st, q)
+            return await _with_views(st, project, out)
         if action == "undo":
             jobs.cancel(project)
             p = await _run(engine.undo, st, project, feature or None, expect_head)
             act(project, "commit", f"r{p['head']:02d}: undid refinement" + (f" ({feature})" if feature else ""), ctx)
-            return {"head": p["head"], "changes": await _run(engine.changes, st, p)}
+            return [json.dumps({"head": p["head"], "changes": await _run(engine.changes, st, p)}, indent=1,
+                               default=str)]
         await _run(jobs.set_project, st, project, "off" if action == "off" else "on")
         if action == "off":
             jobs.cancel(project)
-        return await _run(jobs.status, st, project)
+        return [json.dumps(await _run(jobs.status, st, project), indent=1, default=str)]
 
     @mcp.tool(annotations=RO)
     async def get_design_source(project: str, rev: int | None = None, feature: str = "", canonical: bool = True) -> dict:

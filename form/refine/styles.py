@@ -1,11 +1,14 @@
 """Refinement styles: how much each operator is wanted, with which parameters, and which deficits weigh more.
 
-    styles.detect("a rugged field tool with knurled grips")        # "rugged_tool"
+    styles.detect("a rugged field tool with knurled grips")        # "rugged_tool"; None when no style is named
     styles.weight("rugged_tool", "knurl_zone")                     # 1.6
     styles.params("rugged_tool", op)                               # op.params with the style's overrides
 
-A style is chosen from the brief's words, then from the product class (form/product_classes.detect), and falls back
-to clean consumer. Weights multiply an operator's priority (1.0 when a style does not name it; 0 turns it off).
+A style is used only when someone sets one: the agent (refine_design style=...) or the brief's own style line
+(design_brief style=...), read with detect(). Nothing is inferred from a design's name or product class, and there is
+no house look: without a style the engine uses "neutral" (every weight 1.0, the operators' own parameters, the
+analysis' own deficit weights). Weights multiply an operator's priority (1.0 when a style does not name it; 0 turns
+it off).
 Operator names are the ones the operator modules use (form/refine/ops_cad.py, ops_cage.py, ops_material.py); a name
 no module defines is simply never ranked.
 """
@@ -13,9 +16,16 @@ from __future__ import annotations
 
 import re
 
-DEFAULT = "clean_consumer"
+DEFAULT = "neutral"
 
 STYLES = {
+    "neutral": {
+        "label": "Neutral (no style set)",
+        "keywords": [],
+        "weights": {},
+        "params": {},
+        "deficits": {},
+    },
     "clean_consumer": {
         "label": "Clean consumer",
         "keywords": ["consumer", "clean", "minimal", "sleek", "modern", "appliance", "gadget", "device", "remote",
@@ -77,33 +87,24 @@ STYLES = {
     },
 }
 
-# product classes (form/product_classes.CLASSES) that settle a style when the brief's words do not
-CLASS_STYLE = {"mouse": "clean_consumer", "bottle": "clean_consumer", "helmet_fullface": "scifi_hard_surface",
-               "helmet_open": "rugged_tool"}
-
-
 def _words(text: str) -> str:
     return " " + " ".join(re.sub(r"[^a-z0-9\- ]+", " ", (text or "").lower()).split()) + " "
 
 
-def detect(brief: str = "", product_class: str | None = None) -> str:
-    """The style a brief asks for: the most keyword hits (longer keywords count more; ties go to the order of
-    STYLES), then the product class's style, then clean consumer."""
-    low = _words(brief)
+def detect(text: str = "") -> str | None:
+    """The style a style line names (the agent's or the brief's own style=, never a design's name): a style id
+    itself ("rugged_tool", "rugged tool"), else the most keyword hits (longer keywords count more; ties go to the
+    order of STYLES). None when it names none: the engine then uses no style ("neutral")."""
+    low = _words(text)
+    for sid in STYLES:
+        if sid != DEFAULT and (f" {sid} " in low or f" {sid.replace('_', ' ')} " in low):
+            return sid
     best, score = None, 0.0
     for sid, s in STYLES.items():
         sc = sum(len(k) for k in s["keywords"] if f" {k} " in low)
         if sc > score:
             best, score = sid, sc
-    if best:
-        return best
-    if product_class is None and brief:
-        try:
-            from ..product_classes import detect as detect_class
-            product_class = detect_class(brief)
-        except Exception:                                       # noqa: BLE001 - classes are a hint, never required
-            product_class = None
-    return CLASS_STYLE.get(product_class or "", DEFAULT)
+    return best
 
 
 def get(style: str | None) -> dict:
