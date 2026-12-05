@@ -139,15 +139,10 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `531f5b289` (2026-12-03). 2 merged, 0 superseded, 4 to read by hand, 1 with a separate history.
+Base `origin/dev` at `360520a` (2026-12-04). 1 merged, 0 superseded, 1 to read by hand, 0 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `ci-assets` | separate | `d99a9a0f4` 2026-12-03 `Interface baselines from dev c1f5ead5f8` | its own history (47 commits, no common ancestor with the base): not meant to merge |
-| `cla-signatures` | ahead | `d9a496994` 2026-12-02 `CLA: start the signature record` | **1 commits not in the base (1 without a patch twin); would change `signatures/cla.json`; 0 of 3 added lines stand in the base** |
-| `dependabot/npm_and_yarn/services/telemetry/dev/telemetry-a78d182e95` | conflicts | `abeea529d` 2026-12-03 `Dependencies: Bump vitest in /services/telemetry in the telemetry g...` | **77 commits not in the base (0 without a patch twin); would conflict in `docs/STATUS.md`, `tests/test_discord_redesign.py`; 16520 of 16524 added lines stand in the base** |
-| `dev` | merged | `531f5b289` 2026-12-03 `Dependencies: vitest 5.1.0 to 5.1.1 in services/telemetry (from Dep...` | merged into dev at `531f5b289` on 2026-12-03 |
-| `fix-partdesign-placement` | conflicts | `cd3a5ce74` 2026-12-02 `FreeCAD export's face check allows 10 micrometres and reports the t...` | **65 commits not in the base (3 without a patch twin); would conflict in `CHANGELOG.md`, `docs/STATUS.md`, `docs/plans/2026-12-01-launch-1.0.md`, `form/bench/cadbench.py`, `form/partdesign.py`, `form/partdesign_fc.py` and 5 more; 14870 of 15279 added lines stand in the base** |
-| `launch-fix-nightly` | conflicts | `af3f40120` 2026-12-02 `Journeys: reenter counts from the press; workspace_freed measures o...` | **64 commits not in the base (0 without a patch twin); would conflict in `docs/STATUS.md`, `docs/plans/2026-12-01-launch-1.0.md`, `tests/test_discord_redesign.py`; 14929 of 14944 added lines stand in the base** |
-| `main` | merged | `531f5b289` 2026-12-03 `Dependencies: vitest 5.1.0 to 5.1.1 in services/telemetry (from Dep...` | merged into dev at `531f5b289` on 2026-12-03 |
+| `dev` | merged | `360520a` 2026-12-04 `Merge wp-makers-scoring: design-first makers, eject for recipes, ne...` | merged into dev at `360520a` on 2026-12-04 |
+| `main` | ahead | `968dc20` 2026-12-04 `Live: surface manifest for 1.1.0` | **1 commits not in the base (1 without a patch twin); would change `live/surfaces/1.1.0.json`; 0 of 1629 added lines stand in the base** |
 <!-- branches:end -->
