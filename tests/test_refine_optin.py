@@ -18,6 +18,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))          # imports test_refine_engine, its sibling
 os.environ.setdefault("FORM_SKIP_UI", "1")
 TMP = tempfile.mkdtemp(prefix="form-refine-optin-")
 atexit.register(shutil.rmtree, TMP, True)
