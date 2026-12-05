@@ -147,6 +147,27 @@ def trim_heap() -> str:
     return ""
 
 
+class _MallocStats(ctypes.Structure):
+    """malloc_statistics_t (<malloc/malloc.h>). Declared once: a structure declared per call is a new ctypes type each
+    time, kept for good."""
+    _fields_ = [("blocks_in_use", ctypes.c_uint), ("size_in_use", ctypes.c_size_t),
+                ("max_size_in_use", ctypes.c_size_t), ("size_allocated", ctypes.c_size_t)]
+
+
+def _mac_malloc_report() -> dict:
+    """macOS: the malloc zones' bytes in use and allocated from the system, in MB ({} when it cannot be read)."""
+    try:
+        libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+        libc.malloc_zone_statistics.argtypes = [ctypes.c_void_p, ctypes.POINTER(_MallocStats)]
+        libc.malloc_zone_statistics.restype = None
+        st = _MallocStats()
+        libc.malloc_zone_statistics(None, ctypes.byref(st))          # NULL: every zone of the process, summed
+        mb = 1024.0 * 1024.0
+        return {"allocated_mb": round(st.size_in_use / mb, 1), "committed_mb": round(st.size_allocated / mb, 1)}
+    except (OSError, AttributeError):
+        return {}
+
+
 def _win_heaps() -> list:
     """Windows: the handles of every heap in this process (the C runtime's, Qt's and the graphics driver's own)."""
     k32 = _kernel32()
@@ -198,7 +219,13 @@ def heap_report() -> dict:
     growing with allocated level is the heaps keeping freed pages, neither growing while private bytes do is memory
     taken outside the heaps (the graphics driver, the JavaScript engine's own pages). committed_other_mb is what the
     heaps trim_heap does not compact keep (neither the process heap nor low-fragmentation ones); optimized counts
-    the HeapOptimizeResources calls that took."""
+    the HeapOptimizeResources calls that took.
+
+    macOS: the same two numbers from the malloc zones (malloc_zone_statistics over every zone): allocated_mb, the bytes
+    in use; committed_mb, what the zones hold from the system. Resident memory there also moves with what the zones
+    keep after a free and with the pages the system has not taken back yet."""
+    if sys.platform == "darwin":
+        return _mac_malloc_report()
     if sys.platform != "win32":
         return {}
     try:

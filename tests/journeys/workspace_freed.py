@@ -10,7 +10,9 @@ After each return to Home, once Home is in front and the old workspace has been 
   qmlfree.py) are as many as after the second cycle: none is left behind;
 - the process's resident memory grows at most GROW_MB a cycle after the first two (caches, shaders, fonts and the
   kernel's first answers are made in those), by the median of the slopes between every two of cycles 3 to CYCLES
-  (steady_slope: a one-time step does not count as growth, a leak does).
+  (steady_slope: a one-time step does not count as growth, a leak does). On Linux; macOS and Windows are judged on
+  the allocators' bytes in use and the objects, with room for what the allocators keep (MAC_RESIDENT_MB,
+  WIN_PRIVATE_MB, below).
 
 The design is opened and left with run_js_queued, from the event loop as a click is handled: run from the journey's
 own frame (run_js), everything Qt deletes later because of it stays alive until the journey ends, which once read as
@@ -72,6 +74,14 @@ GROW_MB = 2.0
 WIN_INUSE_MB = 0.5           # heaps' bytes in use, MB a cycle
 WIN_PRIVATE_MB = 3.0         # private bytes, MB a cycle: the retained commit (12-04 CI: +2.07 and +2.49 with in use level)
 WIN_PY_OBJECTS = 50          # Python objects a cycle (bounded caches filling: a few)
+# macOS: judged as Windows, on what a leak moves (the malloc zones' bytes in use, the Python objects, the QObjects) at
+# the tight limits, and on resident memory at MAC_RESIDENT_MB. 12-05, macOS arm64 runners (ghost window, 2 to 2.8 times
+# slower): resident memory +2.93, +3.31 (morning) and +4.09, +4.12 MB a cycle (evening) with the QObjects level (7659
+# every cycle), the Python objects +6 a cycle (the bounded caches as on Windows), no workspace or Home left alive and
+# no QObject class grown; on this Mac the same build read +0.24 to +0.26 MB a cycle resident, the zones' bytes in use
+# +0.02 MB a cycle (285.3 to 285.5 MB) and what the zones hold +0.5. What moves on the runner is what the zones and the
+# system keep resident, not what anything holds.
+MAC_RESIDENT_MB = 6.0
 
 
 class _Counters(ctypes.Structure):
@@ -139,6 +149,8 @@ def probe(ui) -> dict:
     gc.collect()
     out = {"py_blocks": sys.getallocatedblocks(), "py_objects": len(gc.get_objects()),
            "qobjects": sum(1 for _ in qobjects(ui)) - 1}
+    if sys.platform == "darwin":
+        out.update(qmlfree.heap_report())          # the malloc zones' bytes in use and from the system
     if sys.platform == "win32":
         out.update(qmlfree.heap_report())
         try:
@@ -287,7 +299,8 @@ def run(ui):
     after = [r[7] if win else r[1] for r in rows[2:]]
     per = steady_slope(after)
     lines.append(f"growth of {judged} after the first two cycles: {per:+.2f} MB a cycle, median of pairwise slopes over "
-                 f"{len(after)} cycles (least squares {slope(after):+.2f}; {after[0]} to {after[-1]} MB; at most {GROW_MB})")
+                 f"{len(after)} cycles (least squares {slope(after):+.2f}; {after[0]} to {after[-1]} MB; at most "
+                 f"{WIN_PRIVATE_MB if win else MAC_RESIDENT_MB if sys.platform == 'darwin' else GROW_MB})")
     if win:
         ws = [r[1] for r in rows[2:]]
         lines.append(f"working set (reported, not judged): {steady_slope(ws):+.2f} MB a cycle (least squares {slope(ws):+.2f}; "
@@ -310,16 +323,17 @@ def run(ui):
     ui.check(len({r[2] for r in rows}) == 1, f"the item tree on Home is the same size every time: {[r[2] for r in rows]}")
     ui.check(len({r[6] for r in rows[1:]}) == 1, f"no Python object QML made is left behind: {[r[6] for r in rows]}")
     if os.environ.get("FORM_FREED_LAX") != "1":
-        if win:
+        if win or sys.platform == "darwin":
             def per_cycle(key):
                 vals = [p[key] for p in probes[2:] if key in p]
                 return steady_slope(vals) if len(vals) >= 2 else None
             inuse, objs, qobjs = per_cycle("allocated_mb"), per_cycle("py_objects"), per_cycle("qobjects")
-            ui.check(inuse is not None, "the heaps' bytes in use are read on Windows")
+            ui.check(inuse is not None, "the heaps' bytes in use are read")
             ui.check(inuse <= WIN_INUSE_MB, f"the heaps' bytes in use grow {inuse:.2f} MB a cycle (at most {WIN_INUSE_MB})")
             ui.check(objs is None or objs <= WIN_PY_OBJECTS, f"Python objects grow {objs} a cycle (at most {WIN_PY_OBJECTS})")
             ui.check(qobjs is None or qobjs <= 2, f"QObjects grow {qobjs} a cycle (at most 2)")
-            ui.check(per <= WIN_PRIVATE_MB, f"{judged} grow {per:.2f} MB a cycle after the first two (at most {WIN_PRIVATE_MB})")
+            cap = WIN_PRIVATE_MB if win else MAC_RESIDENT_MB
+            ui.check(per <= cap, f"{judged} grow {per:.2f} MB a cycle after the first two (at most {cap})")
         else:
             ui.check(per <= GROW_MB, f"{judged} grow {per:.2f} MB a cycle after the first two (at most {GROW_MB})")
     opening_ends(ui, c["id"])
