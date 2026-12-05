@@ -7,13 +7,23 @@ SFM and chip load come from form/cam/feeds.toml, where every row quotes the line
 low end of the source's SFM range. The chip load for a diameter between two the source lists is interpolated
 linearly between them; outside the listed diameters it is not extended and the value is `assumed`.
 
+Drills have rows of their own: one SFM per material and the feed per revolution by drill diameter
+
+    RPM  = 3.82 × SFM / D[in]          (an HSS drill at half the SFM, as the source says)
+    feed = RPM × feed per rev [in/rev] (× 25.4 for mm/min); the plunge of a drill is its feed
+
+Chamfer mills run at their effective diameter, (major + minor) / 2 of the cone (Harvey Tool's chamfer cutter
+sheets): from the chamfer rows where the material has one, else as an end mill of that diameter from the end mill
+rows (the same source's general rule).
+
 Every number carries where it came from:
 
     sourced     read from the table (the source is named)
     computed    arithmetic on sourced numbers (RPM from SFM, the feed from the chip load, chip thinning)
     specified   the person gave it
-    assumed     a rule of thumb nobody published here or the person did not confirm (plunge feeds, drills,
-                chamfer mills, a material with no row, a spindle limit that was not stated)
+    assumed     a rule of thumb nobody published here or the person did not confirm (plunge feeds of end mills, a
+                drill or chamfer mill in a material with no row for it, a material with no row, a spindle limit
+                that was not stated)
 
 A program with an assumed speed or feed is planned and simulated like any other, and cannot be released.
 """
@@ -24,7 +34,7 @@ import tomllib
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = 1
+VERSION = 2                 # 2: drills and chamfer mills from their own sourced rows
 SFM_FACTOR = 3.82
 
 
@@ -60,10 +70,28 @@ def materials() -> list:
     return [{"id": m["id"], "label": m["label"], "sfm": m["sfm"], "source": m["source"]} for m in table()["materials"]]
 
 
-def chipload_in(m: dict, d_mm: float) -> tuple[float | None, str]:
-    """The chip load (in/tooth) for a diameter: (value, how). Linear between the source's diameters."""
-    rows = sorted((float(k), v) for k, v in m["chipload_in"].items())
+def drill_row(material_id: str | None) -> dict | None:
+    """The drill row for a material id, or None when no source here covers drilling it."""
+    return next((r for r in table().get("drills", []) if r["material"] == material_id), None)
+
+
+def chamfer_row(material_id: str | None) -> dict | None:
+    return next((r for r in table().get("chamfers", []) if r["material"] == material_id), None)
+
+
+def effective_d(tool) -> float:
+    """A chamfer mill's effective diameter (mm): (major + minor) / 2 of its cone."""
+    return (tool.d + (tool.tip_d or 0.0)) / 2.0
+
+
+def chipload_in(m: dict, d_mm: float, key: str = "chipload_in", open_top: bool = False) -> tuple[float | None, str]:
+    """The chip load (in/tooth) for a diameter: (value, how). Linear between the source's diameters. key: the row's
+    column table (ipr_in for a drill's feed per revolution); open_top: the last column holds for every larger
+    diameter (the source's “3/4"+”)."""
+    rows = sorted((float(k), v) for k, v in m[key].items())
     d = d_mm / 25.4
+    if open_top and d >= rows[-1][0] - 1e-9:
+        return rows[-1][1], f"the source's {rows[-1][0]:g} in and over column"
     if d < rows[0][0] - 1e-9 or d > rows[-1][0] + 1e-9:
         return None, f"the source lists {rows[0][0]:g} to {rows[-1][0]:g} in; Ø{d_mm:g} mm is outside it"
     for (d0, c0), (d1, c1) in zip(rows, rows[1:]):
@@ -126,6 +154,53 @@ def for_op(tool, material_name: str | None, machine: dict, given: dict | None = 
     prov, assumed, calc, src = {}, [], [], None
     rpm = feed = cl_mm = sfm = None
     end_mill = tool.kind in ("flat", "ball", "bull")
+    ipr_mm = None
+    drow = drill_row(m["id"]) if m and tool.kind == "drill" else None
+    crow = chamfer_row(m["id"]) if m and tool.kind == "chamfer" else None
+    if drow:
+        src = table()["sources"][drow["source"]]
+        sfm = float(drow["sfm"])
+        if str(getattr(tool, "material", "carbide")).lower() in ("hss", "cobalt", "hss-co"):
+            sfm *= 0.5
+            calc.append(f"{drow['sfm']:g} SFM halved for an HSS drill (the source's rule) = {sfm:g} SFM")
+        rpm = SFM_FACTOR * sfm / (tool.d / 25.4)
+        calc.append(f"RPM = 3.82 × {sfm:g} SFM / {tool.d / 25.4:.4f} in = {rpm:.0f}")
+        prov["rpm"] = "computed"
+        if max_rpm and rpm > max_rpm:
+            calc.append(f"limited to the machine's {max_rpm:.0f} RPM")
+            rpm = max_rpm
+        ipr, how = chipload_in(drow, tool.d, "ipr_in", open_top=True)
+        if ipr is not None:
+            feed = rpm * ipr * 25.4
+            ipr_mm = ipr * 25.4
+            calc.append(f"feed per rev {ipr:g} in/rev ({how})")
+            calc.append(f"feed = {rpm:.0f} × {ipr:g} in/rev = {feed / 25.4:.2f} in/min = {feed:.0f} mm/min")
+            prov["feed"] = "computed"
+        else:
+            assumed.append(f"feed: {how}")
+    elif tool.kind == "chamfer" and m:
+        de = effective_d(tool)
+        row, key, label = (crow, "chipload_in", "chamfer") if crow else (m, "chipload_in", "end mill")
+        src = table()["sources"][crow["source"] if crow else "harvey_effective"]
+        sfm = float(crow["sfm"] if crow else m["sfm"][0])
+        rpm = SFM_FACTOR * sfm / (de / 25.4)
+        calc.append(f"effective diameter = (Ø{tool.d:g} + Ø{tool.tip_d or 0:g}) / 2 = {de:g} mm")
+        calc.append(f"RPM = 3.82 × {sfm:g} SFM / {de / 25.4:.4f} in = {rpm:.0f}")
+        prov["rpm"] = "computed"
+        if max_rpm and rpm > max_rpm:
+            calc.append(f"limited to the machine's {max_rpm:.0f} RPM")
+            rpm = max_rpm
+        cl, how = chipload_in(row, de, key)
+        if cl is not None:
+            feed = rpm * cl * tool.flutes * 25.4
+            cl_mm = cl * 25.4
+            calc.append(f"{label} chip load {cl:g} in/tooth ({how})")
+            calc.append(f"feed = {rpm:.0f} × {cl:g} × {tool.flutes} flutes = {feed / 25.4:.2f} in/min = {feed:.0f} mm/min")
+            prov["feed"] = "computed"
+            if not crow:
+                calc.append("the end mill row at the effective diameter (" + source_text(table()["sources"][m["source"]]) + ")")
+        else:
+            assumed.append(f"feed: {how} (effective diameter)")
     if m and end_mill:
         src = table()["sources"][m["source"]]
         sfm = float(m["sfm"][0])
@@ -175,11 +250,12 @@ def for_op(tool, material_name: str | None, machine: dict, given: dict | None = 
                                        f"no source here covers the material “{material_name or 'not stated'}”"))
     if "plunge" in given:
         plunge, prov["plunge"] = float(given["plunge"]), "specified"
+    elif tool.kind == "drill":
+        plunge, prov["plunge"] = feed, prov["feed"]
     else:
-        plunge = feed if tool.kind == "drill" else feed / 3.0
-        prov["plunge"] = "assumed" if tool.kind != "drill" else prov["feed"]
-        if tool.kind != "drill":
-            assumed.append("plunge: a third of the feed, a rule of thumb with no source here")
+        plunge = feed / 3.0
+        prov["plunge"] = "assumed"
+        assumed.append("plunge: a third of the feed, a rule of thumb with no source here")
     mf = float(machine.get("max_feed") or 0)
     if mf:
         if feed > mf:
@@ -187,6 +263,7 @@ def for_op(tool, material_name: str | None, machine: dict, given: dict | None = 
         feed, plunge = min(feed, mf), min(plunge, mf)
     return {"rpm": round(rpm), "feed": round(feed, 1), "plunge": round(plunge, 1),
             "chipload_mm": round(cl_mm, 5) if cl_mm else None, "sfm": sfm, "provenance": prov,
+            **({"feed_per_rev_mm": round(ipr_mm, 5)} if ipr_mm else {}),
             "source": source_text(src) if src else None, "material": m["id"] if m else None,
             "calc": "; ".join(calc), "assumed": assumed,
             **({"material_feed": round(computed_feed, 1)} if computed_feed else {})}

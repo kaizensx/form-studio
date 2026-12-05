@@ -108,6 +108,44 @@ class BriefFixtures(unittest.TestCase):
         self.assertEqual(found, [])
         self.assertEqual(missing, [])
 
+    def test_holes_on_a_rectangle_are_a_requirement_and_are_measured(self):
+        """"four M5 counterbored through holes on a 100 x 60 mm pattern" (h2h 11_cnc) was not on the proof sheet: no
+        kind said holes on a rectangle, and a row 100 mm apart stood in for it. It is read and measured now."""
+        prompt = ("Design a CNC-machined aluminium 6061 mounting plate, 120 x 80 x 10 mm, with a 60 x 40 mm pocket 5 mm "
+                  "deep in the middle (corner radii that suit a 6 mm end mill), four M5 counterbored through holes on a "
+                  "100 x 60 mm pattern, and a 1 mm chamfer around the top edge.")
+        found, _ = contract.parse_text(prompt)
+        rect = [a for a in found if a["kind"] == "hole_rect"]
+        self.assertEqual(len(rect), 1, found)
+        self.assertEqual((rect[0]["count"], rect[0]["a"], rect[0]["b"], rect[0].get("hole_d")), (4, 100.0, 60.0, None))
+        self.assertFalse([a for a in found if a["kind"] == "pattern"])
+        for t, d in (("4 x Ø5.5 holes on a 100 x 60 mm rectangle", 5.5), ("4 holes Ø5.5 spaced 100 x 60 mm", 5.5),
+                     ("four M5 clearance holes on a 100 x 60 mm rectangular pattern", None)):
+            (a,) = [x for x in contract.parse_text(t)[0] if x["kind"] == "hole_rect"]
+            self.assertEqual(a.get("hole_d"), d, t)
+        c = contract.compile_brief({"goal": prompt})
+        self.assertTrue(c["audit"]["ok"], c["audit"])
+        bad = contract.compile_brief({"goal": "a plate 120 x 80 x 10 mm with four M5 holes on a 200 x 60 mm pattern"})
+        self.assertTrue(bad["audit"]["impossible"])                    # the rectangle does not fit on the part
+        with self.assertRaises(contract.ContractError):
+            contract.normalise({"kind": "hole_rect", "count": 3, "a": 10, "b": 10})
+        # measured on the solid: the four holes at the corners, either way round; another rectangle is a FAIL
+        from build123d import Align, Box, Cylinder, Pos
+        from form import proving
+        bot = (Align.CENTER, Align.CENTER, Align.MIN)
+        b = Box(120, 80, 10, align=bot)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                b = b - Pos(sx * 50, sy * 30, -1) * Cylinder(2.75, 12, align=bot)
+                b = b - Pos(sx * 50, sy * 30, 4.5) * Cylinder(5, 6.5, align=bot)
+        f = proving.Facts(b)
+        ok = proving.check(rect[0], f)
+        self.assertEqual(ok["status"], "PASS", ok)
+        self.assertEqual(ok["measured"]["sides"], [100.0, 60.0])
+        self.assertEqual(proving.check(contract.normalise(contract.hole_rect(4, 60, 100, 5.5)), f)["status"], "PASS")
+        self.assertEqual(proving.check(contract.normalise(contract.hole_rect(4, 100, 50)), f)["status"], "FAIL")
+        self.assertEqual(proving.check(contract.normalise(contract.hole_rect(6, 100, 60)), f)["status"], "FAIL")
+
 
 if __name__ == "__main__":
     unittest.main()

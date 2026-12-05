@@ -32,6 +32,11 @@ The process shapes the part from the first feature. Rules per process, the calls
    `cam_post(machine=...)`, which simulates the posted file: gouge, leftover, collisions, cycle time. Read the
    plan's `unreached` (features no setup reaches, with `proposed_setups`) and add those setups; leftover and
    unreached features fail the verdict. Every option key is strict: a misspelt one is refused, never dropped.
+   Say how the part is held, from the plan's `workholding` and each setup's `workholding.text`: on a machining
+   centre the default turns the part over and faces its underside to thickness (two setups, no tabs, nothing cut
+   below the blank); one setup with tabs only when asked (`workholding="one"`) or when the part cannot be held
+   turned over, and then name the plate or spoilboard under it and how deep the cuts go into it. Quote the
+   machine the cycle time used (`machine_assumed` when none was named).
 7. **Cost when asked:** `cost_compare(project, quantities=[1, 10, 100, 1000])` says which process is cheapest at
    each quantity and where they cross; every rate is sourced, the person's or assumed.
 

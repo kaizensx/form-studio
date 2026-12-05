@@ -17,7 +17,8 @@ wording the parser reads, the audit and a worked example: `references/brief.md`,
    goal: every number the parser reads becomes an assertion.
 2. **Read back `contract.assertions`.** A requirement that is not echoed there is not checked. Add it as
    `assertions=[{"kind": ..., ...}]` (bbox, volume, part_count, face_count, hole_count, cylinder, bolt_circle,
-   pattern, min_wall, thread), each with `tol` when 0.1 mm is not what you mean.
+   pattern for a row, hole_rect for holes on a rectangle, min_wall, thread), each with `tol` when 0.1 mm is not what
+   you mean. Never stand one kind in for another: a 100 x 60 mm hole pattern is a hole_rect, not a row 100 mm apart.
 3. **Settle the audit before any code.** `contract.audit.ask` goes to the person once, with `ask_user()`. A brief
    with conflicting or impossible numbers is refused by `plan_design()` and `create_design()` until it is written
    again. `ok: true` means the arithmetic it knows found nothing, not that the brief is sound.

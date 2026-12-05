@@ -318,6 +318,44 @@ def _bolt_circle(holes: list, count: int, circle_d: float, tol: float):
     return best[0], best[1]
 
 
+def _hole_rect(holes: list, a: float, b: float, tol: float):
+    """The best rectangle of a x b (either way round) among holes of one direction: (corners found, [sides
+    measured], the holes on it or inside it, the diameter of its corners), corners 4 when it is all there."""
+    best = (0, None, 0, None)
+    dirs: dict = {}
+    for h in holes:
+        dirs.setdefault(tuple(round(c, 3) for c in h["dir"]), []).append(h)
+    for d, hs in dirs.items():
+        u, v = _plane_basis(d)
+        pts = [(_dot(h["at"], u), _dot(h["at"], v), h["d"]) for h in hs]
+        n = min(len(pts), 40)
+        for i in range(n):
+            for j in range(n):
+                if i == j:
+                    continue
+                p, q = pts[i], pts[j]
+                e1 = (q[0] - p[0], q[1] - p[1])
+                L1 = math.hypot(*e1)
+                for s1, s2 in ((a, b), (b, a)):
+                    if abs(L1 - s1) > tol:
+                        continue
+                    nrm = (-e1[1] / L1, e1[0] / L1)
+                    for sg in (1, -1):
+                        r = (q[0] + sg * nrm[0] * s2, q[1] + sg * nrm[1] * s2)
+                        t = (p[0] + sg * nrm[0] * s2, p[1] + sg * nrm[1] * s2)
+                        got = [x for x in (r, t) if any(math.hypot(x[0] - w[0], x[1] - w[1]) <= tol for w in pts)]
+                        k = 2 + len(got)
+                        if k < best[0]:
+                            continue
+                        # the holes on the rectangle or inside it, by their coordinates along its two sides
+                        e2 = (sg * nrm[0], sg * nrm[1])
+                        inside = sum(1 for w in pts if -tol <= (w[0] - p[0]) * e1[0] / L1 + (w[1] - p[1]) * e1[1] / L1 <= L1 + tol
+                                     and -tol <= (w[0] - p[0]) * e2[0] + (w[1] - p[1]) * e2[1] <= s2 + tol)
+                        if (k, inside) > (best[0], best[2]):
+                            best = (k, [round(L1, 4), round(s2, 4)], inside, p[2])
+    return best
+
+
 def _thread_faces(facts: Facts, major: float) -> int:
     """Helical faces whose extent across some axis is the major diameter (within THREAD_BAND): a count, 0 for none."""
     n = 0
@@ -488,6 +526,25 @@ def check(a: dict, facts: Facts, model: dict | None = None) -> dict:
             return _row(ok, {"holes": n, "circle_d": round(d, 4) if d else None},
                         f"{n} x Ø{_fmt(a['hole_d'])} on Ø{_fmt(d) if d else '?'}",
                         why=f"wanted {a['count']} on Ø{_fmt(a['circle_d'])}")
+        if k == "hole_rect":
+            want_d = a.get("hole_d")
+            hs = [h for h in facts.holes if want_d is None or abs(h["d"] - want_d) <= tol]
+            if want_d is None and hs:                       # any one diameter: the one the best rectangle has
+                groups: dict = {}
+                for h in hs:
+                    groups.setdefault(round(h["d"], 2), []).append(h)
+                cands = [(_hole_rect(g, a["a"], a["b"], tol), dd) for dd, g in groups.items()]
+                (n, sides, inside, _hd), dd = max(cands, key=lambda c: (c[0][0], c[0][2] == a["count"], c[0][2]))
+            else:
+                n, sides, inside, _hd = _hole_rect(hs, a["a"], a["b"], tol)
+                dd = want_d
+            ok = n == 4 and inside == a["count"]
+            what = f"Ø{_fmt(dd)}" if dd else "holes"
+            return _row(ok, {"corners": n, "holes": inside, "sides": sides},
+                        (f"{inside} x {what} on a {_fmt(sides[0])} x {_fmt(sides[1])} mm rectangle" if n == 4 else
+                         f"{n} of 4 corners of a {_fmt(a['a'])} x {_fmt(a['b'])} mm rectangle")
+                        + ("" if facts.holes else " (no round hole)"),
+                        why=f"wanted {a['count']} on {_fmt(a['a'])} x {_fmt(a['b'])}")
         if k == "pattern":
             hs = [h for h in facts.holes if abs(h["d"] - a["hole_d"]) <= tol]
             best = 0

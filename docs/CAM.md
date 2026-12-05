@@ -38,7 +38,8 @@ Without `ops`, the plan takes what the part's shape calls for with the tools giv
 above the part, drilling for holes with a drill of their size, boring for holes a cutter fits, adaptive clearing,
 finishing with every flat tool (largest first), parallel finishing with a ball when the part has sloped or curved
 faces (and waterline where they are steeper than 56°), the chamfer when the design has chamfers a chamfer mill
-given fits or `chamfer` gives a width, the outline with tabs when the stock is larger than the part. Coolant
+given fits or `chamfer` gives a width, the outline when the stock is larger than the part (into the skin with no
+tabs when the part is turned over, through with tabs in a single setup; see Workholding). Coolant
 (`coolant`: auto, flood, mist, off) is flood (M8, M9 at each tool change and at the end) for aluminium, steels,
 stainless, titanium and copper, and none for plastics, wood, brass and cast iron, unless given. What cannot be done with the tools given is said in the plan's notes
 and shows up as leftover in the simulation: a hole with no drill of its size, a curved face with no ball.
@@ -54,12 +55,34 @@ nobody gave is **assumed**, and so is every tool of the built-in starting set. G
 ### Setups
 
 A setup is a tool direction: `+Z` unless stated, any of `+Z −Z +X −X +Y −Y`, or a vector. `setups: "auto"` takes
-the setups from the manufacturability check's access analysis (`form/dfm`, the fewest that reach the surface with
-the largest flat tool given) and drops those with nothing to cut. Each setup has its own work zero (the stock's
+`+Z` when it reaches every feature, `+Z` and `−Z` when the underside has features of its own, and otherwise the
+setups from the manufacturability check's access analysis (`form/dfm`, the fewest that reach the surface with the
+largest flat tool given); setups with nothing to cut are dropped. Each setup has its own work zero (the stock's
 front-left corner or its centre, at the stock's top or underside), its own program and its own simulation.
 
 Each setup is planned and simulated from the blank as that side sees it. Of what an earlier setup removed, only
-holes drilled or bored through are carried into a later one. Workholding is not modelled.
+holes drilled or bored through are carried into a later one, and the turned-over setup below starts from the part
+with its skin.
+
+### Workholding
+
+`workholding` says how the part is held, and every setup says what holds it, where, and how deep the cuts go below
+the blank (`workholding.text`, on the setup sheet as "Holding").
+
+- **auto** (default). On a machining centre a part with straight sides of at least 4 mm is machined from the top,
+  then turned over and its underside faced to thickness: two setups, as a shop does it. The blank gets a skin
+  under the part (1 mm to face; a drill's point and overshoot with 0.5 mm spare; 4.3 mm when the outline is cut
+  round the part, so the vise holds 3 mm under the slot with 1 mm clear), the outline is cut 0.3 mm into that skin
+  with no tabs, and rings further out clear a margin wider than the cutter so nothing of the blank is left round
+  the part. Nothing is cut below the blank. The first setup is held by the blank's sides on parallels, the second
+  by the part's finished sides in soft jaws or with jaw pads, each with the depth the jaws may take. Leftover in
+  the first setup is measured down to the part's underside: the skin is the second setup's. A given blank
+  (`stock.size`) is split, at most 1 mm on top and the rest under the part; `stock.margin_bottom` sets the skin.
+  A router, a blank the part's own thickness and a part with no straight side to hold get one setup.
+- **one** (or **tabs**). One setup, the outline cut through on tabs, the part clamped onto a sacrificial plate
+  (a spoilboard on a router) when the cuts leave no side for a vise, with how deep the cuts go into it.
+
+The rules of thumb (3 mm of grip, 1 mm under the deepest cut over a jaw, 1 mm faced) are stated in the plan.
 
 ## Speeds and feeds
 
@@ -80,7 +103,13 @@ Every number says where it came from:
 |---|---|
 | sourced / computed | read from the table, or arithmetic on it (RPM from SFM, the feed, radial chip thinning `1/√(1 − (1 − 2·ae/D)²)` for adaptive clearing) |
 | specified | you gave it (`feeds: {tool_id: {rpm, feed, plunge}}` or per operation) |
-| assumed | no source here covers it: plunge feeds (a third of the feed), drills, chamfer mills, a material with no row (wood, sheet goods), a cutter under 1/8 in |
+| assumed | no source here covers it: plunge feeds of end mills (a third of the feed), a material with no row (wood, sheet goods), a drill or chamfer mill in a material with no row for it, a cutter under 1/8 in |
+
+Drills run at the SFM of a cited solid-carbide drill table (half of it for an HSS drill, as the table says) with the
+feed per revolution for their diameter, interpolated between the 1/16, 1/8, 1/4 and 1/2 in columns (the 3/4 in
+column holds above it); a drill's plunge is its feed. Chamfer mills run at their effective diameter, (major +
+minor) / 2 of the cone, from a cited chamfer cutter table where the material has a row (wrought and cast aluminium,
+brass), otherwise as an end mill of that diameter.
 
 A plan with anything assumed is planned and simulated like any other. It cannot be released.
 
@@ -105,9 +134,11 @@ change it).
   cutting move whose shank (above the flute length) or holder would pass through stock.
 - **Cycle time.** A trapezoidal speed profile per move under one acceleration for all axes, the speed through a
   corner from the junction deviation of Grbl's planner, with a backward and a forward pass. The limits (rapid rate,
-  acceleration, junction deviation, feed ceiling) are yours (`machine: {...}`) or defaults named as assumed.
-  Each tool change adds the machine's `tool_change_s` (10 s assumed, the tool-to-tool time of a machining centre's
-  changer; give your own in `machine`). Spindle run-up is not timed.
+  acceleration, junction deviation, feed ceiling) are yours (`machine: {...}`), a named machine's published ones
+  (`machine: {name: "haas-vf2"}`: rapids 25.4 m/min, feed to 16.5 m/min, 8100 rpm, 4.2 s tool to tool, its
+  travel), or, for a machining centre nobody named, that VF-2's, each named as assumed (`machine_assumed`); a router
+  nobody described takes a hobby router's 3 m/min. Each tool change adds the machine's `tool_change_s`.
+  Acceleration and junction deviation are not published: they stay assumed. Spindle run-up is not timed.
 
 The verdict is **fail** on a gouge, a rapid through stock, a shank or holder collision, a cut deeper below the
 stock than cutting through needs, a word the controller would not accept, or a file whose motion is not the
@@ -217,7 +248,8 @@ status of its cells).
 ## Limits
 
 - 3-axis only. A height field holds no undercut: what a setup cannot see from above is another setup's work.
-- Material removed by one setup is not carried into the next, except holes drilled or bored through.
+- Material removed by one setup is not carried into the next, except holes drilled or bored through and, for a
+  part turned over, everything above its underside. Soft jaws, clamps and fixtures are named, not modelled.
 - Adaptive clearing is steered on the plan's grid; it keeps its allowance plus three quarters of a cell from the
   part, and its first move out of an entry cuts a full slot.
 - A sharp inside corner of a finishing boundary is cut short by under a cell, so slightly more than the cutter's

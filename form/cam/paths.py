@@ -32,7 +32,7 @@ import numpy as np
 
 from . import dropcutter, motion, sim
 
-VERSION = 1
+VERSION = 2              # 2: the skin under a part turned over later; rings clear the blank round it
 RAMP_DEG = 3.0            # helix and ramp angle (a rule of thumb; stated in every plan as assumed)
 SAFE_GAP = 1.0            # mm above standing stock where a rapid approach ends and the feed begins
 
@@ -51,12 +51,16 @@ def _count(mask: np.ndarray, disc: np.ndarray) -> np.ndarray:
 
 class Job:
     def __init__(self, tris, stock_box, cell: float, pad: float, holes: list | None = None, clearance: float = 5.0,
-                 cutout: bool = False, through: float = 0.3, precut: list | None = None):
+                 cutout: bool = False, through: float = 0.3, precut: list | None = None, skin: float = 0.0):
+        # stock_box's z bottom is the part's underside (what "through" means to every operation); skin: how much
+        # more blank stands under it, which a later setup faces off (the stock's own underside is zb - skin)
         self.tris = tuple(np.asarray(t, float) for t in tris)
         self.mesh = dropcutter.Mesh(self.tris)
         self.box = [float(v) for v in stock_box]          # x0, x1, y0, y1, z bottom, z top
         x0, x1, y0, y1, zb, zt = self.box
         self.zb, self.zt = zb, zt
+        self.skin = max(0.0, float(skin))
+        self.zs = zb - self.skin                          # the blank's underside
         self.c = float(cell)
         self.lo = np.array([x0 - pad, y0 - pad])
         self.nx = int(math.ceil((x1 - x0 + 2 * pad) / self.c))
@@ -69,7 +73,7 @@ class Job:
         self.inside = np.isfinite(self.T)
         self.domain = sim.fill_outline(self.inside)
         self.Tn = np.where(self.inside, np.maximum(self.T, zb), zb)
-        self.stock = sim.Stock(self.lo, self.c, (self.nx, self.ny), np.where(self.footprint, zt, zb), zb)
+        self.stock = sim.Stock(self.lo, self.c, (self.nx, self.ny), np.where(self.footprint, zt, self.zs), self.zs)
         sim.open_holes(self.stock, precut)             # holes an earlier setup drilled through
         self.zc = zt + float(clearance)
         self.holes = holes or []
@@ -132,7 +136,7 @@ class Job:
     def stock_top(self, x, y, r) -> float:
         i0, i1, j0, j1 = self.stock.window(x - r, x + r, y - r, y + r)
         if i0 >= i1 or j0 >= j1:
-            return self.zb
+            return self.zs
         return float(self.stock.Z[i0:i1, j0:j1].max())
 
     def floors(self, min_area: float) -> list:
@@ -587,6 +591,27 @@ def contour(job: Job, tool, prm: dict, fs: dict) -> dict:
             outer.append(l)
     if not outer:
         return {"events": [], "info": {"skipped": "no closed outline to cut around"}}
+    # the blank's margin wider than the slot: rings further out, each the boundary of a cutter fatter by twice the
+    # ring's offset, so nothing of the blank is left round the part (a part flipped and faced off its skin is held
+    # by its own outline, and a frame joined to it by the skin would come loose with it)
+    rings: list = []
+    if prm.get("clear_outside"):
+        xs, ys = job.xc[job.inside.any(axis=1)], job.yc[job.inside.any(axis=0)]
+        # to the blank's far corner: a ring's corners are round, the blank's are square
+        margin = math.hypot(max(xs.min() - job.box[0], job.box[1] - xs.max(), 0.0),
+                            max(ys.min() - job.box[2], job.box[3] - ys.max(), 0.0)) if len(xs) and len(ys) else 0.0
+        step = 0.8 * tool.d
+        k = 1
+        while (k - 1) * step + tool.d < margin + 0.5 and k < 50:
+            fat = replace(tool, d=tool.d + 2 * k * step)
+            Ff = job.level_field(fat, job.zb)
+            ring = [l for l in dropcutter.waterline(job.mesh, fat, job.zb, (job.xc[0], job.yc[0]), c, (job.nx, job.ny),
+                                                    F=Ff, min_len=4 * c) if dropcutter.closed(l)]
+            ring = [l for l in ring if not job.domain[job.nodes(l)].any()]
+            if not ring:
+                break
+            rings.append(ring)
+            k += 1
     ap = float(prm.get("stepdown") or 0.5 * tool.d)
     n_tabs = int(prm.get("tabs", 4))
     tab_w = float(prm.get("tab_width") or 6.0)
@@ -596,6 +621,16 @@ def contour(job: Job, tool, prm: dict, fs: dict) -> dict:
     pen = Pen(job, tool, fs)
     tabs_out = []
     dropped: list = []
+    for ring in reversed(rings):                       # the outermost first, down to depth, then the next in
+        for l in ring:
+            l = dropcutter.simplify(l, 0.003)
+            pen.over(*l[0])
+            for k in range(nz):
+                z = job.zt - depth * (k + 1) / nz
+                pen.down(z) if k == 0 else pen.to(l[0][0], l[0][1], z, fs["plunge"])
+                for q in l[1:]:
+                    pen.to(q[0], q[1], z)
+            pen.up()
     for l in outer:
         l = dropcutter.simplify(l, 0.003)
         seg = np.linalg.norm(np.diff(l, axis=0), axis=1)
@@ -639,6 +674,7 @@ def contour(job: Job, tool, prm: dict, fs: dict) -> dict:
     info = {"outlines": len(outer), "levels": nz, "stepdown_mm": round(depth / nz, 3), "z_mm": round(z_end, 3),
             "tabs": {"count": len(tabs_out), "width_mm": tab_w, "height_mm": tab_h, "at": tabs_out,
                      "note": "left standing to hold the part; cut by hand"} if tabs_out else None,
+            **({"rings_outside": len(rings)} if rings else {}),
             "method": "the drop-cutter's boundary around the part at the stock's underside, a full-width slot"}
     if dropped:
         info["tabs_dropped"] = "; ".join(dropped)
@@ -656,9 +692,14 @@ def vertical_holes(job: Job) -> list:
             continue
         at = np.asarray(h["at"], float)
         top, bot = at[2] + h["depth"] / 2, at[2] - h["depth"] / 2
-        i, j = job.node(at[0], at[1])
-        if job.T[i, j] > bot + 1e-3 and np.isfinite(job.T[i, j]) and job.T[i, j] > top - 1e-3:
-            continue                                    # closed from above: not reachable in this setup
+        # closed from above: the part stands over the hole's mouth somewhere inside its own circle (the centre can
+        # be open while the ring is not: a counterbore seen from below, over its narrower through hole, h2h 11_cnc)
+        rr = 0.75 * float(h["d"]) / 2
+        ang = np.linspace(0.0, 2 * math.pi, 9)[:-1]
+        pts = [(at[0], at[1])] + ([(at[0] + rr * math.cos(a), at[1] + rr * math.sin(a)) for a in ang] if rr > job.c else [])
+        Ts = np.array([job.T[job.node(x, y)] for x, y in pts])
+        if (np.isfinite(Ts) & (Ts > bot + 1e-3) & (Ts > top - 1e-3)).any():
+            continue
         out.append({"x": float(at[0]), "y": float(at[1]), "d": float(h["d"]), "top": float(top), "bottom": float(bot),
                     "through": bool(bot <= job.zb + 1e-4)})
     return out
