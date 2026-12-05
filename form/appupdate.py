@@ -730,6 +730,19 @@ def _win_tail() -> list[str]:
         "$_.Path.StartsWith($env:FU_APP + '\\', [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { 'in use by ' + "
         "$_.ProcessName + ' (process ' + $_.Id + ') ' + $_.Path }\" >>\"%FU_LOG%\" 2>NUL",
         "exit /b 0",
+        ":tools",
+        "rem agents' tool servers from the app folder (FORM.exe -m form.mcp_server; form/toolservers.py) hold it like",
+        "rem the app: ended, each named with the program that started it; the agent starts it again when it needs it",
+        'powershell -NoProfile -NonInteractive -Command "$all = @(Get-CimInstance Win32_Process); $all | Where-Object { '
+        "$_.Name -eq 'FORM.exe' -and $_.ExecutablePath -and $_.CommandLine -and "
+        "$_.ExecutablePath.StartsWith($env:FU_APP + '\\', [StringComparison]::OrdinalIgnoreCase) -and "
+        "$_.CommandLine.ToLower().Contains('form.mcp_server') } | ForEach-Object { $s = $_; "
+        "$p = $all | Where-Object { $_.ProcessId -eq $s.ParentProcessId } | Select-Object -First 1; "
+        "$by = if ($p) { $p.Name + ', process ' + $p.ProcessId } else { 'a program that has ended' }; "
+        "Stop-Process -Id $s.ProcessId -Force -ErrorAction SilentlyContinue; "
+        "'ended tool server process ' + $s.ProcessId + ' (started by ' + $by + '); it starts again on the agent''s next "
+        "call' }\" >>\"%FU_LOG%\" 2>NUL",
+        "exit /b 0",
         ":log",
         '>>"%FU_LOG%" echo %date% %time% %*',
         "exit /b 0",
@@ -743,6 +756,7 @@ def win_swap_script() -> str:
     return "\r\n".join(_win_head() + [
         ":app_closed",
         "call :log Form Studio has closed",
+        "call :tools",
         'if exist "%FU_OLD%" rmdir /S /Q "%FU_OLD%" >>"%FU_LOG%" 2>&1',
         'if exist "%FU_OLD%" set "FU_OLD=%FU_OLD%-%RANDOM%"',
         "set /a tries=0",
@@ -823,6 +837,7 @@ def win_installer_script() -> str:
     app. The installer's own log goes to FU_SETUPLOG."""
     return "\r\n".join(_win_head() + [
         ":app_closed",
+        "call :tools",
         "call :log Form Studio has closed; running the installer",
         'start "" /wait "%FU_NEW%" ' + " ".join(INNO_ARGS) + ' /DIR="%FU_APP%" /LOG="%FU_SETUPLOG%"',
         'set "rc=%errorlevel%"',
@@ -953,6 +968,19 @@ def _begin(cfg: dict, action: str, current: Path, new: Path, keep: Path, to: str
               "staged": str(new), "keep": str(keep), "old": str(h["old"]), "log": str(log), "pid": pid,
               "ts": time.time(), "helper_pid": 0, "script": str(h["script"])}
     _write(r / APPLYING, marker)
+    if start and sys.platform.startswith("win"):
+        # agents' tool servers (FORM.exe -m form.mcp_server, started by Antigravity, Claude, an IDE...) hold the app
+        # folder like the app does: ended now, named in the log; the agent starts them again when it next needs them
+        # (form/toolservers.py). The helper ends any started meanwhile once the app has closed (:tools).
+        try:
+            from . import toolservers
+            ended = toolservers.stop(current, exclude={os.getpid()})
+            if ended:
+                with open(log, "a", encoding="utf-8") as f:
+                    f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + toolservers.said(ended) + "\n")
+                marker["tool_servers"] = [toolservers.describe(s) for s in ended]
+        except Exception:                                # noqa: BLE001 - the helper ends them too
+            pass
     if start:
         try:
             marker["helper_pid"] = _spawn(h)

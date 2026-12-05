@@ -414,6 +414,9 @@
   "chat.model": [
    "changed"
   ],
+  "chat.quiet_limit_s": [
+   "changed"
+  ],
   "chat.web": [
    "changed",
    "true",

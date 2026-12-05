@@ -156,6 +156,11 @@ def main():
         out({"type": "result", "subtype": "success", "is_error": True, "result": "Not logged in · Please run /login",
              "session_id": sid, "total_cost_usd": 0})
         return 1
+    if re.search(r"\bthink quietly\b", message):    # a model that thinks long before its first word (no output)
+        time.sleep(float(os.environ.get("FORM_FAKE_QUIET_S", "12")))
+        out({"type": "assistant", "message": {"content": [{"type": "text", "text": "Thought it through quietly."}]}})
+        out({"type": "result", "is_error": False, "total_cost_usd": 0.01, "num_turns": 1, "session_id": sid})
+        return 0
     if "slow" in message:
         out({"type": "stream_event", "event": {"type": "content_block_start", "content_block": {"type": "text"}}})
         out({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Working"}}})

@@ -63,7 +63,7 @@ def main() -> int:
         except Exception:                    # noqa: BLE001 - the CLI still runs; its output goes to the null device
             pass
     if not _gui_start(argv):
-        return _run(argv)
+        return _child(argv)
     try:
         from form.app import startup
     except BaseException as e:               # noqa: BLE001 - the package itself does not load
@@ -78,6 +78,34 @@ def main() -> int:
     except BaseException as e:               # noqa: BLE001 - every start that ends in an exception is shown
         startup.fail(startup.exception_line(e), sys.exc_info(), dev=any(a in argv for a in (
             "--check", "--shot", "--tree", "--uitest")))
+        return 1
+
+
+def _child(argv) -> int:
+    """A child program (`-m form.*`: the MCP server an agent starts, the mesher, the painter), the CLI or a stdlib
+    script. An exception it does not handle is written to its stderr and to the log folder and ends it with code 1:
+    the windowed build would otherwise put PyInstaller's "Unhandled exception in script" dialog in front of the
+    person for a process they never started themselves (an agent's tool server whose agent went away)."""
+    try:
+        return _run(argv)
+    except (SystemExit, KeyboardInterrupt):
+        raise
+    except BaseException as e:               # noqa: BLE001 - every child's failure is logged, never a dialog
+        import traceback
+        text = "".join(traceback.format_exception(type(e), e, e.__traceback__))
+        try:
+            from form import stdio_guard
+            if stdio_guard.client_gone(e):       # its parent closed the pipes: the normal end, one line in the log
+                stdio_guard.ended_by_client(e, " ".join(argv[:2]) or "child")
+                return 0
+            stdio_guard.note(f"{' '.join(argv[:2])} failed:\n{text}")
+        except Exception:                    # noqa: BLE001 - the package itself is broken: stderr is all there is
+            pass
+        try:
+            sys.stderr.write(text)
+            sys.stderr.flush()
+        except Exception:                    # noqa: BLE001 - nobody reads stderr any more
+            pass
         return 1
 
 

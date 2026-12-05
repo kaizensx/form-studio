@@ -73,6 +73,9 @@ DEFAULTS = {
     # agent's best (Claude Code: "opus", the newest Opus your account offers; Claude Code's own default is Sonnet on
     # some plans), else "default". effort: "" = the agent's own. cli: Claude Code's command.
     "chat": {"enabled": True, "cli": "claude", "model": "", "web": True, "budget_usd_per_message": 3.0, "ask_timeout_s": 900,
+             # how long an agent may stay silent (no text, no tool call, no output at all) before chat stops it as
+             # stuck; activity resets it and long thinking earns more (form/chat.py quiet_allowance); 0 = never
+             "quiet_limit_s": 1200,
              "agent": "", "effort": "", "auto_effort": True,
              # Claude Code: "auto" lets it defer Form Studio's tools behind its ToolSearch tool; "false" loads every
              # tool up front

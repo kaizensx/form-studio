@@ -168,6 +168,11 @@ SCHEMA: dict[str, dict] = {
                  "help": "Only for Claude Code: its command name, or its full path when it is not on the PATH."},
     "chat.ask_timeout_s": {"type": "int", "tab": "chat", "label": "Wait for your answers", "unit": "s", "min": 30, "max": 7200,
                            "help": "How long the agent waits when it asks you a question in chat before it continues without the answer."},
+    "chat.quiet_limit_s": {"type": "int", "tab": "chat", "label": "Stop a silent agent after", "unit": "s", "min": 0,
+                           "max": 14400,
+                           "help": "How long an agent may stay silent (no text, no tool call) before chat stops it as "
+                                   "stuck. Anything it does starts the count again, and a model that has already "
+                                   "thought long gets more. What it did before is kept; Retry continues. 0: never stop."},
     "chat.budget_usd_per_message": {"type": "float", "tab": "chat", "label": "Spending cap per message", "unit": "USD",
                                     "min": 0.05, "max": 100,
                                     "help": "A reply stops when it has cost this much, for agents that report cost (Claude "

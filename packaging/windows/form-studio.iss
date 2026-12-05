@@ -100,6 +100,64 @@ Type: filesandordirs; Name: "{app}\_internal"
 Type: dirifempty; Name: "{app}"
 
 [Code]
+// Agents' tool servers. FORM.exe is also the MCP server every agent app starts for Form Studio's tools
+// (`FORM.exe -m form.mcp_server`, form/setup.py), and Antigravity, Claude, Gemini CLI or an IDE keeps it running while
+// Form Studio itself is closed. It holds the app folder like the app does, so the files-in-use check said "Form
+// Studio is open" with no window open. Before that check, the tool servers running from this folder are ended (the
+// command line tells them from the app, which never carries form.mcp_server; form/toolservers.py does the same for
+// the in-app update) and each is written to the setup log with the program that started it. The agent starts its
+// tool server again the next time it uses Form Studio. A Form Studio window that is open is still asked to close.
+function StopToolServers(): Integer;
+var
+  Locator, Service, Procs, P, Parents, Par: Variant;
+  I, Code: Integer;
+  AppDir, Cmd, ExePath, Pid, ParentPid, Who: String;
+begin
+  Result := 0;
+  AppDir := AddBackslash(ExpandConstant('{app}'));
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Procs := Service.ExecQuery('SELECT ProcessId, ParentProcessId, CommandLine, ExecutablePath FROM Win32_Process ' +
+      'WHERE Name = ''FORM.exe''');
+    for I := 0 to Procs.Count - 1 do
+    begin
+      P := Procs.ItemIndex(I);
+      if VarIsNull(P.CommandLine) or VarIsNull(P.ExecutablePath) then
+        Continue;
+      Cmd := P.CommandLine;
+      ExePath := P.ExecutablePath;
+      if Pos('form.mcp_server', Lowercase(Cmd)) = 0 then
+        Continue;
+      if Pos(Lowercase(AppDir), Lowercase(ExePath)) <> 1 then
+        Continue;
+      Pid := P.ProcessId;
+      ParentPid := P.ParentProcessId;
+      Who := 'a program that has ended';
+      Parents := Service.ExecQuery('SELECT Name, ProcessId FROM Win32_Process WHERE ProcessId = ' + ParentPid);
+      if Parents.Count > 0 then
+      begin
+        Par := Parents.ItemIndex(0);
+        Who := Par.Name;
+        Who := Who + ', process ' + ParentPid;
+      end;
+      Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /PID ' + Pid, '', SW_HIDE, ewWaitUntilTerminated, Code);
+      Log('Ended Form Studio tool server process ' + Pid + ' (started by ' + Who + '); the agent starts it again ' +
+        'the next time it uses Form Studio.');
+      Result := Result + 1;
+    end;
+  except
+    Log('Could not look for agents'' tool servers: ' + GetExceptionMessage);
+  end;
+end;
+
+// Runs before Setup checks for files in use (CloseApplications), on every install and upgrade.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  StopToolServers();
+  Result := '';
+end;
+
 // Uninstall only (an upgrade never comes here). Agents keep no "form" server that points at the deleted FORM.exe;
 // the modules (several GB) go only on a yes; designs and settings are never deleted.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -109,6 +167,7 @@ var
 begin
   if CurUninstallStep = usUninstall then
   begin
+    StopToolServers();                         // they hold the folder the uninstaller removes
     Params := 'cli setup --remove-all';
     if SuppressibleMsgBox('Also delete the modules Form Studio downloaded (engines, models, example sets and its own ' +
         'copies of programs)? They can take several GB in your data folder. Your designs and settings are kept either way.',

@@ -392,10 +392,20 @@ class ChatSpawn(unittest.TestCase):
         errs = [e for e in self.items(c, job) if e["t"] == "error"]
         self.assertEqual(len(errs), 1, errs)
         self.assertEqual(errs[0]["kind"], "stalled")
-        self.assertIn("Antigravity CLI (Google) sent nothing for 1.5 seconds", errs[0]["text"])
+        self.assertRegex(errs[0]["text"], r"Antigravity CLI \(Google\) sent nothing for [\d.]+ seconds")
         self.assertIn("Send the message again", errs[0]["hint"])
+        self.assertIn("Stop a silent agent after", errs[0]["hint"], "where to give a long request more time")
         texts = [e["text"] for e in self.items(c, job) if e["t"] == "text"]
         self.assertEqual(texts[-1], DONE, "what it said before the hang is kept")
+
+    def test_the_quiet_limit_comes_from_settings(self):
+        c = self.chat_with("hang")
+        c.cfg["chat"]["quiet_limit_s"] = 1.5                     # Settings › Agents › Stop a silent agent after
+        env = {k: v for k, v in os.environ.items() if k != "FORM_AGY_STALL_S"}
+        with mock.patch.dict(os.environ, env, clear=True), mock.patch.object(chat, "STALL_POLL_S", 0.2):
+            job = wait(c.send("make a box", ask=False), timeout=40)
+        self.assertEqual(job.state, "failed")
+        self.assertEqual([e["kind"] for e in self.items(c, job) if e["t"] == "error"], ["stalled"])
 
     def test_the_account_error_is_a_card(self):
         c = self.chat_with("apierror")

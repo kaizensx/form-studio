@@ -470,15 +470,42 @@ NET_RESUMES_MAX = 6                     # agent restarts after a network drop pe
 
 
 STALL_POLL_S = 1.0                      # how often _stall_watch looks at a silent stream
+# How long an agent may stay silent while no tool runs before chat stops it as stuck ([chat] quiet_limit_s). It was a
+# fixed 5 minutes for Antigravity CLI, too little for a long prompt a model thinks about before its first word. Any
+# output resets the count (a line on stdout or stderr, an event of an API agent), and a run whose model already went
+# quiet for a long time and then went on earns more: twice its longest silence, up to QUIET_MAX_FACTOR times the limit.
+QUIET_LIMIT_S = 1200.0
+QUIET_MAX_FACTOR = 3.0
+QUIET_SHOW_S = 20.0                     # from this much silence the live block says how long it has been quiet
+
+
+def quiet_allowance(limit: float | None, longest: float = 0.0) -> float | None:
+    """The silence allowed now: limit, or twice the longest silence this run already came back from, whichever is
+    longer, at most QUIET_MAX_FACTOR x limit. None or 0: no limit."""
+    if not limit or limit <= 0:
+        return None
+    return float(min(limit * QUIET_MAX_FACTOR, max(limit, 2.0 * float(longest or 0.0))))
+
+
+def _span(seconds: float) -> str:
+    mins = seconds / 60
+    return f"{mins:g} minutes" if mins >= 1 else f"{seconds:g} seconds"
 
 
 def stall_card(label: str, seconds: float) -> dict:
     """A run Form Studio stopped because its CLI went silent (Chat._stall_watch)."""
-    mins = seconds / 60
-    span = f"{mins:g} minutes" if mins >= 1 else f"{seconds:g} seconds"
-    return {"message": f"{label} sent nothing for {span} while no tool was running, so Form Studio stopped it. "
-                       f"It looked stuck; what it did before is kept.",
-            "hint": "Send the message again to continue the same conversation, or pick another agent."}
+    return {"message": f"{label} sent nothing for {_span(round(seconds, 1))} while no tool was running, so Form Studio "
+                       "stopped it. It looked stuck; what it did before is kept.",
+            "hint": "Send the message again (or press Retry) to continue the same conversation from there, or pick "
+                    f"another agent. A very long request may need more time: {config_edit.where('chat.quiet_limit_s')}."}
+
+
+def _drain(proc, buf: list, job=None) -> None:
+    """Read a CLI's stderr to the end; every line is a sign of life for the stall watch."""
+    for line in proc.stderr:
+        buf.append(line)
+        if job is not None:
+            job.touch()
 
 
 def is_network_error(text: str) -> bool:
@@ -596,8 +623,16 @@ class ChatJob:
         self.net_resumes = 0                   # agent restarts after a network drop for this message (NET_RESUMES_MAX)
         self.call_started: dict = {}           # tool call id -> when it started (the live block's elapsed time)
         self.recent: list = []                 # the last finished calls: {"name", "s", "ok"}
-        self.last_line = time.time()           # when the CLI last printed a line (Chat._stall_watch)
+        self.last_line = time.time()           # when the agent last showed life: a line, an event (Chat._stall_watch)
+        self.longest_quiet = 0.0               # the longest silence it came back from in this message (quiet_allowance)
+        self.quiet_limit: float | None = None  # the silence the watch allows now (progress: "quiet ... of up to ...")
         self.stalled = 0.0                     # > 0: the run was stopped after this many silent seconds
+
+    def touch(self) -> None:
+        """The agent showed life: the silence that ends here counts for quiet_allowance."""
+        now = time.time()
+        self.longest_quiet = max(self.longest_quiet, now - self.last_line)
+        self.last_line = now
 
     def public(self, start: int = 0) -> dict:
         return {"id": self.id, "state": self.state, "session": self.session, "cost_usd": self.cost,
@@ -700,6 +735,14 @@ class Chat:
             out["plan"] = {"n": n or (len(j.plan_done) or 1), "of": len(j.plan), "done": len(j.plan_done)}
         if j.recent:
             out["recent"] = j.recent[-4:]
+        quiet = time.time() - j.last_line
+        try:
+            show = float(os.environ.get("FORM_CHAT_QUIET_SHOW_S") or QUIET_SHOW_S)   # the journeys show it sooner
+        except ValueError:
+            show = QUIET_SHOW_S
+        if quiet >= show and not call and not j.waiting and not j.waiting_net:
+            # how long nothing has come, and how long Form Studio waits (no limit: the agent is never stopped)
+            out["quiet"] = {"s": round(quiet), **({"limit": round(j.quiet_limit)} if j.quiet_limit else {})}
         return out
 
     def list(self, project: str | None = None, q: str | None = None, thread: str | None = None,
@@ -1097,6 +1140,13 @@ class Chat:
         from .mcp_toolsets import for_agent
         return for_agent(self.cfg, adapter)
 
+    def _quiet_limit(self) -> float:
+        """[chat] quiet_limit_s: the silence an agent may keep before chat stops it (0: never)."""
+        try:
+            return max(0.0, float(self.cfg.get("chat", {}).get("quiet_limit_s", QUIET_LIMIT_S)))
+        except (TypeError, ValueError):
+            return QUIET_LIMIT_S
+
     def _ask_timeout(self) -> float:
         try:
             return max(30.0, float(self.cfg.get("chat", {}).get("ask_timeout_s", ask_mod.DEFAULT_TIMEOUT)))
@@ -1220,10 +1270,12 @@ class Chat:
                     run = Run(message=self._prompt(job, with_recap=had_history and not job.session),
                               system=self._system(job), turn=beauty_protocol(job.message, adapter),
                               model=job.model, effort=self._effort(job, adapter, exe), session=job.session, cwd=cwd, scratch=tmp, mcp=self._mcp(job),
-                              tool_timeout_s=self._ask_timeout() + 300, tool_search=str(c.get("tool_search", "auto")),
+                              tool_timeout_s=self._ask_timeout() + 300, quiet_limit_s=self._quiet_limit(), tool_search=str(c.get("tool_search", "auto")),
                               web=bool(c.get("web", True)) and getattr(job, "web", None) is not False, budget_usd=float(c.get("budget_usd_per_message", 3.0)),
                               images=[f for f, a in zip(files, job.attachments) if a["kind"] == "image"], files=files)
                     job.parser = adapter.parser()
+                    if hasattr(job.parser, "stall_s") and not os.environ.get("FORM_AGY_STALL_S", "").strip():
+                        job.parser.stall_s = self._quiet_limit()         # Settings › Agents (form/config_edit.py)
                     n0, err_text = len(job.events), ""
                     saved0 = self.store.meta(job.conversation).get("events", 0) if job.conversation else 0
                     try:
@@ -1240,14 +1292,14 @@ class Chat:
                         if job.stop_asked:                  # Stop pressed while this run was being started (after a
                             stop_tree(job.proc)             # network wait): stop() saw the previous process
                         err_buf: list[str] = []
-                        drain = threading.Thread(target=lambda p=job.proc: err_buf.extend(p.stderr), daemon=True)
+                        drain = threading.Thread(target=_drain, args=(job.proc, err_buf, job), daemon=True)
                         drain.start()
                         job.last_line, job.stalled = time.time(), 0.0
                         if type(job.parser).silence_limit is not Parser.silence_limit:
                             threading.Thread(target=self._stall_watch, args=(job, job.proc), daemon=True,
                                              name=f"form-stall-{job.id}").start()
                         for line in job.proc.stdout:
-                            job.last_line = time.time()
+                            job.touch()
                             if line.strip() and not line.lstrip().startswith(("{", "[")):
                                 job.unread += 1
                             self._event(job, line)
@@ -1365,10 +1417,12 @@ class Chat:
                 limit = parser.silence_limit() if parser is not None else None
             except Exception:
                 limit = None
-            if not limit or job.waiting or proc.poll() is not None:
+            allow = quiet_allowance(limit, job.longest_quiet)
+            job.quiet_limit = allow
+            if not allow or job.waiting or proc.poll() is not None:
                 continue
-            if time.time() - job.last_line > limit:
-                job.stalled = float(limit)
+            if time.time() - job.last_line > allow:
+                job.stalled = float(allow)
                 stop_tree(proc, grace=10)
                 return
 
@@ -1471,7 +1525,7 @@ class Chat:
                 run = Run(message=self._prompt(job, with_recap=had_history and not job.session),
                           system=self._system(job),
                           model=job.model, effort=job.effort, session=job.session, cwd=cwd, scratch=cwd, mcp=self._mcp(job),
-                          tool_timeout_s=self._ask_timeout() + 300, web=False,
+                          tool_timeout_s=self._ask_timeout() + 300, quiet_limit_s=self._quiet_limit(), web=False,
                           budget_usd=float(c.get("budget_usd_per_message", 3.0)),
                           images=[f for f, a in zip(files, job.attachments) if a["kind"] == "image"], files=files)
                 job.parser = None
@@ -1548,6 +1602,8 @@ class Chat:
     def _events(self, job: ChatJob, evs: list[dict]) -> None:
         """FORM events from an agent (a CLI's parsed output, or an API agent directly): update what is live, save the rest."""
         adapter = self.adapters[job.agent]
+        if evs:
+            job.touch()
         for ev in evs:
             t = ev["t"]
             if t == "live":
@@ -2311,6 +2367,9 @@ def progress_line(pr: dict | None) -> str:
         parts.append(t)
     if pr.get("plan"):
         parts.append(f"plan {pr['plan']['n']}/{pr['plan']['of']}")
+    q = pr.get("quiet")
+    if q:
+        parts.append(f"quiet {q['s']:.0f} s" + (f" of up to {q['limit']:.0f} s" if q.get("limit") else ""))
     return " · ".join(p for p in parts if p)
 
 
