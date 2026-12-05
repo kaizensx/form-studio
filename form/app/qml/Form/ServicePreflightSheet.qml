@@ -49,7 +49,7 @@ Column {
                   function (e) { sp.fetching = false; sp.err = e.message || String(e) })
     }
     function fmtv(v, u) {
-        if (v === null || v === undefined) return ""
+        if (v == null) return ""
         var n = function (x) { return Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : F.fmt(x, 3) }
         if (typeof v === "object" && v.length !== undefined)     // a list from the engine (not always a JS Array)
             return Array.prototype.slice.call(v).map(function (x) { return F.fmt(x, 1) }).join(" × ") + (u ? " " + u : "")
@@ -102,7 +102,7 @@ Column {
                     Txt { text: modelData.mark || ""; width: 20 }
                     Txt { width: parent.width - 220; elide: Text.ElideRight; wrapMode: Text.NoWrap; text: modelData.title }
                     Txt { width: 190; kind: "fine"; mono: true; horizontalAlignment: Text.AlignRight; elide: Text.ElideLeft; wrapMode: Text.NoWrap
-                        text: sp.fmtv(modelData.value, modelData.unit) + (modelData.limit !== null && modelData.limit !== undefined && typeof modelData.limit !== "object" ? "  limit " + sp.fmtv(modelData.limit, "") : "") } }
+                        text: sp.fmtv(modelData.value, modelData.unit) + (modelData.limit != null && typeof modelData.limit !== "object" ? "  limit " + sp.fmtv(modelData.limit, "") : "") } }
                 Txt { x: 28; width: parent.width - 28; kind: "fine"; tone: 3; wrapMode: Text.Wrap; visible: text !== ""
                     text: [modelData.note || modelData.reason || "", modelData.source || ""].filter(function (s) { return s }).join(" · ") } } } }
 

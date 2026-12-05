@@ -156,7 +156,7 @@ Rectangle {
     }
     function showList() { list.open() }
     function showModels() { mchip.open() }
-    function money(v) { return v === null || v === undefined ? "" : v < 0.01 ? "under $0.01" : "$" + v.toFixed(2) }
+    function money(v) { return v == null ? "" : v < 0.01 ? "under $0.01" : "$" + v.toFixed(2) }
     function tokens(u) {
         if (!u) return ""
         var n = (u.input_tokens || 0) + (u.output_tokens || 0)
@@ -164,16 +164,16 @@ Rectangle {
         return (n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + "k" : String(n)) + " tokens"
     }
     function costText(m) {
-        if (m.cost !== null && m.cost !== undefined) return " · " + talk.money(m.cost)
+        if (m.cost != null) return " · " + talk.money(m.cost)
         if (m.stopped) return ""
         var t = talk.tokens(m.usage)
         return t ? " · " + t : " · cost not reported"
     }
     Connections { target: Store; function onModelPickWanted() { Qt.callLater(function () { mchip.open() }) } }
     function tryAnother() { Store.retryAfterPick = true; Qt.callLater(function () { mchip.open() }) }   // after the click ends: the menu may open under the pointer
-    function secs(s) { return s === null || s === undefined ? "" : s < 90 ? Math.round(s) + " s" : Math.floor(s / 60) + " min " + Math.round(s % 60) + " s" }
+    function secs(s) { return s == null ? "" : s < 90 ? Math.round(s) + " s" : Math.floor(s / 60) + " min " + Math.round(s % 60) + " s" }
     // a step's time: tenths under ten seconds (a quick read is not "0 s")
-    function took(s) { return s === null || s === undefined ? "" : s < 10 ? Number(s).toFixed(1) + " s" : talk.secs(s) }
+    function took(s) { return s == null ? "" : s < 10 ? Number(s).toFixed(1) + " s" : talk.secs(s) }
 
     // ── the feed as blocks: messages, folded step groups, footers ──
     ListModel { id: blocks }
@@ -319,7 +319,7 @@ Rectangle {
             else blocks.append({ k: b[i].k, j: j, born: live && !(b[i].t === "text" && talk.wrote > 0) ? now : 0 })
             // what a revision changed, asked for before its card is scrolled to: the card is made at its full height
             var c = b[i].change
-            if (c && c.from !== null && c.from !== undefined) {
+            if (c && c.from != null) {
                 var ck = c.project + ":" + c.from + ":" + c.to
                 if (!talk._asked[ck]) { talk._asked[ck] = true; Store.revDiff(c.project, c.from, c.to).then(function () {}, function () {}) }
             }
@@ -591,7 +591,7 @@ Rectangle {
                     Txt { id: hnt; objectName: "handNoteText"; x: 24; width: parent.width - 24; tone: 2; font.pixelSize: 13; lineHeight: 1.35; textFormat: Text.StyledText
                         text: "By hand since the last reply: " + it.m.edits.map(function (e) {
                             var s = String(e.text).replace(/&/g, "&amp;").replace(/</g, "&lt;"), c = s.indexOf(":")
-                            return (c > 0 ? "<b><font color=\"" + Theme.ink + "\">" + s.slice(0, c) + "</font></b>," + s.slice(c + 1) : s) + (e.to !== null && e.to !== undefined ? " (" + F.pad(e.to) + ")" : "") }).join("; ") + "." } }
+                            return (c > 0 ? "<b><font color=\"" + Theme.ink + "\">" + s.slice(0, c) + "</font></b>," + s.slice(c + 1) : s) + (e.to != null ? " (" + F.pad(e.to) + ")" : "") }).join("; ") + "." } }
                 TalkChange { visible: !!it.m.change; width: it.bodyW; change: it.m.change } } }
             Component { id: cText; Reply { objectName: "replyText"; source: it.m.text; width: it.bodyW; revs: true; cites: it.m.cites || []
                 caret: Store.chatBusy && it.index === feed.count - 1 && !(Store.chatLive && Store.chatLive.kind === "text" && Store.chatLive.text) } }

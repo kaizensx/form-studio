@@ -55,7 +55,7 @@ Column {
                     Repeater {
                         model: [["Support", F.fmt(card.c.support_mm3 / 1000, 1) + " cm³"], ["Overhang", F.fmt(card.c.steep_mm2, 0) + " mm²"],
                                 ["On the plate", F.fmt(card.c.contact_mm2, 0) + " mm²"], ["Height", F.fmt(card.c.height_mm, 1) + " mm"],
-                                ["Smallest layer", card.c.min_layer_mm2 === null || card.c.min_layer_mm2 === undefined ? "no neck" : F.fmt(card.c.min_layer_mm2, 0) + " mm²"]]
+                                ["Smallest layer", card.c.min_layer_mm2 == null ? "no neck" : F.fmt(card.c.min_layer_mm2, 0) + " mm²"]]
                         Item { required property var modelData; width: parent.width; height: 16
                             Txt { kind: "fine"; text: parent.modelData[0]; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap }
                             Txt { mono: true; font.pixelSize: 11; tone: 2; text: parent.modelData[1]; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; wrapMode: Text.NoWrap } } }

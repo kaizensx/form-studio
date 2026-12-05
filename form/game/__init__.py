@@ -96,12 +96,13 @@ def _source_for(st, p: dict, materials, progress=None) -> tuple[dict, str, list]
     return {"mesh": (V, T), "materials": mats}, keys["geometry"], notes
 
 
-def game_asset(st, project: str, action: str = "build", preset: str = "gltf", budgets=None, texture_px: int = 1024,
+def game_asset(st, project: str, action: str = "build", preset: str | None = None, budgets=None, texture_px: int = 1024,
                bake: str = "fast", pivot: str = "bottom_center", uv: str = "auto", collision: str = "hull",
                retopo: str = "decimate", formats=None, materials=None, timeout: float | None = None,
                progress=None) -> dict:
     """Build, validate or export a project's game asset. Reads the project, never writes it: the asset goes to
-    <data>/.cache/game/<key>/ (key: the geometry key and every option)."""
+    <data>/.cache/game/<key>/ (key: the geometry key and every option). preset left out: glTF for a build; for an
+    export, the engine of the asset built last."""
     from ..studio import StudioError
     from . import pipeline
     if action not in ACTIONS:
@@ -131,11 +132,16 @@ def game_asset(st, project: str, action: str = "build", preset: str = "gltf", bu
     out = base / key
     last = base / f"last-{project}.json"
     if action == "export" and not (out / "report.json").is_file():
-        # export lists the files of the asset built last for this geometry, not a rebuild with default options
+        # export lists the files of the asset built last for this geometry, not a rebuild with default options, unless
+        # another engine is asked: an export for Unreal after a glTF build is built for Unreal (the glTF zip was handed
+        # out under "Export for Unreal…": game_asset journey, 12-05)
         try:
             prev = json.loads(last.read_text(encoding="utf-8"))
-            if prev.get("geometry") == keys["geometry"] and (base / prev["key"] / "report.json").is_file():
-                key, out = prev["key"], base / prev["key"]
+            prev_rep = base / prev["key"] / "report.json"
+            if prev.get("geometry") == keys["geometry"] and prev_rep.is_file():
+                made_for = prev.get("preset") or json.loads(prev_rep.read_text(encoding="utf-8"))["preset"]["id"]
+                if preset is None or made_for == opts["preset"]["id"]:
+                    key, out = prev["key"], base / prev["key"]
         except (OSError, ValueError, KeyError, TypeError):
             pass
     if action == "validate":
@@ -178,11 +184,12 @@ def game_asset(st, project: str, action: str = "build", preset: str = "gltf", bu
         res["files"] = {k: v for k, v in files.items() if k.endswith((".glb", ".fbx", ".usd", "report.json"))}
     try:
         base.mkdir(parents=True, exist_ok=True)
-        last.write_text(json.dumps({"geometry": keys["geometry"], "key": key}), encoding="utf-8")
+        last.write_text(json.dumps({"geometry": keys["geometry"], "key": key,
+                                    "preset": (rep.get("preset") or {}).get("id")}), encoding="utf-8")
     except OSError:
         pass
     from .. import outputs                        # the asset's files in the design's outputs folder (form/outputs.py)
-    pid = outputs.safe(rep['preset'].get('id', preset) if isinstance(rep.get('preset'), dict) else preset)
+    pid = outputs.safe(rep['preset'].get('id', opts['preset']['id']) if isinstance(rep.get('preset'), dict) else opts['preset']['id'])
     got = outputs.deliver_files(st, project, f"game_{pid}", {f: out / f for f in rep.get("files", [])},
                                 subdir=f"game/{pid}", source=f"game_asset {key}", keep_names=True)
     if isinstance(got, dict):                     # names kept: a glTF finds its buffers and textures beside it
@@ -195,7 +202,7 @@ def game_asset(st, project: str, action: str = "build", preset: str = "gltf", bu
 def register(mcp, get_studio=None, run=None) -> None:
     """Add game_asset(project, action, preset, budgets, texture_px, ...) to an MCP server. Not wired here: the
     integration package calls it from form/mcp_server.py."""
-    async def game_asset_tool(project: str, action: str = "build", preset: str = "gltf", budgets: list | None = None,
+    async def game_asset_tool(project: str, action: str = "build", preset: str | None = None, budgets: list | None = None,
                               texture_px: int = 1024, bake: str = "fast", pivot: str = "bottom_center",
                               uv: str = "auto", collision: str = "hull", retopo: str = "decimate",
                               formats: list | None = None, materials: dict | None = None) -> dict:
@@ -204,7 +211,8 @@ def register(mcp, get_studio=None, run=None) -> None:
         Cycles-baked base colour, normal, ORM and AO maps (texture_px 1024|2048|4096; bake fast|quality), convex-hull
         collision per part (collision="coacd" when CoACD is installed), pivot and scale.
         preset: gltf | godot (GLB, metres, +Y up) | unity (FBX metres) | unreal (FBX cm, Z up; collision hulls
-        UCX_<asset>_LOD0_NN, named after the LOD0 render mesh as Unreal pairs them).
+        UCX_<asset>_LOD0_NN, named after the LOD0 render mesh as Unreal pairs them). Left out: gltf for a build; an
+        export lists the asset built last (another preset named is built for that engine).
         formats: extra fbx/usd. action: build | validate (re-check the GLB) | export (list every file).
         budgets: four triangle ceilings, LOD0 first (default 12000, 6000, 2500, 800).
         materials: {region or zone name | "default": {material, tint "#rrggbb", grain_mm, wear 0..1, roughness,

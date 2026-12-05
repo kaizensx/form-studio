@@ -16,7 +16,7 @@ Item {
     signal chosen()
     implicitHeight: col.implicitHeight
 
-    readonly property var all: (found !== null ? found : Store.convs).filter(function (c) { return c.messages > 0 || c.id === Store.convId })
+    readonly property var all: (found != null ? found : Store.convs).filter(function (c) { return c.messages > 0 || c.id === Store.convId })
     // one block per thread, in the order its newest conversation comes; inside it the first one, then the branches
     function threaded(list) {
         var order = [], by = {}

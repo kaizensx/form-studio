@@ -220,7 +220,7 @@ Item {
     Column { id: body; x: 10; y: 10; width: fc.width - 20; spacing: 10
     Item { width: parent.width; height: 26
         Txt { kind: "cap"; text: fc.spec ? fc.spec.name + " · property card" : ""; anchors.verticalCenter: parent.verticalCenter }
-        Ev { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "computed"; visible: fc.mine && fc.vol !== null; lit: true } }
+        Ev { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "computed"; visible: fc.mine && fc.vol != null; lit: true } }
 
     Repeater { model: fc.spec ? fc.spec.sections : []
         Column { id: sec; required property var modelData; width: body.width; spacing: 6
@@ -248,7 +248,7 @@ Item {
                     Btn { id: menuBtn; objectName: /^end2?$/.test(fl.modelData.opt || "") ? "cardEnd" + (fl.modelData.opt === "end2" ? "2" : "") : "cardMenu-" + fl.modelData.opt; visible: fl.modelData.kind === "menu"
                         anchors.right: parent.right; y: 2; small: true; kind: "quiet"; icon: "chevron_down"
                         readonly property var cur: fl.modelData.kind === "menu" ? fc.optVal(fl.modelData) : ""
-                        property string value: cur === undefined || cur === null ? "" : String(cur)
+                        property string value: cur == null ? "" : String(cur)
                         text: { var cs = fl.modelData.choices || []; for (var i = 0; i < cs.length; i++) if (cs[i].value === value) return cs[i].text; return value }
                         tip: /^end2?$/.test(fl.modelData.opt || "") ? "Change the end condition; the kernel builds it before anything is saved" : "Change it; the kernel builds it before anything is saved"
                         onClicked: menu.openAt(menuBtn, 0, menuBtn.height + 4) }
@@ -316,8 +316,8 @@ Item {
         color: Theme.glassSolid; border.color: Theme.rule
         Column { id: ic; x: 12; y: 9; width: parent.width - 24; spacing: 3
             Txt { objectName: "cardVolume"; visible: !fc.err; width: parent.width; mono: true; font.pixelSize: 12
-                text: fc.vol === null ? "Building in the kernel…" : (fc.vol >= 0 ? "+" : "−") + F.fmt(Math.abs(fc.vol), 1) + " mm³ of material" }
-            Txt { visible: !fc.err && fc.vol !== null; width: parent.width; kind: "fine"; tone: 2
+                text: fc.vol == null ? "Building in the kernel…" : (fc.vol >= 0 ? "+" : "−") + F.fmt(Math.abs(fc.vol), 1) + " mm³ of material" }
+            Txt { visible: !fc.err && fc.vol != null; width: parent.width; kind: "fine"; tone: 2
                 text: fc.structural && fc.rd ? fc.rd.summary + ". Computed (B-rep), on the draft; nothing is saved until OK"
                                              : "computed (B-rep), on the draft; nothing is saved until OK" }
             Txt { objectName: "cardRefused"; visible: !!fc.err; width: parent.width; kind: "fine"; color: Theme.amber; text: fc.err ? (fc.err.message || "The kernel refused it.") + (fc.err.hint ? " " + fc.err.hint : "") : "" }

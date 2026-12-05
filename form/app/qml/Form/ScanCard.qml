@@ -28,7 +28,7 @@ Column {
     Row2 { k: "Within ±" + (sc.on ? Results.fmt(sc.r.tolerance, "mm") : ""); v: sc.on ? F.fmt(100 * sc.s.within_tol_share, 1) + " %" : ""; ev: "measured" }
     Row2 { k: "RMS"; v: sc.on ? Results.fmt(sc.s.rms_mm, "mm") : ""; ev: "measured" }
     Row2 { k: "Range"; v: sc.on ? Results.fmt(sc.s.min_mm, "") + " to " + (sc.s.max_mm > 0 ? "+" : "") + Results.fmt(sc.s.max_mm, "mm") : ""; ev: "measured" }
-    Row2 { k: "Alignment"; v: sc.on && sc.r.alignment.rms_mm !== undefined && sc.r.alignment.rms_mm !== null ? Results.fmt(sc.r.alignment.rms_mm, "mm") + " RMS" : ""; ev: "computed"
+    Row2 { k: "Alignment"; v: sc.on && sc.r.alignment.rms_mm != null ? Results.fmt(sc.r.alignment.rms_mm, "mm") + " RMS" : ""; ev: "computed"
         note: sc.on ? (sc.r.alignment.how || "") + (sc.r.alignment.ambiguous ? ". " + sc.r.alignment.ambiguous : "") : "" }
     Row2 { objectName: "scanUncertainty"; k: "Uncertainty (k = 1)"; v: sc.on ? "±" + Results.fmt(sc.u.u_max_mm, "mm") : ""; ev: sc.on && sc.r.accuracy_given ? "given" : "assumed"
         note: sc.on ? "Scan accuracy " + Results.fmt(sc.u.scan_mm, "mm") + (sc.r.accuracy_given ? " (given)" : " (assumed: give the scanner's figure)") + ", alignment up to " + Results.fmt(sc.u.pose_max_mm, "mm") + ", design tessellation " + Results.fmt(sc.u.cad_chord_mm, "mm") + "." : "" }

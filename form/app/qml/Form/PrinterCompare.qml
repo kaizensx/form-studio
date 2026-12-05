@@ -62,8 +62,8 @@ Column {
                             Txt { width: parent.width - 3 * 64 - 14; text: pr.modelData.printer; font.weight: pr.tags.length ? 600 : 420; elide: Text.ElideRight; wrapMode: Text.NoWrap
                                 anchors.verticalCenter: parent.verticalCenter }
                             Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; visible: pr.ok
-                                Repeater { model: [F.dur(pr.modelData.time_s), pr.modelData.filament_g === null ? "–" : F.fmt(pr.modelData.filament_g, 1),
-                                                   pr.modelData.cost === null || pr.modelData.cost === undefined ? "–" : F.fmt(pr.modelData.cost, 2) + root.cur]
+                                Repeater { model: [F.dur(pr.modelData.time_s), pr.modelData.filament_g == null ? "–" : F.fmt(pr.modelData.filament_g, 1),
+                                                   pr.modelData.cost == null ? "–" : F.fmt(pr.modelData.cost, 2) + root.cur]
                                     Txt { required property string modelData; mono: true; font.pixelSize: 12; text: modelData; width: 64; horizontalAlignment: Text.AlignRight
                                         wrapMode: Text.NoWrap } } } }
                         Txt { kind: "fine"; tone: 3; width: parent.width; elide: Text.ElideRight; wrapMode: Text.NoWrap
@@ -77,7 +77,7 @@ Column {
                             Repeater { model: pr.tags; Tag { required property string modelData; text: modelData; kind: "PASS" } } }
                         Txt { kind: "fine"; width: parent.width; visible: !pr.ok; color: pr.modelData.status === "too_big" ? Theme.ink3 : Theme.amber
                             text: (pr.modelData.status === "too_big" ? "Too small: " : pr.modelData.status === "unavailable" ? "Cannot slice here: " : "Slice failed: ") + pr.modelData.reason }
-                        Txt { kind: "fine"; tone: 3; width: parent.width; visible: pr.ok && pr.modelData.cost === null && (pr.modelData.not_counted || []).indexOf("filament") >= 0
+                        Txt { kind: "fine"; tone: 3; width: parent.width; visible: pr.ok && pr.modelData.cost == null && (pr.modelData.not_counted || []).indexOf("filament") >= 0
                             text: "No price for this filament: set one in Cost above." }
                     }
                 }

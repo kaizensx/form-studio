@@ -197,7 +197,7 @@ QtObject {
         return v < 0.6 ? _mixLin(devLow, devMid, _smooth(v / 0.6)) : _mixLin(devMid, devHigh, _smooth((v - 0.6) / 0.4))
     }
     function fmt(v, unit) {
-        if (v === null || v === undefined || isNaN(v)) return ""
+        if (v == null || isNaN(v)) return ""
         var a = Math.abs(v), d = a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3
         return v.toFixed(d) + (unit ? " " + unit : "")
     }

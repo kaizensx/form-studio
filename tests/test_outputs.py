@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 TMP = tempfile.mkdtemp(prefix="form-outputs-")
@@ -181,6 +182,14 @@ class Folder(unittest.TestCase):
         ex = game.game_asset(st, p["id"], "export")               # default options: the asset built last, not a rebuild
         self.assertEqual(ex["key"], key)
         self.assertIn("textures/base.png", ex["files"])
+        self.assertEqual(game.game_asset(st, p["id"], "export", preset="godot")["key"], key, "the same engine named")
+        # another engine named is built for it, never the last asset under its name (the glTF zip was handed out
+        # under "Export for Unreal…": game_asset journey, 12-05); here the build is asked of Blender, which is mocked
+        from form.studio import StudioError
+        with mock.patch.object(pipeline, "build", side_effect=pipeline.GameError("built anew", "")) as b:
+            with self.assertRaisesRegex(StudioError, "built anew"):
+                game.game_asset(st, p["id"], "export", preset="unreal")
+        self.assertEqual(b.call_args.kwargs["preset"], "unreal")
 
 
 class Tools(unittest.TestCase):

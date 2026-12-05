@@ -26,7 +26,7 @@ Item {
     readonly property int cur: Math.max(0, Math.min(count - 1, Math.floor(now)))
     readonly property real frac: now - cur
     readonly property bool finished: count > 0 && now >= count - 0.001
-    readonly property bool timed: !!info && info.total_time_s !== null && info.total_time_s !== undefined
+    readonly property bool timed: !!info && info.total_time_s != null
     readonly property real elapsed: !timed ? 0 : finished ? info.total_time_s : info.t0_s[cur] + frac * info.time_s[cur]
     readonly property var types: info ? info.types : []
     readonly property var special: ["Bridge", "Overhang wall", "Floating vertical shell"]

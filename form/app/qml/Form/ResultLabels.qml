@@ -185,6 +185,6 @@ Item {
         readonly property var g: root.lay3 ? root.lay3.gap : null
         Pill { objectName: "gapLabel"; p: parent.g && parent.g.at ? (Store.pose, root.at(parent.g.at)) : null; dx: 12; dy: -14
             tint: parent.g && parent.g.state !== "clear" ? Theme.signal : Theme.ink
-            text: parent.g && parent.g.mm !== null && parent.g.mm !== undefined ? Results.fmt(parent.g.mm, "mm") : ""; sub: "gap" }
+            text: parent.g && parent.g.mm != null ? Results.fmt(parent.g.mm, "mm") : ""; sub: "gap" }
     }
 }

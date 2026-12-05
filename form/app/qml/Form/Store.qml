@@ -384,7 +384,7 @@ QtObject {
     function _stepProgress(st) {       // a long step's own progress: the assembly checks say which joint and position
         var p = st && st.progress
         if (!p || !p.label) return ""
-        return " · " + p.label + (p.value !== undefined && p.value !== null ? " at " + p.value : "")
+        return " · " + p.label + (p.value != null ? " at " + p.value : "")
     }
     property real _jobT0: 0
 
@@ -802,7 +802,8 @@ QtObject {
     function applyLighter(c) {
         return ppost("/lighten_apply", { changes: c.changes || null, settings: c.settings || null, expect_head: project ? project.head : null }).then(function (r) {
             toast(c.changes ? "Lighter design as " + F.pad(r.head) : "Lighter print settings",
-                  (c.saves_slice_g !== null && c.saves_slice_g !== undefined ? F.fmt(c.saves_slice_g, 1) + " g less filament in the slicer" : F.fmt(c.saves_mass_g, 1) + " g less computed mass")
+                  (c.saves_slice_g != null ? F.fmt(c.saves_slice_g, 1) + " g less filament in the slicer"
+                   : c.saves_mass_g != null ? F.fmt(c.saves_mass_g, 1) + " g less computed mass" : F.fmt(c.saves_volume_cm3, 2) + " cm³ less material")
                   + (c.settings ? "; the slice is redone with them." : "."))
             sheet = null; lighter = null
             if (r.job) track(r.job)
@@ -1081,7 +1082,7 @@ QtObject {
     // between the two (summary.hausdorff_mm, computed by form/recon). When the build is in, the mesh's lines fade.
     property var recon: null           // { project, file, ghost: { edges }, mm, within, settled }
     function _reconReveal(project, mesh, m) {
-        if (!mesh || !mesh.edges || m.hausdorff_mm === undefined || m.hausdorff_mm === null) { recon = null; return }
+        if (!mesh || !mesh.edges || m.hausdorff_mm == null) { recon = null; return }
         recon = { project: project, file: mesh.label, ghost: { edges: mesh.edges }, mm: Number(m.hausdorff_mm), within: m.within_tolerance !== false, settled: false }
         _buildNext = Date.now()
     }
@@ -3559,7 +3560,7 @@ QtObject {
         statsQuestionDone = true
         return post("/stats/question", { which: which, value: value === undefined ? null : value }).then(function (r) {
             stats = r
-            if (value !== null && value !== undefined) toast("Thank you", "It is sent with your statistics, as one choice from the list.")
+            if (value != null) toast("Thank you", "It is sent with your statistics, as one choice from the list.")
             return r
         }, fail)
     }
@@ -3677,7 +3678,7 @@ QtObject {
              : e.state === "never" ? "never" : e.state }
     function benchDot(e) {
         return e.state === "current" ? (e.status === "warn" ? "warn" : "ok") : e.state === "stale" ? "stale" : e.state === "failed" ? "fail" : e.state === "running" ? "live" : "none" }
-    function revWord(r) { return r !== null && r !== undefined ? "r" + (r < 10 ? "0" : "") + r : "" }
+    function revWord(r) { return r != null ? "r" + (r < 10 ? "0" : "") + r : "" }
     function benchWord(e) {               // the state in words, where a row has no number to show
         var r = revWord(e.rev)
         if (e.by === "person") return e.state === "current" ? "released " + r : e.state === "stale" ? "superseded " + r : "not requested"

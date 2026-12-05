@@ -16,7 +16,7 @@ Rectangle {
         for (var i = 0; i < ps.length; i++) if (ps[i].id === change.project) return ps[i].name
         return change.project
     }
-    readonly property bool isNew: !!change && (change.from === null || change.from === undefined)
+    readonly property bool isNew: !!change && (change.from == null)
     readonly property bool headMoved: !ch.other && !!Store.project && !!change && Store.project.head !== change.to
     readonly property bool comparing: !!ch.change && !ch.other && !!Store.compare && Store.compare.rev === ch.change.from
     // what it changed, asked once the card is on screen (a revision that is gone simply shows no detail)

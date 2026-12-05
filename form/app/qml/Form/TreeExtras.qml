@@ -86,7 +86,7 @@ Column {
             eyeId: modelData.id; lit: Store.parts.indexOf(modelData.id) >= 0
             swatch: { var a = Store.appearance, l = Store.look(modelData.id === "body" ? "" : modelData.id); return l && l.color ? l.color : "transparent" }
             dim: Store.hiddenParts.indexOf(modelData.id) >= 0
-            value: modelData.volume_mm3 !== null ? F.fmt(modelData.volume_mm3 / 1000, 2) + " cm³" : ""
+            value: modelData.volume_mm3 != null ? F.fmt(modelData.volume_mm3 / 1000, 2) + " cm³" : ""
             tip: "Made by " + modelData.features.map(function (f) { var x = Store.featureById(f); return x ? x.label : f }).join(", ") + (modelData.moved_by.length ? "; moved by " + modelData.moved_by.join(", ") : "")
             onClicked: Store.pickParts(Store.parts.length === 1 && Store.parts[0] === modelData.id ? [] : [modelData.id]) } }
     Row_ { visible: tx.part === "head"; objectName: "treeOrigin"; icon: "crosshair"; name: "Origin"; chevron: true; open: tx.originOpen; value: "XY · XZ · YZ"

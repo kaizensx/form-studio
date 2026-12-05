@@ -121,7 +121,10 @@ def journey_export_for_unreal(ui):
         return
     ui.click_text("Unreal", within=ui.item("gamePreset"))
     ui.click("gameExport")
-    zp = ui.saved(f"{S['pid']}-unreal.zip", 600)
+    # the first zip saved is the export's: built for Unreal, never the glTF asset built above under the Unreal button
+    ui.wait_until(lambda: any(f.stat().st_size > 0 for f in ui.files.glob("*.zip")), 600, "the export to be saved")
+    ui.eq(sorted(f.name for f in ui.files.glob("*.zip")), [f"{S['pid']}-unreal.zip"], "the zip saved is the Unreal export")
+    zp = ui.saved(f"{S['pid']}-unreal.zip")
     with zipfile.ZipFile(zp) as z:
         names = z.namelist()
         rep = json.loads(z.read(next(n for n in names if n.endswith("/report.json"))))

@@ -35,19 +35,32 @@ def journey_lighter(ui):
     ui.wait_until(lambda: ui.store.get("lighterBusy") is True or ui.js("!!Store.lighter"), 10, "the search to start")
     r = ui.wait_until(lambda: ui.js("Store.lighter"), 900, "the lighter candidates")
     ref = ui.api("/projects/%s/lighten" % pid)
-    # (.get: a candidate may come without its slicer weight)
-    ui.eq([(c["id"], c["mass_g"], c.get("slice_g")) for c in r["candidates"]], [(c["id"], c["mass_g"], c.get("slice_g")) for c in ref["candidates"]],
-          "the window shows the engine's candidates")
+    # (.get: without a slicer there is no slicer weight, and without a density (no material, no filament preset) no
+    # mass: the engine's null reaches the window as undefined, which ui.js leaves out)
+    def row(c):
+        return c["id"], c.get("mass_g"), c["volume_cm3"], c.get("slice_g")
+    ui.eq([row(c) for c in r["candidates"]], [row(c) for c in ref["candidates"]], "the window shows the engine's candidates")
     ui.check(len(r["candidates"]) >= 1, f"at least one lighter candidate: {r.get('none_why')} {r.get('rejected')}")
     base = r["baseline"]
     for c in r["candidates"]:
-        ui.check(c["mass_g"] <= base["mass_g"] + 1e-9, f"{c['id']} is not heavier ({c['mass_g']} g vs {base['mass_g']} g)")
+        if base.get("mass_g") is not None:
+            ui.check(c["mass_g"] <= base["mass_g"] + 1e-9, f"{c['id']} is not heavier ({c['mass_g']} g vs {base['mass_g']} g)")
+        else:
+            ui.check(c["volume_cm3"] <= base["volume_cm3"] + 1e-9, f"{c['id']} is not larger ({c['volume_cm3']} vs {base['volume_cm3']} cm³)")
         passed = {x["id"] for x in base["checks"] if x["status"] == "PASS"}
         ui.check(all(x["after"] == "PASS" for x in c["checks"] if x["id"] in passed), f"{c['id']} keeps every passing check")
         if c.get("slice_g") is not None and base.get("slice_g") is not None:
             ui.check(c["slice_g"] < base["slice_g"], f"{c['id']} is lighter in the slicer too")
     ui.wait_until(lambda: len(ui.find_all(name="lighterCandidate")) == len(r["candidates"]), 10, "a row per candidate")
     ui.settle(1200)
+    # each row says what it saves in the best measure known (slicer grams, else computed grams, else cm³), never a
+    # dash for a number that is not there (an unknown arrived as undefined and passed "!== null": "−— g filament")
+    for item, c in zip(ui.find_all(name="lighterCandidate"), r["candidates"]):
+        want = ("g filament" if c.get("saves_slice_g") is not None else "g mass" if c.get("saves_mass_g") is not None else "cm³")
+        said = [t for t in ui.texts(within=item) if t.startswith("−")]
+        ui.check(said and said[0].endswith(want) and "—" not in said[0], f"{c['id']} says what it saves in {want}: {said}")
+        if base.get("slice_g") is None:          # nothing slices here (no slicer): a candidate is "not sliced" as well
+            ui.check("slice failed" not in ui.texts(within=item), f"{c['id']} is not sliced, as the design is not")
     ui.shot("lighter-candidates")
     geo = [c for c in r["candidates"] if c["kind"] == "geometry"]
     ui.check(geo, "a geometry candidate to apply")

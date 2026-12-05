@@ -130,7 +130,7 @@ Column {
                     Item { required property var modelData; objectName: "compareParam-" + modelData.key; width: sc.width; height: 22
                         Txt { width: parent.width - pv.implicitWidth - 10; elide: Text.ElideRight; wrapMode: Text.NoWrap; tone: 2; text: modelData.label; anchors.verticalCenter: parent.verticalCenter }
                         Txt { id: pv; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: 12; wrapMode: Text.NoWrap
-                            text: (modelData.from === null || modelData.from === undefined ? "new" : F.trim(modelData.from)) + " → " + (modelData.to === null || modelData.to === undefined ? "gone" : F.trim(modelData.to)) + (modelData.unit ? " " + modelData.unit : "") } } }
+                            text: (modelData.from == null ? "new" : F.trim(modelData.from)) + " → " + (modelData.to == null ? "gone" : F.trim(modelData.to)) + (modelData.unit ? " " + modelData.unit : "") } } }
                 Item { width: 1; height: 8 }
                 Item { width: sc.width; height: 18
                     Txt { kind: "cap"; text: "The solid" }

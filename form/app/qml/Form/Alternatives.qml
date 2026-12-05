@@ -29,8 +29,8 @@ Column {
     readonly property int cols: result && result.axes.length > 1 && result.rows.length % 3 === 0 && result.rows.length % 4 !== 0 ? 3 : 4
     readonly property int gap: 12
     readonly property real cardW: Math.floor((width - (cols - 1) * gap) / cols)
-    readonly property bool hasTip: okRows.some(function (x) { return x.metrics.stability !== null && x.metrics.stability !== undefined })
-    readonly property bool hasFit: okRows.some(function (x) { return x.metrics.fit !== null && x.metrics.fit !== undefined })
+    readonly property bool hasTip: okRows.some(function (x) { return x.metrics.stability != null })
+    readonly property bool hasFit: okRows.some(function (x) { return x.metrics.fit != null })
     // how many candidates the fields ask for (shown before building)
     readonly property int planned: { var a = parse(v1.text).length, b = ax2 !== ax1 ? parse(v2.text).length : 0; return b > 0 ? a * b : a }
 
