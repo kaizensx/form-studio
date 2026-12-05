@@ -21,6 +21,10 @@ class Replace(unittest.TestCase):
         real, calls = os.replace, []
 
         def busy(src, dst):
+            # os.replace is patched for the whole process: count only this file, so a
+            # background thread that saves something meanwhile is not taken for a retry
+            if str(dst) != str(b):
+                return real(src, dst)
             calls.append(1)
             if len(calls) < 4:
                 raise PermissionError(13, "The process cannot access the file because it is being used by another process")
