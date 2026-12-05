@@ -82,7 +82,7 @@ Column {
 
     // ── what needs a look: failures and reviews, in full ─────
     function checkText(c) {
-        return "- " + c.status + " · " + c.label + (c.value !== undefined && c.value !== null && c.value !== "" ? " = " + c.value : "")
+        return "- " + c.status + " · " + c.label + (c.value != null && c.value !== "" ? " = " + c.value : "")
             + (c.evidence ? " (" + c.evidence + ")" : "") + (c.detail ? ": " + c.detail : "") + (c.id ? " [check " + c.id + "]" : "")
             + (c.feature ? " [feature " + c.feature + "]" : "")
     }
@@ -116,7 +116,7 @@ Column {
                         Item { width: parent.width; height: Math.max(lab.implicitHeight, 17) + (val.under ? val.implicitHeight + 3 : 0)
                             Tag { text: cr.modelData.status; y: 1 }
                             Txt { id: lab; x: 50; width: parent.width - 50 - (val.under ? 0 : val.width + 10); text: cr.modelData.label; font.weight: 550 }
-                            Txt { id: val; mono: true; text: String(cr.modelData.value === undefined || cr.modelData.value === null ? "" : cr.modelData.value)
+                            Txt { id: val; mono: true; text: String(cr.modelData.value == null ? "" : cr.modelData.value)
                                 readonly property bool under: implicitWidth > parent.width - 50 - 110
                                 x: under ? 50 : parent.width - width; y: under ? lab.implicitHeight + 3 : 0
                                 wrapMode: Text.NoWrap; elide: Text.ElideRight; width: Math.min(implicitWidth, under ? parent.width - 50 : 170); horizontalAlignment: under ? Text.AlignLeft : Text.AlignRight } }
@@ -185,7 +185,7 @@ Column {
                     Tag { x: 8; y: 7; text: pr.modelData.evidence || "pass"; kind: pr.modelData.evidence ? pr.modelData.evidence : "PASS" }
                     Txt { x: 92; y: 6; width: parent.width - 92 - pv.width - 16; text: pr.modelData.label; wrapMode: Text.NoWrap; elide: Text.ElideRight }
                     Txt { id: pv; mono: true; font.pixelSize: 12; tone: 2; anchors.right: parent.right; anchors.rightMargin: 8; y: 7
-                        text: String(pr.modelData.value === undefined || pr.modelData.value === null ? "" : pr.modelData.value)
+                        text: String(pr.modelData.value == null ? "" : pr.modelData.value)
                         wrapMode: Text.NoWrap; elide: Text.ElideRight; width: Math.min(implicitWidth, 128); horizontalAlignment: Text.AlignRight }
                     Txt { id: pd; visible: pr.on; kind: "fine"; x: 92; y: 30; width: parent.width - 100
                         text: (pr.modelData.label.length > 22 ? pr.modelData.label + ". " : "") + (pr.modelData.detail || "") + (pr.link ? " Shown on the part." : "") }

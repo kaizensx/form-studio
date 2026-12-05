@@ -67,10 +67,10 @@ Rectangle {
         }
         Txt { visible: !!mc.q.where; width: parent.width; tone: 2; text: mc.q.where || ""; lineHeight: 1.35 }
         Row { spacing: 16
-            Column { spacing: 1; visible: mc.q.current !== null && mc.q.current !== undefined
+            Column { spacing: 1; visible: mc.q.current != null
                 Txt { kind: "cap"; text: "Assumed now" }
                 Txt { mono: true; font.pixelSize: 12; color: Theme.amber; text: F.fmt(mc.q.current, 2) + " " + mc.unit } }
-            Column { spacing: 1; visible: mc.q.tolerance_mm !== null && mc.q.tolerance_mm !== undefined
+            Column { spacing: 1; visible: mc.q.tolerance_mm != null
                 Txt { kind: "cap"; text: "Matters to" }
                 Txt { mono: true; font.pixelSize: 12; text: "± " + F.fmt(mc.q.tolerance_mm, 2) + " mm" } }
             Column { spacing: 1; visible: !!mc.q.param
@@ -84,7 +84,7 @@ Rectangle {
                         { value: "estimate", text: "Estimate", tip: "Kept as assumed: an estimate is not a measurement" }] }
             Row { width: parent.width; spacing: 6
                 Field { id: num; objectName: "measureValue"; width: parent.width - go.width - 6; numeric: true; unit: mc.unit
-                    placeholder: mc.q.current !== null && mc.q.current !== undefined ? "e.g. " + F.fmt(mc.q.current, 1) : "The number you measured"
+                    placeholder: mc.q.current != null ? "e.g. " + F.fmt(mc.q.current, 1) : "The number you measured"
                     onAccepted: mc.send() }
                 Btn { id: go; objectName: "measureSend"; kind: "primary"; icon: "check"; text: "Use it"; busy: mc.sending; enabled: mc.valid
                     tip: mc.method === "estimate" ? "Updates the design; the value stays assumed" : "Updates the design; recorded as measured with " + mc.method
@@ -97,7 +97,7 @@ Rectangle {
         Row { visible: !mc.open && !!mc.ans && !mc.ans.closed; width: parent.width; spacing: 7
             Icon { name: "circle_check"; size: 13; color: mc.ans && mc.ans.source === "measured" ? Theme.pass : Theme.amber; anchors.verticalCenter: parent.verticalCenter }
             Txt { objectName: "measureAnswer"; width: parent.width - 22; tone: 2
-                text: !mc.ans ? "" : (mc.ans.value !== undefined && mc.ans.value !== null ? F.fmt(mc.ans.value, 2) + " " + mc.unit : mc.ans.text)
+                text: !mc.ans ? "" : (mc.ans.value != null ? F.fmt(mc.ans.value, 2) + " " + mc.unit : mc.ans.text)
                       + (mc.ans.method ? " · " + (mc.ans.method === "estimate" ? "estimated, kept as assumed" : "measured with " + mc.ans.method) : "")
                       + (mc.ans.rev ? " · " + F.pad(mc.ans.rev) : "") } }
         Txt { visible: !mc.open && (!mc.ans || !!mc.ans.closed); width: parent.width; kind: "fine"

@@ -22,7 +22,7 @@ Column {
         : kind === "drawing" ? [r.name || "Sheet", r.dims.length + " dimensions, " + r.dims.filter(function (d) { return d.editable }).length + " bound to a parameter"]
         : kind === "stack" ? [Results.fmt(r.gap.nominal, ""), "mm gap, RSS " + Results.fmt(r.rss[0], "") + " to " + Results.fmt(r.rss[1], "mm")]
         : kind === "topology" ? [String(Math.max(0, (r.history || []).length - 1)), "iterations" + (r.converged ? ", converged" : ", stopped before converging")]
-        : kind === "lattice" ? [Results.fmt(r.density.measured !== null && r.density.measured !== undefined ? r.density.measured : r.density.computed, ""), "relative density, " + r.label]
+        : kind === "lattice" ? [Results.fmt(r.density.measured != null ? r.density.measured : r.density.computed, ""), "relative density, " + r.label]
         : kind === "scan" ? [F.fmt(100 * r.stats.within_tol_share, 1) + " %", "of the scan within ±" + Results.fmt(r.tolerance, "mm")]
         : kind === "front" && r.front ? [String(r.front.length), r.app === "inverse" ? "variants on the front" : "orientations on the front"]
         : kind === "motion" && r.clearance && r.clearance.min ? [Results.fmt(r.clearance.min.clearance_mm, ""), "mm smallest gap, at " + Results.fmt(r.clearance.min.t, "s")] : null
@@ -67,9 +67,9 @@ Column {
             readonly property var ext: conv.c ? conv.c.extrapolated : null
             onPtsChanged: requestPaint(); onWidthChanged: requestPaint(); Component.onCompleted: requestPaint()
             Connections { target: Theme; function onDarkChanged() { cv.requestPaint() } }
-            function px(i, n) { return 6 + (width - 12 - (ext !== null && ext !== undefined ? 34 : 0)) * (n > 1 ? i / (n - 1) : 0) }
+            function px(i, n) { return 6 + (width - 12 - (ext != null ? 34 : 0)) * (n > 1 ? i / (n - 1) : 0) }
             onPaint: { var g = getContext("2d"); g.reset(); var n = pts.length; if (n < 2) return
-                var lo = Infinity, hi = -Infinity, i, hasExt = ext !== null && ext !== undefined
+                var lo = Infinity, hi = -Infinity, i, hasExt = ext != null
                 for (i = 0; i < n; i++) { lo = Math.min(lo, pts[i].value); hi = Math.max(hi, pts[i].value) }
                 if (hasExt) { lo = Math.min(lo, ext); hi = Math.max(hi, ext) }
                 var span = Math.max(hi - lo, Math.abs(hi) * 1e-6, 1e-12), H = height
@@ -103,7 +103,7 @@ Column {
                 Txt { id: rt; x: 16; y: 5; width: parent.width - 16 - rv.width - 8; font.pixelSize: 12; tone: rule.modelData.status === "n/a" ? 3 : 1; text: rule.modelData.title }
                 Txt { id: rv; anchors.right: parent.right; y: 5; mono: true; font.pixelSize: 12; tone: 2; wrapMode: Text.NoWrap; opacity: fb.visible ? 0 : 1
                     text: rule.modelData.status === "not_checked" ? "not checked" : rule.modelData.status === "n/a" ? "n/a"
-                        : rule.modelData.value !== null && rule.modelData.value !== undefined ? Results.fmt(Number(rule.modelData.value), rule.modelData.unit) : rule.modelData.status }
+                        : rule.modelData.value != null ? Results.fmt(Number(rule.modelData.value), rule.modelData.unit) : rule.modelData.status }
                 HoverHandler { id: hh; onHoveredChanged: { if (hovered && rule.modelData.faces.length) Results.litRule = rule.modelData.id; else if (!hovered && Results.litRule === rule.modelData.id) Results.litRule = "" } }
                 Tip { show: hh.hovered && !fb.hovered; text: (rule.modelData.reason || rule.modelData.why || "") + (rule.modelData.faces.length ? " Lit on the part: " + rule.modelData.faces.length + " face" + (rule.modelData.faces.length > 1 ? "s." : ".") : "") }
                 Btn { id: fb; objectName: "fix-" + rule.modelData.id; visible: !!rule.fx && (rule.modelData.status === "fail" || rule.modelData.status === "warn") && hh.hovered && !Results.fix
@@ -158,14 +158,14 @@ Column {
                 v: modelData.value && modelData.value.length ? F.fmt(modelData.value[Math.min(Results.frame, modelData.value.length - 1)], 1) + " " + (modelData.unit || "") : ""
                 ev: modelData.role === "driven" ? "specified" : "computed" } }
         Line { k: "Smallest gap"; v: rc.kind === "motion" && rc.r.clearance ? rc.r.clearance.value : "not checked"; ev: rc.kind === "motion" && rc.r.clearance ? "computed" : "" }
-        Line { k: "First contact"; v: rc.kind === "motion" && rc.r.clearance ? (rc.r.clearance.first_contact_t !== null && rc.r.clearance.first_contact_t !== undefined ? Results.fmt(rc.r.clearance.first_contact_t, "s") : "none") : ""; ev: "computed" }
+        Line { k: "First contact"; v: rc.kind === "motion" && rc.r.clearance ? (rc.r.clearance.first_contact_t != null ? Results.fmt(rc.r.clearance.first_contact_t, "s") : "none") : ""; ev: "computed" }
     }
 
     // ── tolerance stack-up: the gap's numbers and the largest shares ──
     Column { width: parent.width; spacing: 2; visible: rc.kind === "stack"
         Line { k: "Worst case"; v: rc.kind === "stack" ? Results.fmt(rc.r.worst_case[0], "") + " to " + Results.fmt(rc.r.worst_case[1], "mm") : ""; ev: "computed" }
         Line { k: "RSS"; v: rc.kind === "stack" ? Results.fmt(rc.r.rss[0], "") + " to " + Results.fmt(rc.r.rss[1], "mm") : ""; ev: "computed" }
-        Line { k: "Cpk"; v: rc.kind === "stack" && rc.r.cpk !== null && rc.r.cpk !== undefined ? rc.r.cpk.toFixed(2) : "no spec"; ev: rc.kind === "stack" ? Results.evWord(rc.r.spec.evidence) : "" }
+        Line { k: "Cpk"; v: rc.kind === "stack" && rc.r.cpk != null ? rc.r.cpk.toFixed(2) : "no spec"; ev: rc.kind === "stack" ? Results.evWord(rc.r.spec.evidence) : "" }
         Repeater { model: rc.kind === "stack" ? rc.r.chart : []
             Line { required property var modelData; objectName: "stackShare"; k: modelData.label; v: F.fmt(modelData.percent, 1) + " %"; ev: "computed" } }
     }
@@ -177,14 +177,14 @@ Column {
     Column { width: parent.width; spacing: 2; visible: rc.kind === "lattice"
         readonly property var dn: rc.kind === "lattice" ? rc.r.density : ({})
         Line { k: "Relative density, the cell"; v: Results.fmt(parent.dn.computed, ""); ev: "computed" }
-        Line { visible: parent.dn.measured !== null && parent.dn.measured !== undefined; k: "The built solid"; v: Results.fmt(parent.dn.measured, ""); ev: "measured" }
+        Line { visible: parent.dn.measured != null; k: "The built solid"; v: Results.fmt(parent.dn.measured, ""); ev: "measured" }
         Line { k: "Drawn here"; v: Results.fmt(parent.dn.drawn, ""); ev: "computed"; note: rc.kind === "lattice" ? rc.r.representation : "" } }
     Column { width: parent.width; spacing: 2; visible: rc.kind === "topology"
         readonly property var h: rc.kind === "topology" ? (rc.r.history || []) : []
         readonly property var at: h.length ? h[Math.min(h.length - 1, Results.iteration)] : null
         Line { k: "Iteration"; v: rc.kind === "topology" ? Results.iteration + " of " + Results.duration : ""; ev: "simulated" }
         Line { k: "Compliance"; v: parent.at && parent.at.compliance ? Results.fmt(parent.at.compliance, "N·mm") : "the even start"; ev: "simulated" }
-        Line { k: "Material kept"; v: parent.at && parent.at.volume !== null && parent.at.volume !== undefined ? F.fmt(100 * parent.at.volume, 1) + " %" : ""; ev: "computed"
+        Line { k: "Material kept"; v: parent.at && parent.at.volume != null ? F.fmt(100 * parent.at.volume, 1) + " %" : ""; ev: "computed"
             note: rc.kind === "topology" ? rc.r.resolution : "" }
     }
 
@@ -194,7 +194,7 @@ Column {
         readonly property var pt: { if (rc.kind !== "front") return null; var ps = rc.r.points; for (var i = 0; i < ps.length; i++) if (ps[i].index === Results.point) return ps[i]; return null }
         Repeater { model: parent.pt ? rc.r.axes : []
             Line { required property var modelData; required property int index; k: modelData.label; v: Results.fmt(parent.pt.at[index], modelData.unit); ev: rc.r.app === "inverse" ? "simulated" : index === 0 ? "computed" : "modelled" } }
-        Line { visible: !!parent.pt && rc.r.app === "printOrient"; k: "Tips over at"; v: parent.pt && parent.pt.tip_over_deg !== undefined && parent.pt.tip_over_deg !== null ? F.fmt(parent.pt.tip_over_deg, 0) + "°" : ""; ev: "computed"
+        Line { visible: !!parent.pt && rc.r.app === "printOrient"; k: "Tips over at"; v: parent.pt && parent.pt.tip_over_deg != null ? F.fmt(parent.pt.tip_over_deg, 0) + "°" : ""; ev: "computed"
             note: parent.pt ? (parent.pt.label || "") : "" }
         // the part on the stage lies this way (a preview); the print setup changes only with Use this
         Row { visible: !!parent.pt && rc.r.app === "printOrient"; spacing: 8; topPadding: 6

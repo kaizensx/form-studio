@@ -18,7 +18,7 @@ Repeater3D {
     // the smallest gap measured at time t: the series' nearest sample
     function gapAt(t) {
         var s = r && r.clearance ? r.clearance.series || [] : [], best = null, bd = 1e9
-        for (var i = 0; i < s.length; i++) { var d = Math.abs(s[i].t - t); if (d < bd && s[i].mm !== null && s[i].mm !== undefined) { bd = d; best = s[i].mm } }
+        for (var i = 0; i < s.length; i++) { var d = Math.abs(s[i].t - t); if (d < bd && s[i].mm != null) { bd = d; best = s[i].mm } }
         return best
     }
     readonly property var ghosts: {
@@ -34,7 +34,7 @@ Repeater3D {
         for (var k = 0; k < n; k++) {
             var i = Math.round(k * (P.length - 1) / Math.max(1, n - 1))
             var g = gapAt(T[i] !== undefined ? T[i] : 0)
-            var tint = g === null ? "" : g <= 0 ? "signal" : tol && g < tol ? "amber" : ""
+            var tint = g == null ? "" : g <= 0 ? "signal" : tol && g < tol ? "amber" : ""
             for (var m = 0; m < moving.length; m++) {
                 var xf = vp._xf(moving[m], "assembled", P[i])
                 out.push({ pid: moving[m].id, pos: xf.pos, rot: xf.rot, a: 0.1 + 0.22 * (k + 1) / n, tint: tint })

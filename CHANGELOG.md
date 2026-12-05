@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Game asset export and unknown values
+
+- "Export for Unreal…" (or Unity, or Godot) after building for another engine now builds the asset for the engine you picked. Before, it saved the asset you had already built, such as the glTF zip, under the name of the engine you picked. game_asset with action "export" and no preset still lists the asset built last.
+- A value the engine does not know, such as the mass of a design with no material and no slicer, now shows as unknown everywhere in the app. Several screens checked for "no value" in a way that never matched what the engine sends. Make it lighter showed "−— g filament" for each candidate instead of the volume it saves, and now says "not sliced" for a candidate when nothing is set up to slice, as it does for the design. The same check is fixed in every other screen that had it, such as the printer comparison, cost lines, the bodies and features lists and the results strip.
+
 ### Strength setup: the buttons stay where you can press them
 
 - Picking a held or a loaded face no longer shrinks the pane. The selection panel used to open under it while the setup waited for a face, taking about 140 px from the pane and pushing the setup's lower buttons toward its edge until the face was picked. A feature card that asks for a face benefits in the same way.

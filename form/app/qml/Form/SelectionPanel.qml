@@ -67,7 +67,7 @@ Rectangle {
                     where]
         }
         var head = (x.kind === "face" ? "Face · " : "Point · ") + f.type + (x.kind === "face" ? " · " + F.fmt(f.area_mm2, f.area_mm2 < 100 ? 2 : 1) + " mm²" : "")
-        var nums = F.fmt(x.tilt_deg, 0) + "° from up" + (x.overhang ? " (overhang)" : "") + " · wall " + (x.wall_thickness_mm !== null && x.wall_thickness_mm !== undefined ? F.fmt(x.wall_thickness_mm, 2) : "–")
+        var nums = F.fmt(x.tilt_deg, 0) + "° from up" + (x.overhang ? " (overhang)" : "") + " · wall " + (x.wall_thickness_mm != null ? F.fmt(x.wall_thickness_mm, 2) : "–")
             + (f.diameter_mm ? " · Ø " + F.fmt(f.diameter_mm, 2) : "") + " · " + F.fmt(x.height_above_bed_mm, 1) + " mm up"
         return [head, nums, where]
     }
@@ -127,7 +127,7 @@ Rectangle {
                 text: { var m = sp.sel ? sp.sel.summary : null; if (!m) return ""
                     var t = []
                     if (m.area_mm2) t.push(F.fmt(m.area_mm2, 1) + " mm² selected")
-                    if (m.thinnest_wall_mm !== null && m.thinnest_wall_mm !== undefined) t.push("thinnest wall " + F.fmt(m.thinnest_wall_mm, 2) + " mm")
+                    if (m.thinnest_wall_mm != null) t.push("thinnest wall " + F.fmt(m.thinnest_wall_mm, 2) + " mm")
                     if (m.distance_mm !== undefined) t.push(F.fmt(m.distance_mm, 2) + " mm apart")
                     return t.join(" · ") } }
             Flow {

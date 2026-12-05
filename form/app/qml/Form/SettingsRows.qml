@@ -37,7 +37,7 @@ Rectangle {
                 }
                 Row { id: ctl; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                     // reset to the default
-                    Btn { visible: !rc.sheet.isDefault(row.r) && row.r["default"] !== undefined && row.r["default"] !== null && row.r.key !== "data.dir"
+                    Btn { visible: !rc.sheet.isDefault(row.r) && row.r["default"] != null && row.r.key !== "data.dir"
                         small: true; kind: "quiet"; icon: "rotate_ccw"; tip: "Reset to the default (" + (Array.isArray(row.r["default"]) ? row.r["default"].join(" × ") : String(row.r["default"]) || "empty") + ")"
                         anchors.verticalCenter: parent.verticalCenter; onClicked: { rc.sheet.setEdit(row.r, row.r["default"]); rc.sheet.rev++ } }
                     // true / false
@@ -57,7 +57,7 @@ Rectangle {
                         onPicked: function (val) { rc.sheet.setEdit(row.r, val) } }
                     // text and paths
                     Field { visible: row.r.type === "str" || row.r.type === "path"; width: row.r.type === "path" ? 250 : 280
-                        text: (rc.sheet.rev, String(row.v === null || row.v === undefined ? "" : row.v)); mono: row.r.type === "path"
+                        text: (rc.sheet.rev, String(row.v == null ? "" : row.v)); mono: row.r.type === "path"
                         placeholder: row.r.key === "backup.folder" ? "choose a folder…" : row.r.key === "network.ca_file" ? "none: the system's certificates" : row.r.type === "path" && row.r.key !== "data.dir" ? (row.found ? row.found : "not found: choose…") : ""
                         onEdited: function (t) { rc.sheet.setEdit(row.r, t) } }
                     Btn { visible: row.r.type === "path"; small: true; icon: "folder_open"; tip: "Choose…"; anchors.verticalCenter: parent.verticalCenter

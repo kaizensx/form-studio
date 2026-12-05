@@ -24,7 +24,7 @@ Column {
     onCandsChanged: chosen = cands.length ? cands[0].id : ""
     spacing: 14
 
-    function g(x) { return x === null || x === undefined ? "–" : F.fmt(x, 1) + " g" }
+    function g(x) { return x == null ? "–" : F.fmt(x, 1) + " g" }
     function describe(c) {
         var out = []
         for (var k in (c.changes || {})) out.push(((c.labels || {})[k] || k) + " " + F.fmt(c.changes[k], 2) + " mm")
@@ -46,8 +46,8 @@ Column {
     // ── now ──
     Row { width: parent.width; spacing: 10
         Repeater {
-            model: [{ k: "Computed mass", v: ls.r ? ls.g(ls.r.baseline.mass_g) : "–", d: ls.r ? (ls.r.baseline.density === null ? "set the material to see grams" : "volume × " + F.fmt(ls.r.baseline.density, 2) + " g/cm³ (" + ls.r.baseline.density_source + ")") : "from the solid" },
-                    { k: "Slicer filament", v: ls.r ? (ls.r.baseline.slice_g === null ? "not sliced" : ls.g(ls.r.baseline.slice_g)) : "–", d: ls.r && ls.r.baseline.settings && ls.r.baseline.settings.infill ? "infill " + ls.r.baseline.settings.infill + (ls.r.baseline.settings.walls ? " · " + ls.r.baseline.settings.walls + " walls" : "") : "the slicer's simulation" },
+            model: [{ k: "Computed mass", v: ls.r ? ls.g(ls.r.baseline.mass_g) : "–", d: ls.r ? (ls.r.baseline.density == null ? "set the material to see grams" : "volume × " + F.fmt(ls.r.baseline.density, 2) + " g/cm³ (" + ls.r.baseline.density_source + ")") : "from the solid" },
+                    { k: "Slicer filament", v: ls.r ? (ls.r.baseline.slice_g == null ? "not sliced" : ls.g(ls.r.baseline.slice_g)) : "–", d: ls.r && ls.r.baseline.settings && ls.r.baseline.settings.infill ? "infill " + ls.r.baseline.settings.infill + (ls.r.baseline.settings.walls ? " · " + ls.r.baseline.settings.walls + " walls" : "") : "the slicer's simulation" },
                     { k: "Checks passing", v: ls.r ? ls.r.baseline.passed + " of " + ls.r.baseline.checks.length : "–", d: "each must still pass" }]
             Rectangle { required property var modelData; width: (ls.width - 20) / 3; height: 88; radius: 14; color: Theme.glass
                 Column { x: 14; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 28; spacing: 2
@@ -88,8 +88,8 @@ Column {
                             Tag { text: cr.modelData.kind === "geometry" ? "geometry" : cr.modelData.kind === "settings" ? "print settings" : "both"; kind: cr.modelData.kind === "geometry" ? "computed" : "simulated" }
                             Txt { text: ls.describe(cr.modelData); font.weight: Theme.wSemi; wrapMode: Text.NoWrap; elide: Text.ElideRight; width: cc.width - 230 } }
                         Txt { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; mono: true; color: Theme.pass; font.weight: Theme.wSemi
-                            text: cr.modelData.saves_slice_g !== null ? "−" + F.fmt(cr.modelData.saves_slice_g, 1) + " g filament"
-                                  : cr.modelData.saves_mass_g !== null ? "−" + F.fmt(cr.modelData.saves_mass_g, 1) + " g mass"
+                            text: cr.modelData.saves_slice_g != null ? "−" + F.fmt(cr.modelData.saves_slice_g, 1) + " g filament"
+                                  : cr.modelData.saves_mass_g != null ? "−" + F.fmt(cr.modelData.saves_mass_g, 1) + " g mass"
                                   : "−" + F.fmt(cr.modelData.saves_volume_cm3, 2) + " cm³" } }
                     // before → after, both measures
                     Row { spacing: 22
@@ -99,7 +99,8 @@ Column {
                         Column { spacing: 1
                             Txt { kind: "fine"; text: "Slicer filament" }
                             Txt { mono: true; font.pixelSize: 12
-                                text: cr.modelData.slice_g === null ? (cr.modelData.slice_error ? "slice failed" : "not sliced") : ls.g(ls.r.baseline.slice_g) + "  →  " + ls.g(cr.modelData.slice_g) } }
+                                // "slice failed" only where the design itself slices: with no slicer set up nothing is sliced, as above
+                                text: cr.modelData.slice_g == null ? (cr.modelData.slice_error && ls.r.baseline.slice_g != null ? "slice failed" : "not sliced") : ls.g(ls.r.baseline.slice_g) + "  →  " + ls.g(cr.modelData.slice_g) } }
                         Column { spacing: 1
                             Txt { kind: "fine"; text: "Checks" }
                             Txt { font.pixelSize: 12; color: Theme.pass

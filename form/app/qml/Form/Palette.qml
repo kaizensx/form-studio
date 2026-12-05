@@ -64,7 +64,7 @@ Item {
     property var rest: null
     function pointed(item, mouse) {
         var g = item.mapToItem(pal, mouse.x, mouse.y)
-        if (rest === null) { rest = g; return false }
+        if (rest == null) { rest = g; return false }
         if (rest !== true && Math.abs(g.x - rest.x) + Math.abs(g.y - rest.y) < 3) return false
         rest = true
         return true

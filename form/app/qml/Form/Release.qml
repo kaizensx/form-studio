@@ -408,7 +408,7 @@ Column {
                     Column { id: dcol; y: 6; width: parent.width; spacing: 1
                         Txt { kind: "fine"; tone: 2; font.weight: 600; width: parent.width; text: F.pad(dr.modelData.rev) + " · " + dr.modelData.kind }
                         Txt { kind: "fine"; width: parent.width
-                            text: dr.modelData.text + (dr.modelData.cost_usd !== null && dr.modelData.cost_usd !== undefined ? " ($" + Number(dr.modelData.cost_usd).toFixed(3) + ")" : "") } } } } }
+                            text: dr.modelData.text + (dr.modelData.cost_usd != null ? " ($" + Number(dr.modelData.cost_usd).toFixed(3) + ")" : "") } } } } }
     }
 
     // ── project file ────────────────────────────────────────

@@ -23,8 +23,8 @@ Column {
     function parse(t) { t = String(t).trim().replace(",", "."); return t === "" ? null : parseFloat(t) }
     function setRate(r, text) {
         var v = parse(text)
-        if (v !== null && (isNaN(v) || v < 0)) { Store.toast("That is not a number.", "Use digits, for example 42.50.", true); return }
-        if (!r.overridden && v === null) return
+        if (v != null && (isNaN(v) || v < 0)) { Store.toast("That is not a number.", "Use digits, for example 42.50.", true); return }
+        if (!r.overridden && v == null) return
         if (r.overridden && v === r.value) return
         var b = {}; b[r.id] = v
         post({ rates: b })
@@ -71,13 +71,13 @@ Column {
                         Txt { kind: "fine"; width: parent.width; wrapMode: Text.Wrap
                             text: rr.r.evidence === "sourced" ? "Published: " + F.trim(rr.r.published, 4) + " " + rr.r.published_unit + (rr.r.applies ? " (" + rr.r.applies + ")" : "") + " · " + (rr.r.source || "")
                                 : rr.r.evidence === "assumed" ? "Assumed: " + (rr.r.why || "no published figure")
-                                : rr.r.evidence === "specified" ? (rr.r.published !== null && rr.r.published !== undefined ? "Published: " + F.trim(rr.r.published, 4) + " " + rr.r.published_unit + " · " : "") + (rr.r.source || "")
+                                : rr.r.evidence === "specified" ? (rr.r.published != null ? "Published: " + F.trim(rr.r.published, 4) + " " + rr.r.published_unit + " · " : "") + (rr.r.source || "")
                                 : (rr.r.needs || "No published rate: set your shop's.") }
                         Txt { kind: "fine"; tone: 4; mono: true; font.pixelSize: 10; text: rr.r.id } }
                     Row { id: ctl; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter; spacing: 8
                         Tag { text: rr.r.evidence === "missing" ? "not set" : rr.r.evidence; kind: rr.r.evidence === "assumed" || rr.r.evidence === "missing" ? "assumed" : ""
                             anchors.verticalCenter: parent.verticalCenter }
-                        Field { width: 120; numeric: true; unit: rr.r.unit || ""; placeholder: rr.r.value !== null && rr.r.value !== undefined ? F.trim(rr.r.value, 4) : "set"
+                        Field { width: 120; numeric: true; unit: rr.r.unit || ""; placeholder: rr.r.value != null ? F.trim(rr.r.value, 4) : "set"
                             text: rr.r.overridden ? F.trim(rr.r.value, 6) : ""
                             onAccepted: function (t) { root.setRate(rr.r, t) } } }
                 } } } }

@@ -419,7 +419,7 @@ Item {
                         Txt { id: val; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter
                             width: Math.min(implicitWidth, 220); mono: true; kind: "fine"; tone: 2; elide: Text.ElideMiddle; wrapMode: Text.NoWrap
                             text: !res.row ? "" : res.row.type === "bool" ? (st.current(res.row) ? "On" : "Off")
-                                : (Array.isArray(st.current(res.row)) ? st.current(res.row).join(" × ") : String(st.current(res.row) === null || st.current(res.row) === undefined ? "" : st.current(res.row)))
+                                : (Array.isArray(st.current(res.row)) ? st.current(res.row).join(" × ") : String(st.current(res.row) == null ? "" : st.current(res.row)))
                                   + (res.row.unit && String(st.current(res.row)) !== "" ? " " + res.row.unit : "") }
                         MouseArea { id: rm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                             onClicked: st.jump(res.modelData.tab, res.modelData.anchor) } } } }

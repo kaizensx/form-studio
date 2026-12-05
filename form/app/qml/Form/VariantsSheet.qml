@@ -98,7 +98,7 @@ Column {
                 Column { id: inner; x: 14; y: 14; width: parent.width - 28; spacing: 0
                     Row { height: 18; spacing: 4
                         Tag { visible: card.head; text: "head"; kind: "interface" }
-                        Tag { visible: !card.head && card.c.rev !== null && card.c.rev !== undefined; text: card.c.rev ? F.pad(card.c.rev) : ""; kind: "computed" }
+                        Tag { visible: !card.head && card.c.rev != null; text: card.c.rev ? F.pad(card.c.rev) : ""; kind: "computed" }
                         Tag { visible: !card.head && !card.c.rev; text: "saved draft"; kind: "draft" }
                         Tag { visible: !card.head && !!card.c.is_head; text: "same as head" } }
                     Item { width: 1; height: 8 }

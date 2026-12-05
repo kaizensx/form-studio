@@ -66,12 +66,12 @@ Glass {
         }
         if (dk === "dfm") return d.what || ""
         if (dk === "cam") return "Gouge " + d.summary.gouge_max_mm + " mm, leftover " + d.summary.leftover_mm3 + " mm³, " + d.summary.rapid_collisions + " rapid and " + d.summary.holder_collisions + " holder collisions."
-        if (dk === "flat") return d.verify && d.verify.max_mm !== undefined && d.verify.max_mm !== null ? "Folded back onto the part: largest difference " + Number(d.verify.max_mm).toExponential(1) + " mm over " + d.verify.samples + " points." : ""
+        if (dk === "flat") return d.verify && d.verify.max_mm != null ? "Folded back onto the part: largest difference " + Number(d.verify.max_mm).toExponential(1) + " mm over " + d.verify.samples + " points." : ""
         if (dk === "motion") return d.clearance ? d.clearance.detail : ""
-        if (dk === "stack") return "Worst case " + Results.fmt(d.worst_case[0], "") + " to " + Results.fmt(d.worst_case[1], "mm") + ", RSS " + Results.fmt(d.rss[0], "") + " to " + Results.fmt(d.rss[1], "mm") + (d.cpk !== null && d.cpk !== undefined ? ", Cpk " + d.cpk.toFixed(2) : "") + "."
+        if (dk === "stack") return "Worst case " + Results.fmt(d.worst_case[0], "") + " to " + Results.fmt(d.worst_case[1], "mm") + ", RSS " + Results.fmt(d.rss[0], "") + " to " + Results.fmt(d.rss[1], "mm") + (d.cpk != null ? ", Cpk " + d.cpk.toFixed(2) : "") + "."
         if (dk === "lattice") { var dn = d.density || {}
             return (d.output === "mesh" ? "Mesh body" : "B-rep") + (d.skin ? ", " + F.fmt(d.skin, 1) + " mm skin" : "") + ". "
-                + "Cell " + Results.fmt(dn.computed, "") + " computed" + (dn.measured !== null && dn.measured !== undefined ? ", built " + Results.fmt(dn.measured, "") + " measured" : "")
+                + "Cell " + Results.fmt(dn.computed, "") + " computed" + (dn.measured != null ? ", built " + Results.fmt(dn.measured, "") + " measured" : "")
                 + (d.clipped ? "; first " + d.triangles + " triangles drawn" : "") + "." }
         if (dk === "scan") return (d.known || "") + ". RMS " + Results.fmt(d.stats.rms_mm, "mm") + ", " + Results.fmt(d.stats.min_mm, "") + " to " + Results.fmt(d.stats.max_mm, "mm") + "."
         if (dk === "topology") { var h = d.history || [], a = h.length > 1 ? h[1] : null, b = h.length ? h[h.length - 1] : null
@@ -196,7 +196,7 @@ Glass {
             // motion: the smallest gap of every frame; the tolerance; where it first touches
             Canvas { id: plot; x: tl.x0; width: tl.w; height: 40; visible: ls.dk === "motion"
                 readonly property var c: ls.dk === "motion" ? ls.d.clearance : null
-                readonly property real span: { var m = 0, s = c ? c.series : []; for (var i = 0; i < s.length; i++) if (s[i].mm !== null && s[i].mm > m) m = s[i].mm; return Math.max(m * 1.15, c ? (c.tolerance_mm || 0) * 2 : 0, 1e-6) }
+                readonly property real span: { var m = 0, s = c ? c.series : []; for (var i = 0; i < s.length; i++) if (s[i].mm != null && s[i].mm > m) m = s[i].mm; return Math.max(m * 1.15, c ? (c.tolerance_mm || 0) * 2 : 0, 1e-6) }
                 onCChanged: requestPaint(); onWidthChanged: requestPaint(); Component.onCompleted: requestPaint()
                 Connections { target: Theme; function onDarkChanged() { plot.requestPaint() } }
                 onPaint: { var g = getContext("2d"); g.reset(); if (!c) return
@@ -204,15 +204,15 @@ Glass {
                     g.strokeStyle = Theme.rule2; g.lineWidth = 1; g.beginPath(); g.moveTo(0, H - 0.5); g.lineTo(W, H - 0.5); g.stroke()
                     if (c.tolerance_mm) { var ty = H - c.tolerance_mm / span * H; g.setLineDash([3, 3]); g.strokeStyle = Theme.amber; g.beginPath(); g.moveTo(0, ty); g.lineTo(W, ty); g.stroke(); g.setLineDash([]) }
                     g.strokeStyle = Theme.datum; g.lineWidth = 1.5; g.beginPath(); var pen = false
-                    for (i = 0; i < s.length; i++) { if (s[i].mm === null || s[i].mm === undefined) { pen = false; continue }
+                    for (i = 0; i < s.length; i++) { if (s[i].mm == null) { pen = false; continue }
                         var x = s[i].t / tl.dur * W, y = H - Math.max(0, s[i].mm) / span * H
                         if (pen) g.lineTo(x, y); else g.moveTo(x, y); pen = true }
                     g.stroke()
-                    if (c.first_contact_t !== null && c.first_contact_t !== undefined) { var fx = c.first_contact_t / tl.dur * W; g.strokeStyle = Theme.signal; g.lineWidth = 1.5; g.beginPath(); g.moveTo(fx, 0); g.lineTo(fx, H); g.stroke() } } }
+                    if (c.first_contact_t != null) { var fx = c.first_contact_t / tl.dur * W; g.strokeStyle = Theme.signal; g.lineWidth = 1.5; g.beginPath(); g.moveTo(fx, 0); g.lineTo(fx, H); g.stroke() } } }
             // topology: the compliance of every iteration the engine stored (falling as the layout finds the load path),
             // the iterations drawn up to the one shown
             Canvas { id: tplot; x: tl.x0; y: -4; width: tl.w; height: 18; visible: ls.dk === "topology"
-                readonly property var h: ls.dk === "topology" ? (ls.d.history || []).filter(function (x) { return x.compliance !== null && x.compliance !== undefined }) : []
+                readonly property var h: ls.dk === "topology" ? (ls.d.history || []).filter(function (x) { return x.compliance != null }) : []
                 readonly property real lo: { var m = Infinity; for (var i = 0; i < h.length; i++) m = Math.min(m, h[i].compliance); return isFinite(m) ? m : 0 }
                 readonly property real hi: { var m = -Infinity; for (var i = 0; i < h.length; i++) m = Math.max(m, h[i].compliance); return isFinite(m) ? m : 1 }
                 readonly property int upto: Results.iteration
@@ -232,7 +232,7 @@ Glass {
             Txt { visible: ls.dk === "topology" && tplot.h.length > 1; anchors.right: parent.right; y: parent.height - 14; lineHeight: 1; topPadding: 0; bottomPadding: 0; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.NoWrap
                 text: tplot.h.length > 1 ? "compliance " + Results.fmt(tplot.h[0].compliance, "") + " → " + Results.fmt(tplot.h[tplot.h.length - 1].compliance, "N·mm") : "" }
             Txt { visible: ls.dk === "motion" && !!plot.c; anchors.right: parent.right; y: parent.height - 14; lineHeight: 1; topPadding: 0; bottomPadding: 0; mono: true; font.pixelSize: 11; tone: 3; wrapMode: Text.NoWrap
-                text: plot.c ? "smallest gap, 0 to " + Results.fmt(plot.span, "mm") + (plot.c.first_contact_t !== null && plot.c.first_contact_t !== undefined ? " · first contact " + Results.fmt(plot.c.first_contact_t, "s") : " · no contact") : "" }
+                text: plot.c ? "smallest gap, 0 to " + Results.fmt(plot.span, "mm") + (plot.c.first_contact_t != null ? " · first contact " + Results.fmt(plot.c.first_contact_t, "s") : " · no contact") : "" }
             // the moment shown
             Rectangle { objectName: "scrubHandle"; x: Math.round(tl.x0 + Results.t / tl.dur * tl.w - 1); y: ls.dk === "motion" ? 0 : -4; width: 2; height: ls.dk === "motion" ? 40 : 18; radius: 1; color: Theme.ink }
             MouseArea { objectName: "scrubArea"; x: tl.x0; width: tl.w; y: -6; height: parent.height - 8; cursorShape: Qt.SizeHorCursor
@@ -243,7 +243,7 @@ Glass {
             ChartProbe {
                 objectName: "timeProbe"
                 x: tl.x0; width: tl.w; y: -6; height: parent.height - 8
-                readonly property var mo: ls.dk === "motion" && plot.c ? plot.c.series.filter(function (s) { return s.mm !== null && s.mm !== undefined }) : []
+                readonly property var mo: ls.dk === "motion" && plot.c ? plot.c.series.filter(function (s) { return s.mm != null }) : []
                 readonly property var ops: ls.dk === "cam" && ls.d.setups[Results.setup] ? ls.d.setups[Results.setup].ops : []
                 count: ls.dk === "motion" ? mo.length : ls.dk === "topology" ? tplot.h.length : ls.dk === "cam" ? ops.length : 0
                 posOf: function (i) {

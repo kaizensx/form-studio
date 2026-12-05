@@ -18,7 +18,7 @@ Column {
         Txt { objectName: "bodyTitle"; kind: "h2"; text: bc.b ? bc.b.label : F.plural(bc.ids.length, "part") }
         Tag { text: bc.ids.length > 1 ? "selected" : (Store.bodies.length > 1 ? "part" : "body"); anchors.verticalCenter: parent.verticalCenter } }
     Txt { visible: !!bc.b; tone: 2; width: parent.width; topPadding: 4
-        text: bc.b && bc.b.volume_mm3 !== null ? F.fmt(bc.b.volume_mm3 / 1000, 2) + " cm³ · " + (bc.b.bbox ? [0, 1, 2].map(function (i) { return F.fmt(bc.b.bbox[1][i] - bc.b.bbox[0][i], 1) }).join(" × ") + " mm" : "") : "" }
+        text: bc.b && bc.b.volume_mm3 != null ? F.fmt(bc.b.volume_mm3 / 1000, 2) + " cm³ · " + (bc.b.bbox ? [0, 1, 2].map(function (i) { return F.fmt(bc.b.bbox[1][i] - bc.b.bbox[0][i], 1) }).join(" × ") + " mm" : "") : "" }
     Sec { title: "Made by"; visible: !!bc.b && bc.b.features.length > 0; note: bc.b ? String(bc.b.features.length) : ""
         Flow { width: parent.width; spacing: Theme.s1
             Repeater { model: bc.b ? bc.b.features : []

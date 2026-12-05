@@ -66,7 +66,7 @@ Column {
 
     // printability, computed on the glyphs of the bundled font
     Rectangle { width: parent.width; height: pc.implicitHeight + 24; radius: 14; color: Theme.glass
-        visible: ts.check !== null || ts.checking
+        visible: ts.check != null || ts.checking
         Column { id: pc; x: 14; y: 12; width: parent.width - 28; spacing: 6
             Item { width: parent.width; height: 17
                 Txt { kind: "cap"; text: "Printability"; anchors.verticalCenter: parent.verticalCenter }

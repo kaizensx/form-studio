@@ -16,7 +16,7 @@ Item {
     readonly property real h: height - padB - padT
     function span(k) {
         var lo = Infinity, hi = -Infinity
-        for (var i = 0; i < pts.length; i++) { var v = pts[i].at[k]; if (v === null || v === undefined) continue; lo = Math.min(lo, v); hi = Math.max(hi, v) }
+        for (var i = 0; i < pts.length; i++) { var v = pts[i].at[k]; if (v == null) continue; lo = Math.min(lo, v); hi = Math.max(hi, v) }
         if (!isFinite(lo)) return [0, 1]
         var pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.1 || 1
         return [lo - pad, hi + pad]

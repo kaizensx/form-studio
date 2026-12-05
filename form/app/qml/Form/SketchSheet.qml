@@ -135,7 +135,7 @@ Item {
                 readonly property point m: modelData.type === "dim" ? sk.toPx([(modelData.a[0] + modelData.b[0]) / 2, (modelData.a[1] + modelData.b[1]) / 2]) : Qt.point(0, 0)
                 x: m.x - width / 2; y: m.y - height - 6; width: dl.implicitWidth + 10; height: 18; radius: Theme.rXs; color: Theme.plate; border.color: Theme.alpha(Theme.amber, 0.5)
                 Txt { id: dl; anchors.centerIn: parent; mono: true; font.pixelSize: 11; color: Theme.amber
-                    text: parent.modelData.type !== "dim" ? "" : (parent.modelData.value !== null && parent.modelData.value !== undefined ? F.fmt(parent.modelData.value, 1) : F.fmt(S.dist(parent.modelData.a, parent.modelData.b), 1)) + " mm" + (parent.modelData.label ? " " + parent.modelData.label : "") }
+                    text: parent.modelData.type !== "dim" ? "" : (parent.modelData.value != null ? F.fmt(parent.modelData.value, 1) : F.fmt(S.dist(parent.modelData.a, parent.modelData.b), 1)) + " mm" + (parent.modelData.label ? " " + parent.modelData.label : "") }
                 MouseArea { anchors.fill: parent; onClicked: sk.editingDim = parent.index } } }
         // typing a dimension's value
         Field {
@@ -144,7 +144,7 @@ Item {
             readonly property point m: d ? sk.toPx([(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2]) : Qt.point(0, 0)
             x: Math.max(4, Math.min(pad.width - width - 4, m.x - width / 2)); y: Math.max(4, m.y - height - 6)
             placeholder: d ? F.fmt(S.dist(d.a, d.b), 1) : ""
-            onVisibleChanged: if (visible) { text = d && d.value !== null && d.value !== undefined ? String(d.value) : ""; input.forceActiveFocus() }
+            onVisibleChanged: if (visible) { text = d && d.value != null ? String(d.value) : ""; input.forceActiveFocus() }
             onAccepted: function (t) {
                 var v = parseFloat(String(t).replace(",", ".")), l = sk.prims.slice(), d = Object.assign({}, l[sk.editingDim])
                 d.value = isNaN(v) || v <= 0 ? null : v; l[sk.editingDim] = d; sk.prims = l; sk.editingDim = -1

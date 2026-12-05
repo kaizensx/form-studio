@@ -12,15 +12,15 @@ Column {
     id: sv
     objectName: "studyVerdict"
     property var r: null                          // Results.r of a current strength study
-    readonly property bool lin: !!r && r.linear === true && !!r.safety && r.safety.value !== null && r.safety.value !== undefined
+    readonly property bool lin: !!r && r.linear === true && !!r.safety && r.safety.value != null
     property real k: 1
     readonly property real sf: r && r.safety ? Number(r.safety.value) / k : NaN
-    readonly property real lo: r && r.safety ? Number(r.safety.low !== null && r.safety.low !== undefined ? r.safety.low : r.safety.value) / k : NaN
+    readonly property real lo: r && r.safety ? Number(r.safety.low != null ? r.safety.low : r.safety.value) / k : NaN
     readonly property string load: k === 1 ? "the load" : F.trim(k, 2) + " × the load"
     // one decimal from 2 up, two below (where the margin is the point); a lower bound is rounded down, never up
     function digits(x) { return x >= 2 ? 1 : 2 }
     function down(x) { var d = Math.pow(10, digits(x)); return (Math.floor(x * d + 1e-9) / d).toFixed(digits(x)) }
-    readonly property string sentence: !r || !r.safety || r.safety.value === null || r.safety.value === undefined ? ""
+    readonly property string sentence: !r || !r.safety || r.safety.value == null ? ""
         : lo >= 1 ? "Holds " + load + " with a safety factor of " + F.fmt(sf, digits(sf)) + " (at least " + down(lo) + " with the stated error)."
         : sf >= 1 ? "Not proven at " + load + ": a safety factor of " + F.fmt(sf, 2) + ", but only " + down(lo) + " with the stated error."
         : "Too weak at " + load + ": it holds up to " + down(sf) + " × that (" + down(lo) + " × with the stated error)."

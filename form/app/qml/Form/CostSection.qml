@@ -13,9 +13,9 @@ Column {
     property int copies: 1
     readonly property string cur: c && c.currency ? " " + c.currency : ""
     readonly property string sliceKey: sl ? String(sl.gcode_sha256 || sl.rev) : ""
-    function has(v) { return v !== null && v !== undefined }
-    function money(v) { return v === null || v === undefined ? "" : F.fmt(v, 2) + cur }
-    function num(v) { return v === null || v === undefined ? "" : F.trim(v, 3) }
+    function has(v) { return v != null }
+    function money(v) { return v == null ? "" : F.fmt(v, 2) + cur }
+    function num(v) { return v == null ? "" : F.trim(v, 3) }
     function load() {
         if (!sl) { c = null; return }
         var key = sliceKey
@@ -28,8 +28,8 @@ Column {
     function parse(t) { t = String(t).trim().replace(",", "."); return t === "" ? null : parseFloat(t) }
     function set(key, text, was) {            // a field was left: save only a real change
         var v = parse(text)
-        if (v !== null && (isNaN(v) || v < 0)) { Store.toast("That is not a number.", "Use digits, for example 24.50.", true); return }
-        if (v === was || (v === null && (was === null || was === undefined))) return
+        if (v != null && (isNaN(v) || v < 0)) { Store.toast("That is not a number.", "Use digits, for example 24.50.", true); return }
+        if (v === was || (v == null && (was == null))) return
         var b = {}; b[key] = v
         if (key === "price_per_kg") b.filament_type = c.filament.filament_type || ""
         save(b)

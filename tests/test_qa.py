@@ -203,6 +203,39 @@ class PopupsNameTheirOwner(unittest.TestCase):
         self.assertNotIn("parent.width", self.own_text(src, m.end() - 1))
 
 
+class NoStrictNull(unittest.TestCase):
+    """The engine's null reaches the interface as undefined: the bridge hands each reply to QML as a QVariant, and a
+    None inside a map becomes undefined there. A "=== null" test on an engine value is never true, so an unknown was
+    shown as a number ("−— g filament" in Make it lighter with no material and no slicer, lighter_replace, 12-05).
+    The interface compares with null loosely (== null: null or undefined)."""
+
+    def test_no_strict_null_comparison_in_the_interface(self):
+        bad = []
+        for f in [*QML.glob("*.qml"), *QML.glob("*.js"), QML.parent / "Main.qml"]:
+            src = f.read_text(encoding="utf-8")
+            bad += [f"{f.name}:{src.count(chr(10), 0, m.start()) + 1}" for m in re.finditer(r"[!=]==\s*null\b|\bnull\s*[!=]==", src)]
+        self.assertEqual(bad, [])
+
+    def test_a_none_arrives_as_undefined(self):
+        """What the rule is for, on the real transport: Bridge.reply's QVariant turns None into undefined."""
+        import sys
+        src = (ROOT / "form" / "app" / "bridge.py").read_text(encoding="utf-8")
+        self.assertIn('reply = Signal(int, bool, "QVariant")', src, "the probe below is the bridge's own transport")
+        probe = ("import sys\nfrom PySide6.QtCore import QObject, Signal, QTimer\nfrom PySide6.QtGui import QGuiApplication\n"
+                 "from PySide6.QtQml import QQmlApplicationEngine\nclass B(QObject):\n    reply = Signal(int, bool, 'QVariant')\n"
+                 "app = QGuiApplication(sys.argv); b = B(); e = QQmlApplicationEngine(); e.rootContext().setContextProperty('B', b)\n"
+                 "e.loadData(b'import QtQuick\\nQtObject { property var c: Connections { target: B; function onReply(i, ok, p) {"
+                 " console.log(\"seen\", p.m === undefined, p.m == null, p.m === null); Qt.quit() } } }')\n"
+                 "QTimer.singleShot(0, lambda: b.reply.emit(1, True, {'m': None}))\napp.exec()\n")
+        import subprocess
+        r = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=60,
+                           env=dict(os.environ, QT_QPA_PLATFORM="offscreen"))
+        out = r.stdout + r.stderr
+        if "seen" not in out:
+            self.skipTest("no Qt platform to run QML here: " + out[-300:])
+        self.assertIn("seen true true false", out)
+
+
 class WindowsConsole(unittest.TestCase):
     """Found on a Windows runner: `form run` printed JSON containing "Δ" to a cp1252 pipe and failed."""
 

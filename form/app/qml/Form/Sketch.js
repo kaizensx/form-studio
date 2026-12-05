@@ -39,7 +39,7 @@ function describe(p) {
     if (p.type === "circle") return "Circle Ø " + f(2 * p.r) + " mm"
     if (p.type === "arc") { var s = ((p.end_deg - p.start_deg) % 360 + 360) % 360; return "Arc R " + f(p.r) + " mm, " + Math.round(s) + "°" }
     if (p.type === "path") return "Freehand, " + p.points.length + " points"
-    if (p.type === "dim") return (p.value !== null && p.value !== undefined ? "Dimension " + f(p.value) + " mm (stated)" : "Dimension " + f(dist(p.a, p.b)) + " mm (drawn)") + (p.label ? " · " + p.label : "")
+    if (p.type === "dim") return (p.value != null ? "Dimension " + f(p.value) + " mm (stated)" : "Dimension " + f(dist(p.a, p.b)) + " mm (drawn)") + (p.label ? " · " + p.label : "")
     return p.type
 }
 
@@ -56,7 +56,7 @@ function toJson(prims, opts) {
             else if (p.type === "circle") { o.c = pt(p.c); o.r = r2(p.r) }
             else if (p.type === "arc") { o.c = pt(p.c); o.r = r2(p.r); o.start_deg = r2(p.start_deg); o.end_deg = r2(p.end_deg) }
             else if (p.type === "path") { o.points = p.points.map(pt) }
-            else if (p.type === "dim") { o.a = pt(p.a); o.b = pt(p.b); o.value = p.value === null || p.value === undefined ? null : r2(p.value); o.label = p.label || "" }
+            else if (p.type === "dim") { o.a = pt(p.a); o.b = pt(p.b); o.value = p.value == null ? null : r2(p.value); o.label = p.label || "" }
             return o
         })
     }

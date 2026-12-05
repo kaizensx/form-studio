@@ -21,7 +21,7 @@ function parse(hex) {
     if (!/^[0-9a-fA-F]{6}$/.test(h)) return null
     return [parseInt(h.slice(0, 2), 16) / 255, parseInt(h.slice(2, 4), 16) / 255, parseInt(h.slice(4, 6), 16) / 255]
 }
-function valid(hex) { return parse(hex) !== null }
+function valid(hex) { return parse(hex) != null }
 function hex(c) {
     function two(v) { var s = Math.round(_clamp(v) * 255).toString(16); return s.length < 2 ? "0" + s : s }
     return "#" + two(c[0]) + two(c[1]) + two(c[2])
