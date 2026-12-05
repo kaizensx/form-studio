@@ -1,1 +1,1 @@
-flaky retry: test_click_paths (click_paths.py) passed on the retry; the first run: 
+flaky retry: test_no_printer (no_printer.py) passed on the retry; the first run: 
