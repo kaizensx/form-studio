@@ -12,7 +12,7 @@ In normal use it is read as always. A run is isolated (tests, interface journeys
   * FORM_CONFIG names a studio.toml inside the temporary folder; or
   * FORM_DATA names a folder inside the temporary folder.
 
-A Project folder or a studio.toml elsewhere (another disk, a NAS, D:\FORM) is a person's choice, never a run's,
+A Project folder or a studio.toml elsewhere (another disk, a NAS, D:\\FORM) is a person's choice, never a run's,
 so it reads the host as always. The app passes its own state to the tool servers it starts (FORM_ISOLATED).
 
 An isolated run reads host locations from a stand-in home instead of the real one: FORM_HOST_HOME, else
