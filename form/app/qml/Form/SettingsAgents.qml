@@ -60,7 +60,7 @@ Column {
             Item { width: parent.width; height: 24
                 Txt { kind: "cap"; text: "Your providers"; anchors.verticalCenter: parent.verticalCenter }
                 Btn { objectName: "addProvider"; readonly property string settingsAnchor: "act:add-provider"; small: true; kind: "quiet"; icon: "plus"; text: "Add a provider…"
-                    visible: pg.sheet.editingProvider != null; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    visible: pg.sheet.editingProvider === undefined || !!pg.sheet.editingProvider; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                     onClicked: pg.sheet.editingProvider = null } }
             Txt { kind: "fine"; tone: 2; width: parent.width; visible: pg.sheet.providers.length === 0 && pg.sheet.editingProvider === undefined
                 text: "None yet. A model service that is not listed above, a company gateway or a server on your network: give its address and Form Studio finds the format, the models and whether they call tools." }
