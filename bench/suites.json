@@ -268,10 +268,10 @@
      "group": "Euler buckling of a column",
      "item": "buckling load factor",
      "expected": 10.794879813691484,
-     "got": 10.814703730163355,
+     "got": 10.814703730096332,
      "unit": "",
      "tolerance": 0.02,
-     "error": 0.0018364184515262628,
+     "error": 0.0018364184453174193,
      "relative": true,
      "pass": true,
      "source": "Euler: pi^2 E I/(4 L^2) / P",
@@ -806,11 +806,11 @@
     "netgen-mesher": "6.2.2608"
    },
    "cases": 26,
-   "seconds": 81.87,
+   "seconds": 79.84,
    "python": "3.12.16",
    "passed": 61,
    "failed": 0,
-   "commit": "180376444638b1a4f5af59c5fe471c5ba0bac7fd",
+   "commit": "7cc20b94ec0bc5ee8318174bd47a8361f36f2b7e",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
@@ -2070,11 +2070,11 @@
      "note": ""
     }
    ],
-   "seconds": 23.1,
+   "seconds": 22.85,
    "python": "3.12.16",
    "passed": 96,
    "failed": 0,
-   "commit": "180376444638b1a4f5af59c5fe471c5ba0bac7fd",
+   "commit": "7cc20b94ec0bc5ee8318174bd47a8361f36f2b7e",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
@@ -3959,7 +3959,7 @@
    "python": "3.12.16",
    "passed": 138,
    "failed": 5,
-   "commit": "180376444638b1a4f5af59c5fe471c5ba0bac7fd",
+   "commit": "7cc20b94ec0bc5ee8318174bd47a8361f36f2b7e",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
@@ -6823,7 +6823,7 @@
    "python": "3.12.16",
    "passed": 219,
    "failed": 0,
-   "commit": "180376444638b1a4f5af59c5fe471c5ba0bac7fd",
+   "commit": "7cc20b94ec0bc5ee8318174bd47a8361f36f2b7e",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
@@ -6845,7 +6845,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 57.5 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 56.1 s"
     },
     {
      "group": "bracket: stepped_bracket",
@@ -6858,7 +6858,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 188.7 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 187.8 s"
     },
     {
      "group": "flange: bolt_flange",
@@ -6871,7 +6871,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 18.2 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 17.5 s"
     },
     {
      "group": "turned shaft: turned_shaft",
@@ -6884,7 +6884,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 23.1 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 22.1 s"
     },
     {
      "group": "turned shaft: flanged_shaft",
@@ -6897,7 +6897,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 196.9 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 190.2 s"
     },
     {
      "group": "enclosure with holes: enclosure_with_holes",
@@ -6910,7 +6910,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 147.5 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 162.7 s"
     },
     {
      "group": "filleted block: filleted_block",
@@ -6923,7 +6923,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 75.55 %, editable 100.0 %, gates pass, 197.0 s"
+     "note": "B-rep 75.55 %, editable 100.0 %, gates pass, 195.9 s"
     },
     {
      "group": "scan artifacts: bolt_flange+noise",
@@ -6949,7 +6949,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 18.7 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 17.7 s"
     },
     {
      "group": "scan artifacts: bolt_flange+dropout",
@@ -6965,11 +6965,11 @@
      "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 17.9 s"
     }
    ],
-   "seconds": 917.56,
+   "seconds": 918.76,
    "python": "3.12.16",
    "passed": 10,
    "failed": 0,
-   "commit": "180376444638b1a4f5af59c5fe471c5ba0bac7fd",
+   "commit": "7cc20b94ec0bc5ee8318174bd47a8361f36f2b7e",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
