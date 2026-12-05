@@ -179,7 +179,7 @@ VERSION_LINES = {"form/__init__.py": re.compile(r'__version__ = "[^"]*"'),
 RELEASE_TOOLING = ("scripts/ci/release_gate.py", "scripts/ci/status_data.py", "scripts/ci/release_notes.py",
                    "scripts/ci/next_version.py", "scripts/ci/pyver.py", "scripts/ci/common.py",
                    "scripts/compat/watch.py", "tests/test_release_system.py", "tests/test_release_line.py",
-                   "docs/RELEASING.md")
+                   "docs/RELEASING.md", ".github/workflows/ci.yml")
 
 
 def version_line_only(path: str, patch: str | None) -> bool:
