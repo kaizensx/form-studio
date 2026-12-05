@@ -846,7 +846,11 @@ Item {
             readonly property bool folded: Ws.dockTouched && Ws.dockCollapsed
             readonly property bool showMap: false      // the map's legend is the strip under the part (ResultStrip), not a panel here
             readonly property bool showMeasures: Store.measures.length > 0
-            readonly property bool showSel: ws.tool === "annotate" || Store.selItems.length > 0 || !!Store.annFocus
+            // not while a card asks for a face (Store.facePick: a strength setup's held face, a feature's end condition): that
+            // pick goes to the card, never to the selection, and the panel took its room from the pane above, so the card's
+            // own buttons went under the pane's edge for as long as the pick lasted and came back with it (a press on
+            // "Pick a loaded face" right after the held face landed on the part instead)
+            readonly property bool showSel: (ws.tool === "annotate" && !Store.facePick) || Store.selItems.length > 0 || !!Store.annFocus
             // refinement: in Design, with Refine on its header (a design that can take refine features); anywhere
             // while a job runs or proposes, while there are proposals to pick from, while the head carries refine
             // changes, or when the last run failed
