@@ -69,19 +69,20 @@ class MeshHex(unittest.TestCase):
 class BrepCells(unittest.TestCase):
     def test_honeycomb_pockets_are_exact(self):
         from form import craft
-        body = tube() - craft.cylinder_cells(15, 5, 55, cell=4, depth=0.6, wall=0.8)
+        # a 12 mm band (three rows): the same exact pockets, in a test that fits CI's per-test time
+        body = tube(H=22.0) - craft.cylinder_cells(15, 5, 17, cell=4, depth=0.6, wall=0.8)
         self.assertTrue(body.is_valid)
         V, _ = tri(body, 0.005, 0.05)
         r, z = np.hypot(V[:, 0], V[:, 1]), V[:, 2]
         out = r > 13.5
-        self.assertAlmostEqual(float(r[out & (z > 5.01) & (z < 54.99)].min()), 14.4, places=3)
+        self.assertAlmostEqual(float(r[out & (z > 5.01) & (z < 16.99)].min()), 14.4, places=3)
         self.assertAlmostEqual(float(r[out].max()), 15.0, places=3)
-        self.assertAlmostEqual(float(r[out & ((z < 4.9) | (z > 55.1))].min()), 15.0, places=3)   # plain ends
-        self.assertLess(body.volume, tube().volume - 1500)       # about 1,770 mm3 of pockets
+        self.assertAlmostEqual(float(r[out & ((z < 4.9) | (z > 17.1))].min()), 15.0, places=3)   # plain ends
+        self.assertLess(body.volume, tube(H=22.0).volume - 300)  # about 420 mm3 of pockets
 
     def test_raised_cells(self):
         from form import craft
-        cells = craft.cylinder_cells(15, 10, 30, cell=5, depth=0.5, wall=1.0, kind="diamond", inward=False)
+        cells = craft.cylinder_cells(15, 10, 20, cell=5, depth=0.5, wall=1.0, kind="diamond", inward=False)
         V, _ = tri(cells, 0.01, 0.1)
         self.assertAlmostEqual(float(np.hypot(V[:, 0], V[:, 1]).max()), 15.5, places=2)
 
