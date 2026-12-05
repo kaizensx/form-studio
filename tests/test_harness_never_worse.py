@@ -51,7 +51,9 @@ class Cam(unittest.TestCase):
         cls.tri, cls.holes = tris(body)
 
     def test_unreachable_features_are_named_and_the_program_is_not_a_pass(self):
-        pl = cam.make_plan(self.tri, self.holes, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0}})
+        # one setup from +Z (the default would turn the part over, and the underside pocket with it)
+        pl = cam.make_plan(self.tri, self.holes, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0},
+                                                  "workholding": "one"})
         un = pl["unreached"]
         self.assertEqual(len(un["regions"]), 2, un["regions"])
         hole = next(g for g in un["regions"] if g.get("hole"))
@@ -70,6 +72,10 @@ class Cam(unittest.TestCase):
         pl2 = cam.make_plan(self.tri, self.holes, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0},
                                                    "setups": ["+Z", "-Z", "+X"]})
         self.assertEqual(pl2["unreached"]["regions"], [])
+        # by default the part is turned over: −Z is the second setup, and only the side hole is left unreached
+        pl3 = cam.make_plan(self.tri, self.holes, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0}})
+        self.assertEqual([s["name"] for s in pl3["setups"]], ["+Z", "−Z"])
+        self.assertEqual([bool(g.get("hole")) for g in pl3["unreached"]["regions"]], [True])
 
     def test_unknown_keys_and_values_are_refused_at_every_level(self):
         bad = [{"zero": "part_top"}, {"origin": "middle"}, {"feeds": {"T1": {"rpm": 9000}}},

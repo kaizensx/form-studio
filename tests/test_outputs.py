@@ -224,7 +224,9 @@ class Tools(unittest.TestCase):
 
     def test_flat_pattern_dxf_is_delivered(self):
         """The cut file a flat pattern writes is in the design's outputs folder, beside its result."""
-        from test_sheet import DESIGN as SHEET
+        here = os.environ["FORM_DATA"]
+        from test_sheet import DESIGN as SHEET                # its import points FORM_DATA at its own folder
+        os.environ["FORM_DATA"] = here                       # and the server's Studio would follow it there
         p = self.st.create_design("Tray out", SHEET, purpose="model")
         r = tool(self.srv, "flat_pattern", {"project": p["id"]})
         self.assertEqual(r["kind"], "flat pattern", r)
