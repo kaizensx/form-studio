@@ -117,13 +117,17 @@ def unfolded(st, p: dict, options: dict | None = None, rev: int | None = None, f
 def summary(res: dict) -> dict:
     """The unfold without its bulky parts, for MCP and the CLI."""
     out = {k: res.get(k) for k in ("project", "rev", "ok", "reasons", "t", "size_mm", "area_mm2", "outline_mm",
-                                   "volume_mm3", "volume_expected_mm3", "volume_rel_err", "dxf", "png", "key",
+                                   "volume_mm3", "volume_expected_mm3", "volume_rel_err", "dxf", "step", "step_volume_mm3",
+                                   "step_withheld", "png", "key",
                                    "cached", "seconds") if k in res}
     out["bends"] = [{"bend": f"B{i + 1}", "angle": round(b["angle"], 4), "direction": b["direction"],
                      "r": round(b["r"], 4), "K": b["K"], "allowance_mm": round(b["allowance"], 4),
+                     **({"deduction_mm": round(bd, 4)} if (bd := deduction(b)) is not None else {}),
                      "length_mm": round(b["length"], 4), "line": [[round(x, 4) for x in pt] for pt in b["line"]],
-                     "k_source": {k: v for k, v in b["k_source"].items() if k in ("method", "source", "evidence", "class",
-                                                                                  "class_evidence", "band", "forming", "note")}}
+                     "tangents": [[[round(x, 4) for x in pt] for pt in b[k]] for k in ("start", "end") if b.get(k)],
+                     "k_source": {k: v for k, v in b["k_source"].items() if k in (
+                         "method", "source", "evidence", "class", "class_evidence", "band", "forming", "note", "chosen",
+                         "formula", "r_over_t")}}
                     for i, b in enumerate(res.get("bends", []))]
     v = res.get("verify") or {}
     out["verify"] = {k: v.get(k) for k in ("max_mm", "tolerance_mm", "samples", "pass", "method", "worst")}
@@ -135,9 +139,18 @@ def summary(res: dict) -> dict:
     return out
 
 
+def deduction(b: dict) -> float | None:
+    """A bend's deduction BD = 2 (r + t) tan(angle / 2) - BA (tables.bend_deduction), None for a hem."""
+    t = b.get("t")
+    if t is None or b.get("r") is None or b.get("allowance") is None:
+        return None
+    return tables.bend_deduction(float(b["angle"]), float(b["r"]), float(t), float(b["allowance"]))
+
+
 def flat_pattern(st, p: dict, options: dict | None = None, rev: int | None = None, dxf: bool = True,
-                 png: bool = True, out: str | None = None, force: bool = False) -> dict:
-    """The flat pattern of a design: unfold, fold-back proof, DXF (CUT, BEND_UP/DOWN, ETCH, NOTES) and a picture."""
+                 png: bool = True, out: str | None = None, force: bool = False, step: bool = True) -> dict:
+    """The flat pattern of a design: unfold, fold-back proof, DXF (CUT, BEND_UP/DOWN, BEND_ZONE, ETCH, NOTES), the
+    flat blank as a STEP solid (a proven flat only) and a picture."""
     from . import dxf as dxfmod
     res = unfolded(st, p, options, rev, force)
     d = _dir(st, p)
@@ -155,12 +168,35 @@ def flat_pattern(st, p: dict, options: dict | None = None, rev: int | None = Non
             dxfmod.write(path, res["entities"], res["bends"], res.get("etch"), title=p.get("name", ""),
                          notes=notes, order=order)
         res["dxf"] = str(path)
+    if res.get("entities") and res.get("ok") and step:
+        res.update(flat_step(st, p, res))
     if res.get("entities") and png:
         pp = d / f"flat-{res['key']}{'' if res.get('ok') else '-unproven'}.png"
         if not pp.is_file():
             render_flat(res, pp, title=f"{p.get('name', '')} · flat pattern" + ("" if res.get("ok") else " · NOT PROVEN"))
         res["png"] = str(pp)
     return res
+
+
+def flat_step(st, p: dict, res: dict) -> dict:
+    """The flat blank as a STEP solid beside the DXF (artifacts/sheet/flat-<key>.step): the cut contours extruded by
+    t in the kernel worker, its volume checked against the flat's area x t. {"step": path} or {"step": None,
+    "step_withheld": why}; never fails the flat pattern."""
+    sp = _dir(st, p) / f"flat-{res['key']}.step"
+    meta = sp.with_suffix(".step.json")
+    got = _read(meta) if sp.is_file() else None
+    if got is None:
+        try:
+            got = st._k("sheet_flat_step", timeout=300, entities=res["entities"], t=float(res["t"]), path=str(sp))
+        except Exception as e:                       # noqa: BLE001 - the DXF stands; the solid is a second form of it
+            return {"step": None, "step_withheld": f"The flat blank could not be made a solid: {e}"[:300]}
+        _write(meta, got)
+    want = float(res.get("area_mm2") or 0.0) * float(res["t"])
+    vol = float(got.get("volume_mm3") or 0.0)
+    if not got.get("valid") or (want > 0 and abs(vol - want) > 1e-5 * want + 1e-6):
+        return {"step": None, "step_withheld": f"The flat blank's solid ({vol:.3f} mm³) is not the flat's area x t "
+                                               f"({want:.3f} mm³): no STEP was kept."}
+    return {"step": str(sp), "step_volume_mm3": round(vol, 6)}
 
 
 def dxf_notes(res: dict) -> tuple[list, list | None]:
@@ -174,7 +210,17 @@ def dxf_notes(res: dict) -> tuple[list, list | None]:
         src = b.get("k_source") or {}
         ks.setdefault((round(b["K"], 4), src.get("method"), src.get("source")), []).append(b)
     for (K, method, source), _bs in ks.items():
-        notes.append(f"K = {K:g} ({method or 'table'}; {str(source or 'unsourced')[:200]}); BA = angle x (r + K t).")
+        name = {"din6935": "DIN 6935, K = (0.65 + 0.5 log10(r/t)) / 2", "table": "generic K-factor table",
+                "value": "the shop's value"}.get(method or "table", method)
+        notes.append(f"K = {K:.4g} ({name}; source: {str(source or 'unsourced')[:200]}); "
+                     "BA = angle x (r + K t); BD = 2 (r + t) tan(angle / 2) - BA.")
+    for i, b in enumerate(res.get("bends") or []):
+        bd = deduction(b)
+        notes.append(f"B{i + 1}: {b['angle']:.1f} deg, R{b['r']:.4g}, BA {b['allowance']:.3f} mm"
+                     + (f", BD {bd:.3f} mm" if bd is not None else " (hem: no bend deduction)") + ".")
+    if res.get("bends"):
+        notes.append("BEND_ZONE: the tangent lines where each bend starts and ends (the bend zone, BA wide); "
+                     "BEND_UP / BEND_DOWN: the centre lines.")
     order = None
     if res.get("bends") and res.get("regions"):
         try:

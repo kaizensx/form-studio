@@ -5,7 +5,8 @@ Every tool result an agent gets over stdio passes through `budget()` (form/mcp_s
 - JSON is compact (no indentation): a pretty-printed result costs 15-35 % more for nothing.
 - A result over CAP characters is never cut blindly, and never left for the client to swap for "saved to a file" (an
   in-app agent cannot read that file): the agent gets a summary that leads with the verdicts, states and numbers,
-  lists and long texts shortened with a pointer to the rest, and `get_result(id, path=)` reads any part of the full
+  lists and long texts shortened with a pointer to the rest (an absolute file path is never shortened: cut, it
+  names no file), and `get_result(id, path=)` reads any part of the full
   result, a page at a time.
 - A poll (get_job, get_strength_study, get_study, ...) answers with what changed since the same poll last answered;
   the keys that did not change are named, and the whole result stays readable with get_result.
@@ -18,6 +19,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 from collections import OrderedDict
 from typing import Any
@@ -214,15 +216,23 @@ def _tally(items: list) -> dict | None:
     return None
 
 
+_ABS = re.compile(r"^(/|~/|[A-Za-z]:[\\/]|\\\\)[^\n]*$")
+
+
+def is_path(x: str) -> bool:
+    """Whether a string is one absolute file path: a path cut short names no file, so it is never shortened."""
+    return len(x) <= 1024 and bool(_ABS.match(x))
+
+
 def _shrink(x: Any, lv: dict, rid: str, path: str, depth: int) -> Any:
     more = lambda: f"get_result(id='{rid}', path='{path}')"          # noqa: E731
     if isinstance(x, str):
-        if len(x) <= lv["str"]:
+        if len(x) <= lv["str"] or is_path(x):
             return x
         return x[:lv["str"]] + f"… (+{len(x) - lv['str']:,} chars: {more()})"
     if isinstance(x, dict):
         if depth >= lv["depth"]:
-            ident = {k: x[k] if not isinstance(x[k], str) else x[k][:80] for k in _IDENT
+            ident = {k: x[k] if not isinstance(x[k], str) or is_path(x[k]) else x[k][:80] for k in _IDENT
                      if k in x and not isinstance(x[k], (dict, list))}
             return {**ident, "…": f"{len(x)} keys: {more()}"} if ident else f"{{{len(x)} keys: {more()}}}"
         out = {}

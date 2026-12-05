@@ -223,8 +223,16 @@ class Tools(unittest.TestCase):
         self.assertEqual(Path(out["csv"]).parent, outputs.folder(self.st, p["id"]), "the CSV the reply names is the delivered one")
 
     def test_flat_pattern_dxf_is_delivered(self):
-        """The cut file a flat pattern writes is in the design's outputs folder, beside its result."""
-        from test_sheet import DESIGN as SHEET
+        """The cut file a flat pattern writes, and the flat blank as STEP, are in the design's outputs folder,
+        beside its result."""
+        data = os.environ.get("FORM_DATA")
+        try:
+            from test_sheet import DESIGN as SHEET  # its import points FORM_DATA at its own folder: put it back
+        finally:
+            if data is None:
+                os.environ.pop("FORM_DATA", None)
+            else:
+                os.environ["FORM_DATA"] = data
         p = self.st.create_design("Tray out", SHEET, purpose="model")
         r = tool(self.srv, "flat_pattern", {"project": p["id"]})
         self.assertEqual(r["kind"], "flat pattern", r)
@@ -233,6 +241,10 @@ class Tools(unittest.TestCase):
         self.assertTrue(Path(doc["dxf"]).is_file() and doc["dxf"].endswith("_r01_flat_pattern.dxf"), doc)
         self.assertEqual(Path(doc["dxf"]).parent, outputs.folder(self.st, p["id"]))
         self.assertEqual(Path(doc["dxf"]).read_bytes(), Path(r["dxf"]).read_bytes())
+        self.assertTrue(Path(doc["step"]).is_file() and doc["step"].endswith("_r01_flat_pattern.step"), doc)
+        self.assertEqual(Path(doc["step"]).read_bytes(), Path(r["step"]).read_bytes())
+        for k in ("dxf", "step", "png"):                     # whole absolute paths, nothing shortened
+            self.assertTrue(Path(r[k]).is_absolute() and Path(r[k]).is_file(), r[k])
 
     def test_run_false_starts_nothing(self):
         """run=False is the caller's word: the design is made and recorded, and no pipeline starts for it."""

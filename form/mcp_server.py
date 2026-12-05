@@ -59,6 +59,7 @@ texture, assembly, makers, export, project (knowledge, releases, setup).
 
 Rules:
 - Units: mm, degrees, grams. Pass expect_head.
+- File paths in your reply: the full absolute path as a result gives it, never shortened ("…/data/..." names no file).
 - Provenance is evidence: "measured" only for a number the user measured and gave. Never invent physical results;
   physical results are recorded only as the user reports them. A slice is a simulation; fit yield is a model.
 - You cannot approve a release: it returns a link for the user. Nothing here starts a print.
@@ -2493,17 +2494,21 @@ def build() -> MCPServer:
     @mcp.tool(annotations=RW)
     async def flat_pattern(project: str, kind: str = "auto", options: dict | None = None, kerf: float = 0.0,
                            rev: int | None = None, out: str = "") -> dict:
-        """Lay a part flat for cutting and write the DXF. kind "flat" (a bent sheet-metal part): the solid's skin
-        recognised (flat faces and cylindrical bends of one thickness), unfolded with a bend allowance θ·(r + K·t)
-        whose K-factor comes from a sourced table (options: material al_5052_h32|al_6061_t6|steel_mild|steel_304|
-        copper, method table|din6935, forming air|bottoming|coining, or k for your shop's own value, recorded as
-        specified), then folded back from the flat pattern's own numbers and compared with the solid (verify.max_mm
-        against 0.01 mm). The DXF has CUT (closed contours), BEND_UP and BEND_DOWN (centre lines), ETCH (label as
-        outlines: options.label) and NOTES (angle, radius, K, allowance per bend). What cannot be unfolded is named
-        with the face and why (a louvre, an edge round, two thicknesses). kind "profile" (any flat part for laser,
-        waterjet or router): the outline of its largest flat face, with kerf (mm) offsetting the cutter's path half
-        the kerf away from the material. "auto": flat when the part has bends, else profile. Returns the summary,
-        the bends, the verification, dxf and png paths. out: write the DXF there too. options keys: k, method,
+        """Lay a part flat for cutting and write the DXF and the flat blank as STEP. kind "flat" (a bent sheet-metal
+        part): the solid's skin recognised (flat faces and cylindrical bends of one thickness), unfolded with a bend
+        allowance θ·(r + K·t) whose K-factor is by default DIN 6935 from each bend's own r/t, its source named in
+        the result and the DXF (options: k for your shop's own value, recorded as specified; method table for the
+        generic table by material al_5052_h32|al_6061_t6|steel_mild|steel_304|copper and forming
+        air|bottoming|coining), then folded back from the flat pattern's own numbers and compared with the solid
+        (verify.max_mm against 0.01 mm). The DXF has CUT (closed contours, no split straight runs), BEND_UP and
+        BEND_DOWN (centre lines), BEND_ZONE (each bend's two tangent lines), ETCH (label as outlines:
+        options.label) and NOTES (angle, radius, K and its source, allowance BA and deduction BD per bend). What
+        cannot be unfolded is named with the face and why (a louvre, an edge round, two thicknesses). kind "profile"
+        (any flat part for laser, waterjet or router): the outline of its largest flat face, with kerf (mm)
+        offsetting the cutter's path half the kerf away from the material. "auto": flat when the part has bends, else
+        profile. Returns the summary, the bends (allowance_mm, deduction_mm, tangents, k_source), the verification,
+        and full absolute paths: dxf, step (the flat blank, volume checked against area x t), png, and "document"
+        (the same files in the design's outputs folder); quote paths whole. out: write the DXF there too. options keys: k, method,
         material, forming, label, label_at; any other is refused. kerf is for a profile: with a bent part it is
         refused (the flat pattern's DXF is the part's true outline; the shop applies its kerf). A flat pattern that is
         not proven (it does not fold back to the solid, or overlaps itself) writes no DXF (dxf null, dxf_withheld
@@ -2517,7 +2522,7 @@ def build() -> MCPServer:
 
             def kept(r: dict) -> dict:
                 """The cut file delivered in the design's outputs folder beside the result (form/outputs.py)."""
-                files = {e: Path(r[e]) for e in ("dxf", "png") if isinstance(r.get(e), str) and Path(r[e]).is_file()}
+                files = {e: Path(r[e]) for e in ("dxf", "step", "png") if isinstance(r.get(e), str) and Path(r[e]).is_file()}
                 if rev not in (None, p["head"]):
                     r["rev"] = rev
                 return _doc(st, project, "flat_pattern" if r.get("kind") == "flat pattern" else "profile", r, extra=files)

@@ -8,6 +8,8 @@ Layers written:
                stay as they are (and the cut-file check reports them)
     BEND_UP    bend centre lines that bend toward the viewer (the flat seen from its top, the side its +Z faces)
     BEND_DOWN  bend centre lines that bend away
+    BEND_ZONE  the two tangent lines of each bend, where the flat meets the bend (the zone between them is BA wide);
+               read back as reference lines, neither cut nor bend
     ETCH       marks to etch, never cut: the part label as outlines, the footprints of formed features
     NOTES      one note per bend (its number, direction, angle, inside radius, K-factor, allowance) as TEXT, and
                a block under the blank (thickness, material, K-factor and its source, the bend order): notes are for
@@ -25,8 +27,9 @@ import numpy as np
 
 from . import geom2d
 
-LAYERS = {"CUT": 7, "BEND_UP": 3, "BEND_DOWN": 1, "ETCH": 5, "NOTES": 8}
+LAYERS = {"CUT": 7, "BEND_UP": 3, "BEND_DOWN": 1, "BEND_ZONE": 4, "ETCH": 5, "NOTES": 8}
 INTENT_TOKENS = (
+    ("ignore", ("BEND_ZONE", "BENDZONE", "BEND ZONE", "TANGENT")),   # bend-zone tangents: reference, not bend lines
     ("bend", ("BEND", "FOLD")),
     ("etch", ("ETCH", "ENGRAVE", "MARK", "SCRIBE")),
     ("ignore", ("DIM", "NOTE", "TEXT", "TITLE", "BORDER", "FRAME", "REF", "CENTER", "CENTRE", "HIDDEN",
@@ -62,7 +65,9 @@ def write(path, entities: list, bends: list | None = None, etch: list | None = N
     for name, color in LAYERS.items():
         if name not in doc.layers:
             lay = doc.layers.add(name, color=color)
-            if name.startswith("BEND") and "DASHED" in doc.linetypes:
+            if name == "BEND_ZONE" and "PHANTOM" in doc.linetypes:
+                lay.dxf.linetype = "PHANTOM"
+            elif name.startswith("BEND") and "DASHED" in doc.linetypes:
                 lay.dxf.linetype = "DASHED"
     msp = doc.modelspace()
     _add_contours(msp, entities, "CUT")
@@ -71,6 +76,10 @@ def write(path, entities: list, bends: list | None = None, etch: list | None = N
         lay = "BEND_UP" if b.get("direction") == "up" else "BEND_DOWN"
         (x0, y0), (x1, y1) = b["line"]
         msp.add_line((x0, y0), (x1, y1), dxfattribs={"layer": lay})
+        for k in ("start", "end"):
+            if b.get(k) is not None and len(b[k]) == 2:
+                (a0, a1), (c0, c1) = b[k]
+                msp.add_line((a0, a1), (c0, c1), dxfattribs={"layer": "BEND_ZONE"})
         note = f"B{i + 1} " + bend_note(b)
         ang = math.degrees(math.atan2(y1 - y0, x1 - x0))
         if ang > 90 or ang < -90:
@@ -117,6 +126,8 @@ def _add_contours(msp, entities: list, layer: str) -> None:
             continue
         layers = {entities[k].get("layer") or layer for k, _r in items}
         pts = _bulge_points(entities, items)
+        if pts is not None:
+            pts = merge_collinear(pts)
         if pts is None or len(pts) < 2 or len(layers) != 1:
             continue
         msp.add_lwpolyline(pts, format="xyb", close=True, dxfattribs={"layer": layers.pop()})
@@ -151,6 +162,33 @@ def _bulge_points(entities: list, items: list):
     return out
 
 
+def merge_collinear(pts: list, tol: float = 1e-6) -> list:
+    """A closed (x, y, bulge) vertex list without the vertices that only split a straight run: a vertex between two
+    straight segments (bulge 0 on both) that goes on in the same direction within tol mm is dropped, so a flange's
+    edge, the bend zone's edge and the next flange's edge are one segment, as a shop's CAM expects."""
+    out = list(pts)
+    changed = True
+    while changed and len(out) > 3:
+        changed = False
+        for i in range(len(out)):
+            a, b, c = out[i - 1], out[i], out[(i + 1) % len(out)]
+            if a[2] != 0.0 or b[2] != 0.0:
+                continue
+            ux, uy = b[0] - a[0], b[1] - a[1]
+            wx, wy = c[0] - b[0], c[1] - b[1]
+            la, lc = math.hypot(ux, uy), math.hypot(wx, wy)
+            if la < tol or lc < tol:                      # a zero-length segment: its vertex goes too
+                out.pop(i)
+                changed = True
+                break
+            off = abs(ux * (c[1] - a[1]) - uy * (c[0] - a[0])) / math.hypot(c[0] - a[0], c[1] - a[1])
+            if off < tol and ux * wx + uy * wy > 0:
+                out.pop(i)
+                changed = True
+                break
+    return out
+
+
 def place_along(line, w: float, h: float, placed: list) -> float:
     """Where along a bend line (a fraction) a note of width w and height h, written along the line, overlaps no
     note already placed (their boxes in `placed`, which this extends); the middle when nothing is free."""
@@ -170,8 +208,11 @@ def place_along(line, w: float, h: float, placed: list) -> float:
 
 
 def bend_note(b: dict) -> str:
+    bd = None
+    if b.get("t") is not None and 0 < float(b["angle"]) < 179.0:
+        bd = 2 * (float(b["r"]) + float(b["t"])) * math.tan(math.radians(float(b["angle"])) / 2) - float(b["allowance"])
     return (f"{'UP' if b.get('direction') == 'up' else 'DOWN'} {b['angle']:.1f}° R{b['r']:.3g} "
-            f"K{b['K']:.3g} BA{b['allowance']:.3f}")
+            f"K{b['K']:.3g} BA{b['allowance']:.3f}" + (f" BD{bd:.3f}" if bd is not None else ""))
 
 
 def _add(msp, e: dict, layer: str) -> None:

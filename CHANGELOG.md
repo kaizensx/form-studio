@@ -5,6 +5,11 @@
 - Requirements: an inside size ("internal space 80 x 60 x 30 mm") is no longer checked as the outside of the design, and a design whose parts are laid apart is measured by its largest part; a size the parts' layout cannot settle is said to be not proven instead of failed.
 - Chat: the open items of the new self-check are read like the others, and an open item of an unknown kind can no longer stop a reply.
 - Sheet metal: the flat pattern's DXF and picture are delivered in the design's outputs folder.
+- Sheet metal: the K-factor is now DIN 6935 by default, worked out from each bend's own radius and thickness, and the result and the DXF say where it came from. The generic table is still there with method "table", and your shop's own value with k.
+- Sheet metal: the flat pattern's DXF has a BEND_ZONE layer with the two tangent lines of each bend, and the notes give the bend deduction next to the bend allowance. The outline no longer has extra vertices where a bend zone meets a straight edge.
+- Sheet metal: a proven flat pattern also comes as a STEP solid of the flat blank, in the design's outputs folder next to the DXF. Its volume is checked against the blank's area times the thickness.
+- Parameters: a small allowance that lets a trimming box reach past the part it trims (for example `Box(L + 2, ...)` used with `&`) is no longer turned into a parameter. Before, it showed up as an odd value such as "Bends: box length offset".
+- Agents: file paths in tool results are never shortened, even when a long result is summarised, and the instructions ask for whole paths in replies. One reply had given the flat pattern's DXF as ".../data/...".
 
 ### A sculpted body from a mesh is rebuilt as well as by hand
 

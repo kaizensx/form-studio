@@ -151,6 +151,39 @@ class WhatIsLifted(unittest.TestCase):
         self.assertIn("one or two sides", why[("ribs", "2")])
         self.assertIn("colour", why[("look", "0.8")])
 
+    def test_a_trimming_tools_allowance_is_not_a_parameter(self):
+        # 10_sheetmetal: the bends' quarter rings were clipped by Box(L + 2, R, R); lift made the 2 a parameter
+        # "bends_box_length_offset". An allowance that lets a tool reach past what it trims (either side of &) is
+        # not a design size; a size inside the same tool, or a trim that shrinks it (L - 2), still is.
+        src = HEAD + """
+class Design(FeatureDesign):
+    params = [Param("L", "Length", 80, 30, 200), Param("r", "Radius", 1.5, 0.5, 6), Param("t", "Thickness", 1.5, 0.5, 4)]
+
+    @feature("Bends")
+    def bends(self, v, body):
+        R = v["r"] + v["t"]
+        ring = Rot(0, 90, 0) * (Cylinder(R, v["L"]) - Cylinder(v["r"], v["L"] + 2))
+        clip = Pos(0, 3, 0) * Box(v["L"] + 2, R, R)
+        return ring & clip
+
+    @feature("Trim")
+    def trim(self, v, body):
+        return body & Box(v["L"] - 2, 40, 40)
+
+    @feature("Pad")
+    def pad(self, v, body):
+        body &= Box(v["L"] + 1.5, 30, 12)
+        return body
+"""
+        got = sites(src)
+        self.assertNotIn("bends_box_length_offset", got)
+        self.assertNotIn("pad_box_length_offset", got)
+        self.assertIn("trim_box_length_offset", got)                     # L - 2 makes the tool smaller: a size
+        self.assertEqual(got.get("pad_box_height"), "12")
+        bends = [w for f, lit, w in skipped(src) if (f, lit) == ("bends", "2")]
+        self.assertTrue(any("trimming tool" in w for w in bends), bends)
+        self.assertTrue(any("overcut" in w for w in bends), bends)            # the inner cylinder's L + 2
+
     def test_sizes_given_to_variables_are_not_forced_whole(self):
         out = lift.lift(BRACKET)
         self.assertIn('tab_t, tab_len, tab_w = v["ribs_tab_t"], v["ribs_tab_len"], v["ribs_tab_w"]', out["source"])

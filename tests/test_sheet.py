@@ -76,15 +76,32 @@ class Tables(unittest.TestCase):
                     self.assertTrue(src.get(k), f"{sid}: {src['id']} has no {k}")
 
     def test_generic_table_by_class_and_band(self):
-        self.assertEqual(tables.kfactor(1.0, 1.0, "steel_mild")["K"], 0.38)      # r/t = 1: first band, medium
-        self.assertEqual(tables.kfactor(2.0, 1.0, "steel_mild")["K"], 0.43)
-        self.assertEqual(tables.kfactor(4.0, 1.0, "steel_mild")["K"], 0.50)
-        self.assertEqual(tables.kfactor(1.0, 1.0, "al_5052_h32")["K"], 0.33)     # soft
-        self.assertEqual(tables.kfactor(1.0, 1.0, "steel_304", forming="bottoming")["K"], 0.46)
-        r = tables.kfactor(1.0, 1.0, "steel_mild")
+        self.assertEqual(tables.kfactor(1.0, 1.0, "steel_mild", method="table")["K"], 0.38)      # r/t = 1: first band, medium
+        self.assertEqual(tables.kfactor(2.0, 1.0, "steel_mild", method="table")["K"], 0.43)
+        self.assertEqual(tables.kfactor(4.0, 1.0, "steel_mild", method="table")["K"], 0.50)
+        self.assertEqual(tables.kfactor(1.0, 1.0, "al_5052_h32", method="table")["K"], 0.33)     # soft
+        self.assertEqual(tables.kfactor(1.0, 1.0, "steel_304", "table", forming="bottoming")["K"], 0.46)
+        r = tables.kfactor(1.0, 1.0, "steel_mild", "table")
         self.assertEqual(r["class_evidence"], "assumed")
         self.assertIn("Wikipedia", r["source"])
-        self.assertIn("medium column", tables.kfactor(1.0, 1.0)["note"])
+        self.assertIn("medium column", tables.kfactor(1.0, 1.0, method="table")["note"])
+
+    def test_the_default_is_din6935_with_its_source(self):
+        # 10_sheetmetal: with material, thickness and radius known the agent quoted the generic table (0.38); the
+        # default is the standard's formula on the bend's own r/t, its source and the fact it was the default said
+        d = tables.kfactor(1.5, 1.5, "steel_mild")
+        self.assertEqual(d["method"], "din6935")
+        self.assertAlmostEqual(d["K"], 0.325, places=12)
+        self.assertIn("DIN 6935", d["source"])
+        self.assertIn("default", d["chosen"])
+        self.assertEqual(tables.kfactor(1.5, 1.5)["K"], d["K"])                 # no material needed for r/t
+        self.assertIn("written for steel", tables.kfactor(1.5, 1.5, "al_5052_h32")["note"])
+        self.assertNotIn("chosen", tables.kfactor(1.5, 1.5, method="din6935"))  # asked for, not defaulted
+        self.assertNotIn("chosen", tables.kfactor(1.5, 1.5, k=0.4))
+        ba = tables.bend_allowance(90, 1.5, 1.5, 0.325)
+        self.assertAlmostEqual(ba, math.pi / 2 * (1.5 + 0.4875), places=12)
+        self.assertAlmostEqual(tables.bend_deduction(90, 1.5, 1.5, ba), 6.0 - ba, places=12)
+        self.assertIsNone(tables.bend_deduction(180, 1.0, 1.0, 3.0))           # a hem has no outside setback
 
     def test_din6935_and_a_shops_value(self):
         self.assertAlmostEqual(tables.kfactor(1.0, 1.0, method="din6935")["K"], 0.325, places=9)
@@ -418,6 +435,46 @@ class DxfRoundTrip(unittest.TestCase):
         self.assertEqual(pts, {(-15.0, 0.0), (-10.0, 5.0)})
 
 
+class DxfZonesAndOutline(unittest.TestCase):
+    def test_bend_zone_tangents_deduction_and_one_segment_per_straight_edge(self):
+        # 10_sheetmetal: the DXF had only centre lines, no bend deduction, and the outline carried a vertex at each
+        # end of each bend zone along its straight sides
+        res = unfold.unfold(U_channel().solid(), kf())
+        self.assertTrue(res["ok"], res["reasons"])
+        path = Path(TMP) / "u-zones.dxf"
+        from form import sheet
+        notes, order = sheet.dxf_notes(res)
+        dxf.write(path, res["entities"], res["bends"], notes=notes, order=order)
+        msp = ezdxf.readfile(str(path)).modelspace()
+        zone = list(msp.query('LINE[layer=="BEND_ZONE"]'))
+        self.assertEqual(len(zone), 2 * len(res["bends"]))
+        for b in res["bends"]:                                    # the two tangents lie BA apart, the centre between
+            (s0, _s1), (e0, _e1), (c0, _c1) = b["start"], b["end"], b["line"]
+            self.assertAlmostEqual(float(np.hypot(*(np.subtract(e0, s0)))), b["allowance"], places=9)
+            self.assertAlmostEqual(float(np.hypot(*(np.subtract(c0, s0)))), b["allowance"] / 2, places=9)
+        outline = [e for e in msp.query('LWPOLYLINE[layer=="CUT"]')]
+        self.assertEqual(len(outline), 1)
+        self.assertEqual(len(outline[0]), 4)                        # a rectangle: four vertices, none collinear
+        texts = " ".join(t.dxf.text for t in msp.query("TEXT"))
+        self.assertIn("DIN 6935", texts)
+        ba = res["bends"][0]["allowance"]
+        self.assertIn(f"BD {2 * (2.0 + 1.5) - ba:.3f} mm", texts)
+        self.assertIn(f"BD{2 * (2.0 + 1.5) - ba:.3f}", texts)          # in each bend's own note too
+        got = dxf.read(path)                                        # tangents are reference lines, not bend lines
+        self.assertEqual(got["layers"]["BEND_ZONE"]["intent"], "ignore")
+        self.assertEqual(len([e for e in got["entities"] if e["intent"] == "bend"]), 2)
+        self.assertEqual(cutcheck.check_file(path, "cut_laser", {"t": 1.5})["verdict"], "pass")
+
+    def test_merge_collinear_keeps_corners_and_arcs(self):
+        pts = [(0, 0, 0.0), (5, 0, 0.0), (10, 0, 0.0), (10, 5, 0.0), (10, 10, 0.4142), (0, 10, 0.0), (0, 10, 0.0)]
+        got = dxf.merge_collinear(pts)
+        self.assertEqual(got, [(0, 0, 0.0), (10, 0, 0.0), (10, 10, 0.4142), (0, 10, 0.0)])
+        sq = [(0, 0, 0.0), (1, 0, 0.0), (1, 1, 0.0), (0, 1, 0.0)]
+        self.assertEqual(dxf.merge_collinear(sq), sq)
+        back = [(0, 0, 0.0), (10, 0, 0.0), (5, 0, 0.0), (5, 5, 0.0)]    # a reversal is not a straight run
+        self.assertEqual(len(dxf.merge_collinear(back)), 4)
+
+
 class BendOrder(unittest.TestCase):
     def test_a_box_has_an_order(self):
         res = unfold.unfold(box().solid(), kf())
@@ -514,6 +571,65 @@ class Design(FeatureDesign):
 '''
 
 
+# 10_sheetmetal: the U-bracket as the agent wrote it (a base, quarter rings clipped by a box made 2 mm longer than
+# the part, flanges, holes), 80 x 40 x 30 mm outside, 1.5 mm steel, inside radius 1.5 mm
+U_BRACKET = '''
+from build123d import Align, Box, Cylinder, Pos, Rot
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+C = (Align.CENTER, Align.CENTER, Align.MIN)
+
+
+class Design(FeatureDesign):
+    params = [Param("t", "Sheet thickness", 1.5, 0.5, 4, 0.1, "mm", "process", "base"),
+              Param("r", "Inside bend radius", 1.5, 0.5, 6, 0.1, "mm", "process", "bends"),
+              Param("L", "Length (outside)", 80, 30, 200, 1, "mm", "form", "base"),
+              Param("W", "Base width (outside)", 40, 20, 150, 1, "mm", "form", "base"),
+              Param("H", "Flange height (outside)", 30, 10, 100, 1, "mm", "form", "flanges"),
+              Param("base_hole_d", "Base hole", 5, 2, 12, 0.1, "mm", "interface", "base_holes"),
+              Param("base_hole_pitch", "Base hole pitch", 50, 10, 180, 1, "mm", "interface", "base_holes"),
+              Param("flange_hole_d", "Flange hole", 6, 2, 12, 0.1, "mm", "interface", "flange_holes")]
+
+    @feature("Base")
+    def base(self, v, body):
+        R = v["r"] + v["t"]
+        return Box(v["L"], v["W"] - 2 * R, v["t"], align=C)
+
+    @feature("Bends")
+    def bends(self, v, body):
+        R = v["r"] + v["t"]
+        y0 = v["W"] / 2 - R
+        ring = Rot(0, 90, 0) * (Cylinder(R, v["L"]) - Cylinder(v["r"], v["L"] + 2))
+        for s in (1, -1):
+            quarter = Pos(0, s * y0, R) * ring
+            clip = Pos(0, s * (y0 + R / 2), 0) * Box(v["L"] + 2, R, R, align=C)
+            body = body + (quarter & clip)
+        return body
+
+    @feature("Flanges")
+    def flanges(self, v, body):
+        R = v["r"] + v["t"]
+        yc = v["W"] / 2 - v["t"] / 2
+        for s in (1, -1):
+            body = body + Pos(0, s * yc, R) * Box(v["L"], v["t"], v["H"] - R, align=C)
+        return body
+
+    @feature("Base holes", role="interface")
+    def base_holes(self, v, body):
+        for x in (-v["base_hole_pitch"] / 2, v["base_hole_pitch"] / 2):
+            body = body - Pos(x, 0, -1) * Cylinder(v["base_hole_d"] / 2, v["t"] + 2, align=C)
+        return body
+
+    @feature("Flange holes", role="interface")
+    def flange_holes(self, v, body):
+        R = v["r"] + v["t"]
+        zc = (R + v["H"]) / 2
+        hole = Rot(90, 0, 0) * Cylinder(v["flange_hole_d"] / 2, v["W"] + 2)
+        return body - Pos(0, 0, zc) * hole
+'''
+
+
 class Studio(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -536,6 +652,8 @@ class Studio(unittest.TestCase):
         K = tables.kfactor(1.5, 1.5, "steel_mild")["K"]
         self.assertAlmostEqual(res["size_mm"][0], 80 + 40 + 2 * math.pi / 2 * (1.5 + K * 1.5), places=6)
         self.assertTrue(Path(res["dxf"]).is_file() and Path(res["png"]).is_file())
+        self.assertTrue(res.get("step") and Path(res["step"]).is_file(), res.get("step_withheld"))   # the blank too
+        self.assertAlmostEqual(res["step_volume_mm3"], res["area_mm2"] * 1.5, delta=1e-5 * res["step_volume_mm3"])
         again = sheet.flat_pattern(st, p, {"material": "steel_mild", "label": "T-1"})
         self.assertTrue(again.get("cached"))
         d = dfm.check(st, p, "sheet_metal", {"material": "steel_mild"})
@@ -551,6 +669,50 @@ class Studio(unittest.TestCase):
         self.assertEqual(rows["svc.min_flange"]["status"], "pass")
         self.assertEqual(f["verdict"], "warn", [r for r in f["rows"] if r["status"] not in ("pass", "info")])
         self.assertFalse(f["sent"])
+
+    def test_u_bracket_flat_pattern_deliverables(self):
+        # the judge's six defects on 10_sheetmetal, on the bracket as the agent wrote it
+        from form import sheet
+        st = self.st
+        pid = st.create_design("U-bracket h2h", U_BRACKET, purpose="model")["id"]
+        p = st.load(pid)
+        src = st.source_text(p) or ""
+        self.assertIn('Box(v["L"] + 2, R, R, align=C)', src)                    # 5: the clip allowance stays code
+        self.assertNotIn("box_length_offset", src)
+        self.assertFalse([k for k in st.rev(p)["values"] if "offset" in k], st.rev(p)["values"])
+        res = sheet.flat_pattern(st, p, {"material": "steel_mild"})
+        self.assertTrue(res["ok"], res["reasons"])
+        K = (0.65 + 0.5 * math.log10(1.0)) / 2                                     # 1: DIN 6935 by default
+        ba = math.pi / 2 * (1.5 + K * 1.5)
+        self.assertTrue(all(abs(b["K"] - K) < 1e-12 and b["k_source"]["method"] == "din6935" for b in res["bends"]))
+        self.assertAlmostEqual(max(res["size_mm"]), 27 + 34 + 27 + 2 * ba, places=6)  # 94.244, as the judge recomputed
+        msp = ezdxf.readfile(res["dxf"]).modelspace()
+        self.assertEqual(len(list(msp.query('LINE[layer=="BEND_ZONE"]'))), 4)      # 2: tangent lines
+        texts = " ".join(t.dxf.text for t in msp.query("TEXT"))
+        self.assertIn("DIN 6935", texts)
+        self.assertIn(f"BD {6.0 - ba:.3f} mm", texts)
+        outer = [e for e in msp.query('LWPOLYLINE[layer=="CUT"]')]
+        self.assertEqual([len(e) for e in outer], [4])                              # 4: no collinear vertices
+        self.assertTrue(res["step"] and Path(res["step"]).is_file(), res.get("step_withheld"))   # 3: flat STEP
+        from build123d import import_step
+        blank = import_step(res["step"])
+        self.assertTrue(blank.is_valid)
+        self.assertAlmostEqual(blank.volume, res["area_mm2"] * 1.5, delta=1e-4 * blank.volume)
+        bb = blank.bounding_box()
+        self.assertAlmostEqual(bb.size.Z, 1.5, places=6)
+        self.assertAlmostEqual(max(bb.size.X, bb.size.Y), max(res["size_mm"]), places=5)
+        self.assertEqual(len(blank.faces().filter_by(lambda f: f.geom_type.name == "CYLINDER")), 4)   # the 4 holes
+        sm = sheet.summary(res)
+        self.assertAlmostEqual(sm["bends"][0]["deduction_mm"], 6.0 - ba, places=4)
+        self.assertIn("chosen", sm["bends"][0]["k_source"])
+        for k in ("dxf", "step", "png"):                                            # 6: whole absolute paths
+            self.assertTrue(Path(sm[k]).is_absolute() and Path(sm[k]).is_file(), sm[k])
+        from form import outputs
+        doc = outputs.attach(st, pid, "flat_pattern", {"kind": "flat pattern", **sm},
+                             extra={e: Path(sm[e]) for e in ("dxf", "step", "png")})["document"]
+        for e in ("dxf", "step"):
+            self.assertTrue(Path(doc[e]).is_absolute() and Path(doc[e]).is_file(), doc)
+            self.assertEqual(Path(doc[e]).parent, Path(doc["folder"]))
 
     def test_cli_prints_json(self):
         env = {**os.environ, "FORM_DATA": self.data, "PYTHONPATH": str(ROOT)}
