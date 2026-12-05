@@ -6,6 +6,23 @@
 - Chat: the open items of the new self-check are read like the others, and an open item of an unknown kind can no longer stop a reply.
 - Sheet metal: the flat pattern's DXF and picture are delivered in the design's outputs folder.
 
+### The conversation beside the part, and words you can copy
+
+- In a design, the conversation now stays beside the part whenever the window has room for both (1200 px and wider), also before anything was said. A click into the 3D view, orbiting the part and Esc no longer fold it away: only you open or close it, with the new button at the left of the top row (next to the Form Studio mark), the button in its own header, or Ctrl+J. Its width is yours to drag and is remembered. In a window that is narrower, the closed conversation is still the bar under the part.
+- Turning the mouse wheel over the conversation scrolls the conversation and nothing else; it used to zoom the model as soon as the list reached its end or the pointer was over the header or the prompt.
+- The words in the conversation can be selected with the mouse and copied (Ctrl+C or ⌘C, or Copy and Select all on a right click): replies, your own messages, error notes, the steps a request finished, and notes and results elsewhere in the app. A web address in a message is a link. Sending a message brings the conversation to its end, so the reply is followed as it is written.
+- After the agent proposes concepts, going back to the conversation shows them: the concepts picker opens, the screen says the concepts are ready instead of "This conversation has not made a design yet", and buttons to show the concepts and to open each of the conversation's designs are always there.
+- A part can be made see-through (select it, then See through in its card), so what is behind or inside it shows; hiding parts and the section were already there.
+- The pipeline strip says a step that is out of date in plain words: "from r03, rebuild", with what it means in its tooltip, and a click rebuilds it.
+
+### The local web page
+
+- The web page names the agent that actually answers (Claude Code, Codex, Gemini, a local model) and its model, instead of always saying Claude with a green dot.
+- Each page keeps its own design. When an agent works on another design (a second concept, a new project), the page names it with a link that opens it in a page of its own, so two concepts can be compared side by side; before, the page jumped to it, and two pages ended up showing the same design. The design is in the page's address, so reloading keeps it.
+- An agent app that starts several Form Studio servers at once (Antigravity started two) now opens one web page between them, not one each, and a run of Form Studio's own chat never opens one.
+- In the 3D view, each part can be shown or hidden and made see-through, and X-ray makes them all see-through, beside the existing section cuts.
+- A pipeline step made for an earlier revision is no longer crossed out with "Stale · made for r03": it says "From r03", "The design has changed since. Rebuild", and rebuilds with one click.
+
 ### A sculpted body from a mesh is rebuilt as well as by hand
 
 - analyze_reference's section_stack now carries everything a loft of a tapered, drafted or sculpted body needs (keycaps, knobs, bottle shoulders, housings with a sloped or dished top). Sections are fitted by least squares along the outline instead of taking the outline's extremes as the sides, with a radius per corner when the corners differ (a keycap's back corners are rounder than its front ones), in planes that turn from square to the up axis to parallel to a tilted top, so the rows reach the rim all the way round; before, horizontal sections stopped where the low side of a tilted top began and the top 3 mm of a keycap had no rows at all. The top face is fitted as a plane, a cylinder or a sphere (concave or convex) with its radius, axis and tilt; the rim is found where the mesh leaves that surface, and it says whether the side meets the top at an edge, rolls over into it (with the radius) or ends in a flat land with the dish cut into it. Rows are spaced evenly within each stretch, further apart when the fitted rows are noisy, and the stack names where a curved stretch runs into a straight one.

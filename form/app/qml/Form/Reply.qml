@@ -47,10 +47,12 @@ Column {
             required property int index
             readonly property var seg: rp.segs[index] || ({ code: false, lang: "", text: "" })
             readonly property bool last: index === rp.segs.length - 1
-            sourceComponent: seg.code ? cCode : cProse
+            // a reply being written is a label (MdLive), one written is selectable text (Md)
+            sourceComponent: seg.code ? cCode : rp.caret ? cLive : cProse
             onLoaded: rp._rev++
             Connections { target: piece.item; function onTextChanged() { rp._rev++ } }
             Component { id: cProse; Md { objectName: "replyProse"; width: rp.width; source: piece.seg.text; revs: rp.revs; cites: rp.cites; caret: rp.caret && piece.last } }
+            Component { id: cLive; MdLive { objectName: "replyProse"; width: rp.width; source: piece.seg.text; revs: rp.revs; cites: rp.cites; caret: piece.last } }
             Component { id: cCode; CodeBlock { width: rp.width; code: piece.seg.text; lang: piece.seg.lang; caret: rp.caret && piece.last } }
         }
     }

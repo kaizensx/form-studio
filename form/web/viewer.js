@@ -155,6 +155,7 @@ export class Viewer {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = true;
       mesh.userData.feature = m.feature;
+      mesh.userData.part = m.part || 'body';
       this.model.add(mesh);
       this.features.set(m.feature, mesh);
       geo.computeBoundingBox();
@@ -173,6 +174,7 @@ export class Viewer {
     this.bounds = box.clone().translate(this.shift);
     this.companions = view.companions || [];
     this._companions();
+    this._parts();
     this._paint();
     this.requestRender();
   }
@@ -221,6 +223,28 @@ export class Viewer {
     this.requestRender();
   }
 
+  // ---- parts: each separate solid shown or hidden, solid or see-through (the view only; the design is unchanged) --
+  setParts(hidden, seeThrough, xray) {
+    this.hiddenParts = new Set(hidden || []);
+    this.seeParts = new Set(seeThrough || []);
+    this.xray = !!xray;
+    this._parts();
+  }
+
+  _parts() {
+    const hidden = this.hiddenParts || new Set(), see = this.seeParts || new Set();
+    for (const mesh of this.model.children) {
+      if (!mesh.isMesh) continue;
+      const p = mesh.userData.part || 'body';
+      const veil = this.xray || see.has(p);
+      mesh.visible = !hidden.has(p);
+      mesh.castShadow = !veil;
+      Object.assign(mesh.material, { transparent: veil, opacity: veil ? 0.22 : 1, depthWrite: !veil });
+      mesh.material.needsUpdate = true;
+    }
+    this.requestRender();
+  }
+
   select(id) { this.selected = id; this._paint(); }
   flag(ids) { this.flagged = new Set(ids || []); this._paint(); }
 
@@ -235,7 +259,7 @@ export class Viewer {
     const r = this.renderer.domElement.getBoundingClientRect();
     const p = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.ray.setFromCamera(p, this.camera);
-    const hits = this.ray.intersectObjects([...this.features.values()], false);
+    const hits = this.ray.intersectObjects([...this.features.values()].filter(m => m.visible), false);
     for (const h of hits) {
       if (this.section && this.clip.distanceToPoint(h.point) < 0) continue;
       return h.object.userData.feature;

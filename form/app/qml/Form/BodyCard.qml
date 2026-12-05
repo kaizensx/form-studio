@@ -30,6 +30,10 @@ Column {
         Row { spacing: 10
             Toggle { objectName: "bodyShown"; checked: bc.ids.every(function (x) { return Store.hiddenParts.indexOf(x) < 0 })
                 onToggled: function (c) { for (var i = 0; i < bc.ids.length; i++) if ((Store.hiddenParts.indexOf(bc.ids[i]) < 0) === !c) Store.togglePart(bc.ids[i]) } }
-            Txt { anchors.verticalCenter: parent.verticalCenter; tone: 2; text: "Drawn on the stage (exports and checks always include it)" } } }
+            Txt { anchors.verticalCenter: parent.verticalCenter; tone: 2; text: "Drawn on the stage (exports and checks always include it)" } }
+        Row { spacing: 10
+            Toggle { objectName: "bodySeeThrough"; checked: bc.ids.length > 0 && bc.ids.every(function (x) { return Store.seeThroughParts.indexOf(x) >= 0 })
+                onToggled: function (c) { for (var i = 0; i < bc.ids.length; i++) if ((Store.seeThroughParts.indexOf(bc.ids[i]) >= 0) !== c) Store.toggleSeeThrough(bc.ids[i]) } }
+            Txt { anchors.verticalCenter: parent.verticalCenter; tone: 2; text: "See through: a veil with its edges, so what is behind or inside shows" } } }
     Appearance { only: bc.ids.map(function (x) { return x === "body" ? "" : x }) }
 }

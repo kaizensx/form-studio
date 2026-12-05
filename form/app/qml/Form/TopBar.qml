@@ -65,9 +65,17 @@ Item {
                 Logo { id: mark; anchors.verticalCenter: parent.verticalCenter; x: parent.width - width - 8; size: bar.work ? 18 : 24; word: !bar.work; opacity: bar.logoHeld ? 0 : 1 }
                 MouseArea { id: hm; anchors.fill: parent; hoverEnabled: true; onClicked: Store.home() }
                 Tip { show: hm.containsMouse && bar.work; below: true; clearTo: Frame.topClear; rest: 600; text: "Back to all designs"; keys: "Ctrl+[" } }
+            // The conversation's one switch, at the left where its column stands: it shows the conversation beside the
+            // part or puts it away, and says which. Nothing else moves it (a click into the view, Esc), so what the
+            // person sees is what they chose. (In a window under 1200 px the closed conversation is the bar under the part.)
+            Btn { id: talkTgl; objectName: "talkToggle"; visible: bar.work; kind: "quiet"; small: true
+                readonly property bool on: Store.talkCol > 0
+                icon: on ? "panel_left_close" : "panel_left_open"; active: on; keys: "Ctrl+J"
+                tip: on ? "Hide the conversation" : "Show the conversation beside the part"
+                anchors.verticalCenter: parent.verticalCenter; onClicked: Store.toggleTalk() }
             Txt { id: pname; objectName: "designName"; visible: bar.work && !!Store.project; text: Store.project ? Store.project.name : ""; font.weight: Theme.wSemi; font.pixelSize: 14; font.letterSpacing: -0.15
                 anchors.baseline: parent.verticalCenter; anchors.baselineOffset: Theme.capBase
-                width: Math.min(implicitWidth, Math.max(90, (bar.width - stages.natural) / 2 - left.x - (stateTag.visible ? 210 : 104) - (partial.visible ? 60 : 0))); elide: Text.ElideRight; wrapMode: Text.NoWrap
+                width: Math.min(implicitWidth, Math.max(90, (bar.width - stages.natural) / 2 - left.x - (stateTag.visible ? 210 : 104) - (partial.visible ? 60 : 0) - (talkTgl.visible ? talkTgl.width + 4 : 0))); elide: Text.ElideRight; wrapMode: Text.NoWrap
                 HoverHandler { id: ph }
                 MouseArea { objectName: "designCapsule"; anchors.fill: parent; anchors.margins: -7; cursorShape: Qt.PointingHandCursor; onClicked: Store.toggleOverview() }
                 Tip { show: ph.hovered && !!Store.recipe; below: true; clearTo: Frame.topClear; rest: 600; keys: "Ctrl+I"; text: Store.overview ? "Close the Overview" : "Overview: the brief, what is known, the revisions" } }

@@ -162,7 +162,8 @@ Item {
         if (selected !== "") return f === selected
         return selParts.length > 0 && selParts.indexOf(p || "body") >= 0
     }
-    function ghostOf(p) { return outlineParts.indexOf(p || "body") >= 0 ? 1 : 0 }
+    property var seeThroughParts: []        // body / part ids drawn as a veil with their edges (Store.toggleSeeThrough)
+    function ghostOf(p) { return outlineParts.indexOf(p || "body") >= 0 || seeThroughParts.indexOf(p || "body") >= 0 ? 1 : 0 }
     function shownPart(p) { return hiddenParts.indexOf(p || "body") < 0 }
     function clickPick(x, y, add) {
         var h = hitAt(x, y)

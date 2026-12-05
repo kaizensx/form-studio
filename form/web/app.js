@@ -78,7 +78,10 @@ function fatal(e) {
 A.open = async pid => {
   S.pid = pid;
   localStorage.setItem('form.project', pid);
-  Object.assign(S, { draft: { values: {}, prov: {}, note: '' }, preview: null, draftError: null, proposal: null, feature: null, compare: null, layers: null, section: null });
+  // the page's own design is in its address: reloading it, or another page open beside it, never swaps it
+  if (fromHash().p !== pid) history.replaceState(null, '', `${location.pathname}${location.search}#p=${encodeURIComponent(pid)}`);
+  Object.assign(S, { draft: { values: {}, prov: {}, note: '' }, preview: null, draftError: null, proposal: null, feature: null, compare: null, layers: null, section: null,
+    hiddenParts: new Set(), seeParts: new Set(), xray: false });
   S.ack = new Set();
   $('layers').hidden = true;
   await A.refresh(true);
@@ -103,6 +106,7 @@ A.refresh = async (withView) => {
 function showHead() {
   if (!S.view) return;
   viewer.setModel(S.view);
+  viewer.setParts(S.hiddenParts, S.seeParts, S.xray);
   viewer.setGhost(S.compare ? S.compare.view : null);
   viewer.select(S.feature);
   applyStageView();
@@ -135,6 +139,7 @@ async function runPreview(full) {
     if (seq !== previewSeq) return;
     S.preview = pv; S.draftError = null;
     viewer.setModel(pv);
+    viewer.setParts(S.hiddenParts, S.seeParts, S.xray);
     viewer.setGhost(S.view);
     viewer.select(S.feature);
     viewer.flag(pv.impact.features.filter(f => f.change !== 'trimmed').map(f => f.id));
@@ -310,6 +315,17 @@ function renderHud() {
       h('b', null, fmt(v.volume_mm3 / 1000, 1)), ' cm³  ·  plate 180 × 180'));
     if (v.companions?.length) bl.push(h('div.seg', null, h('button', { class: viewer.showCompanions ? 'on' : '', onclick: () => { S.companions = !viewer.showCompanions; viewer.setCompanions(S.companions); renderHud(); } }, 'Device')));
   }
+  // the parts of the design: each shown or hidden, solid or see-through; X-ray veils them all (the view only)
+  const bodies = (v && v.bodies) || [];
+  const partsSet = () => { viewer.setParts(S.hiddenParts, S.seeParts, S.xray); renderHud(); };
+  bl.unshift(h('div.parts', { id: 'parts' },
+    h('div.parts-head', null, h('span.cap', null, bodies.length > 1 ? `Parts · ${bodies.length}` : 'View'),
+      h('button.chipbtn', { class: S.xray ? 'on' : '', title: 'See through every part: a veil with its edges', onclick: () => { S.xray = !S.xray; partsSet(); } }, 'X-ray')),
+    bodies.length > 1 ? bodies.map(b => h('div.part', { 'data-part': b.id },
+      h('label', null, h('input', { type: 'checkbox', checked: !S.hiddenParts.has(b.id), 'aria-label': `Show ${b.label}`,
+        onchange: e => { if (e.target.checked) S.hiddenParts.delete(b.id); else S.hiddenParts.add(b.id); partsSet(); } }), b.label),
+      h('button.chipbtn', { class: S.seeParts.has(b.id) ? 'on' : '', title: `See through ${b.label}`,
+        onclick: () => { if (S.seeParts.has(b.id)) S.seeParts.delete(b.id); else S.seeParts.add(b.id); partsSet(); } }, 'See through'))) : null));
   $('hud-bl').replaceChildren(...bl);
   const bc = [];
   if (sec && !S.layers) {
@@ -335,11 +351,14 @@ function renderGraph() {
     const run = S.running[id];
     if (run === 'running' || run === 'queued') state = 'running';
     else if (n.blocked && state !== 'current' && state !== 'failed') state = state === 'stale' ? 'stale' : 'blocked';
-    const label = { current: 'Current', stale: `Stale · made for r${String(n.last_rev || 0).padStart(2, '0')}`, failed: 'Failed', missing: 'Not made', blocked: 'Waiting', running: run === 'queued' ? 'Queued' : 'Working' }[state];
-    return h('button.node', { class: state, onclick, title: n.error?.message || '' },
+    const label = { current: 'Current', stale: `From r${String(n.last_rev || 0).padStart(2, '0')}`, failed: 'Failed', missing: 'Not made', blocked: 'Waiting', running: run === 'queued' ? 'Queued' : 'Working' }[state];
+    // a step made for an earlier revision says so in words and rebuilds with one click (it is never crossed out)
+    const stale = state === 'stale' && !S.job;
+    return h('button.node', { class: state, onclick: stale ? () => A.run() : onclick,
+      title: n.error?.message || (state === 'stale' ? `${n.label} was made for r${String(n.last_rev || 0).padStart(2, '0')}. The design has changed since; click to rebuild it for ${rev}.` : '') },
       h('div.h', null, h('span.t', null, n.label), h('span.s', null, label)),
-      h('div.m', null, state === 'current' ? meta : n.error ? n.error.message : n.unavailable && id === 'slice' ? n.unavailable : state === 'stale' ? 'Does not describe ' + rev : '—'),
-      h('div.k', null, n.key));
+      h('div.m', null, state === 'current' ? meta : n.error ? n.error.message : n.unavailable && id === 'slice' ? n.unavailable : state === 'stale' ? `The design has changed since. Rebuild for ${rev}` : '—'),
+      h('div.k', null, state === 'stale' ? (S.job ? 'Rebuilding…' : 'Click to rebuild') : n.key));
   };
   const roll = d.checks?.rollup, sl = d.slice, ex = d.exports;
   const ap = d.approval;

@@ -122,8 +122,13 @@ Window {
             function onConvIdChanged() { talk.grown = talk.outgrown }           // another conversation starts as the panel again
             function onScreenChanged() { if (Store.screen === "home") talk.grown = false } }
         onEmptyChanged: if (empty) grown = false
-        readonly property bool wantCol: !empty && Store.talkOpen && !Store.focusView
-                                        && (Store.screen === "work" ? !Store.talkCalm : Store.screen === "designing" && grown && win.width >= 1040)
+        // In a workspace wide enough for both (Store.talkWide) the conversation is the column beside the part whenever
+        // it is open, even before anything was said: one place, opened and closed only by the person (the toggle at the
+        // left of the top row, the column's own button, Ctrl+J). Nothing else folds it: a click into the 3D view or Esc
+        // never does (owner feedback 12-05: "clicking into the viewer made the chat vanish").
+        readonly property bool wantCol: Store.talkOpen && !Store.focusView
+                                        && (Store.screen === "work" ? !Store.talkCalm && (!empty || Store.talkWide)
+                                            : !empty && Store.screen === "designing" && grown && win.width >= 1040)
         // `col` follows `wantCol`: at once in a workspace (the column fades in where it stands), and while a design is
         // being made by gliding there: the words fade, the pane travels to its new place and shape, the words return
         property bool col: false
@@ -173,14 +178,16 @@ Window {
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
             onFinished: talk.letGo() }
         onShownChanged: if (shown && !frozen) { talkGo.stop(); opacity = 1 }
-        bar: frozen ? frozenBar : win.plates && !col
+        // (a wide workspace closed by the person has no bar: the conversation is the column or it is put away, never
+        // also under the part. Calm, folded without being closed, is still the bar: nothing the person does there sets it)
+        bar: frozen ? frozenBar : win.plates && !col && !(Store.screen === "work" && Store.talkWide && !Store.talkCalm)
         docked: col
         drawer: frozen ? frozenDrawer : Store.screen !== "work"
         onScreen: shown
         readonly property int minW: 300
         readonly property int maxW: Math.max(minW, Math.min(560, win.width - 760))
         property bool dragging: false
-        readonly property bool shown: Store.screen === "designing" || Store.screen === "work" ? true
+        readonly property bool shown: Store.screen === "designing" ? true : Store.screen === "work" ? col || !Store.talkWide || Store.talkCalm
                                     : Store.screen === "home" ? Store.talkOpen && !Store.convLeaving && (Store.chatItems.length > 0 || Store.chatBusy) : false
         // the bar: where it may be, and how tall
         readonly property bool tight: win.width < 1300                         // the view buttons fold to one
@@ -213,6 +220,8 @@ Window {
         NumberAnimation { id: swap; target: talk; property: "opacity"; from: 0; to: 1; duration: Theme.base; easing.type: Easing.OutCubic }
         // where the column ends, for the workspace: its tools and its stage begin right of it
         Binding { target: Store; property: "talkCol"; value: talk.col ? Theme.edge + talk.colW + (win.railOn && Frame.railOpen ? 220 + Theme.gap : 0) : 0 }
+        // a window with room for the conversation and the panes side by side (Workspace.panesOff: 1200 px)
+        Binding { target: Store; property: "talkWide"; value: win.width >= 1200 }
         Behavior on y { enabled: talk.gliding; NumberAnimation { duration: Theme.move(talk.glideMs); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeDrawer } }
         Behavior on height { enabled: talk.gliding; NumberAnimation { duration: Theme.move(talk.glideMs); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeDrawer } }
         Behavior on x { enabled: !talk.frozen && (talk.opacity > 0.01 || talk.shown) && (talk.gliding || (!talk.bar && !talk.col)); NumberAnimation { duration: Theme.move(talk.gliding ? talk.glideMs : 260); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeDrawer } }
@@ -391,7 +400,7 @@ Window {
         else if (Store.layers) Store.showLayers(false)
         else if (Store.feature) Store.select("")
         else if (Store.focusView) Store.focusView = false
-        else if (talk.col) Store.talkCalm = true           // nothing else to leave: the conversation steps back, the part has the room
+        // (nothing else to leave: the conversation stays where the person put it; Ctrl+J or its toggle folds it)
     }
     function stageKey(id) { if (Store.data) Store.setStage(id) }
     function commitKey() { if (Store.hasDraft && !Store.draftError) Store.commit() }

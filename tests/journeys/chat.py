@@ -106,7 +106,10 @@ def run(ui):
     ui.check(rich.count("<table") >= 5, "list items and the table are laid out as tables")
     code = ui.item("codeBlock", within=md)
     ui.eq((code.property("code"), code.property("lang")), ("form.run()", "python"), "the code is a block of its own")
-    ui.check(ui.sees("a nested point", md) and ui.sees("form.run()", md) and ui.sees("<b>bold</b>", md), "the words of the reply are all there")
+    # (the reply is selectable text now: Qt writes its rich text back with its own markup, so bold is a weight)
+    ui.check(ui.sees("a nested point", md) and ui.sees("form.run()", md) and ui.sees("bold", md), "the words of the reply are all there")
+    ui.check(any(("<b>bold</b>" in (t.property("text") or "")) or ("font-weight:700;\">bold<" in (t.property("text") or "")) or ("font-weight:600;\">bold<" in (t.property("text") or ""))
+                 for t in ui.find_all(within=md) + [md]), "bold stays bold")
     raw = [i for i in ui.store.get("chatItems") if i["t"] == "text"][-1]["text"]
     ui.check("1. First step" in raw and "<table" not in raw, "the saved reply (what Copy copies) is still the Markdown")
     parts = ui.find_all(name="replyProse", within=md) + ui.find_all(name="codeText", within=md)

@@ -601,7 +601,7 @@ class ChatJob:
     def public(self, start: int = 0) -> dict:
         return {"id": self.id, "state": self.state, "session": self.session, "cost_usd": self.cost,
                 "events": self.events[start:], "next": len(self.events), "error": self.error, "live": self.live,
-                "conversation": self.conversation, "agent": self.agent, "asking": self.waiting,
+                "conversation": self.conversation, "agent": self.agent, "model": self.model, "asking": self.waiting,
                 "seconds": round(time.time() - self.started, 1)}
 
     def open_call(self) -> dict | None:

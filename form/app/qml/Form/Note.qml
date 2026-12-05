@@ -17,6 +17,7 @@ Rectangle {
     Column {
         id: col; x: n.dotted ? 30 : 14; y: 12; width: parent.width - x - 14; spacing: 4
         Txt { visible: n.title !== ""; text: n.title; width: parent.width; font.weight: Theme.wSemi; color: Theme.ink }
-        Txt { visible: n.text !== ""; text: n.text; width: parent.width; font.pixelSize: 13; color: Theme.ink2; lineHeight: 1.3 }
+        // the words of a note can be selected and copied (an error to paste into a report, a path, a command)
+        Prose { objectName: "noteText"; visible: n.text !== ""; words: n.text; width: parent.width; font.pixelSize: 13; color: Theme.ink2; lineHeight: 1.3 }
     }
 }

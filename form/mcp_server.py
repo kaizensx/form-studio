@@ -311,13 +311,44 @@ def _client(name) -> None:
         pass
 
 
+BENCH_OPENED = ".bench-opened"      # in the data folder: when a bench page was last opened on its own (any process)
+BENCH_REOPEN_S = 6 * 3600           # an agent's session: one page opened by itself per data folder, not one per process
+
+
+def claim_bench_open(root, now: float | None = None) -> bool:
+    """True for the one MCP server of a data folder that may open the bench page by itself now. An agent app often
+    starts two or more Form Studio servers at once (Antigravity started two on Windows), each with its own memory: each
+    opened a browser page, and the two pages fought over one design (owner feedback 12-05). A marker made with
+    O_EXCL settles it across processes; a marker older than BENCH_REOPEN_S is an earlier session and is replaced."""
+    import time as _t
+    from pathlib import Path
+    f, now = Path(root) / BENCH_OPENED, _t.time() if now is None else now
+    try:
+        if f.exists() and now - f.stat().st_mtime < BENCH_REOPEN_S:
+            return False
+        f.unlink(missing_ok=True)
+        fd = os.open(str(f), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except OSError:                    # another process made it a moment ago (or the folder is read-only): not ours
+        return False
+    try:
+        os.write(fd, str(os.getpid()).encode())
+    finally:
+        os.close(fd)
+    return True
+
+
 def act(pid, kind: str, text: str, ctx=None, **extra):
-    """Tell the bench what the agent is doing; open it the first time there is something to show."""
+    """Tell the bench what the agent is doing; open it the first time there is something to show. Once per data
+    folder and session, whatever number of servers the agent app started (claim_bench_open), and never for a run of
+    Form Studio's own chat: the app shows that run itself."""
     st = studio()
     st.activity(pid, kind, text, by=_origin(ctx).replace("agent:", "") or "agent", **extra)
     url = S["bench"].get("url")
-    if url and pid and not str(pid).startswith("draft-") and not S.get("opened") and st.cfg.get("bench", {}).get("auto_open", True):
+    if (url and pid and not str(pid).startswith("draft-") and not S.get("opened") and not os.environ.get("FORM_CONVERSATION")
+            and st.cfg.get("bench", {}).get("auto_open", True)):
         S["opened"] = True
+        if not claim_bench_open(st.root):
+            return
         try:
             webbrowser.open(f"{url}/#p={pid}")
         except Exception:
