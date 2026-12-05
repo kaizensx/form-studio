@@ -9,8 +9,11 @@ In normal use it is read as always. A run is isolated (tests, interface journeys
 
   * FORM_ISOLATED=1 (FORM_ISOLATED=0 turns isolation off whatever else is set);
   * FORM_HOST_HOME names a stand-in home folder;
-  * FORM_CONFIG names a studio.toml other than ~/.config/form-studio/studio.toml; or
-  * FORM_DATA names a folder outside the home folder, or inside the temporary folder.
+  * FORM_CONFIG names a studio.toml inside the temporary folder; or
+  * FORM_DATA names a folder inside the temporary folder.
+
+A Project folder or a studio.toml elsewhere (another disk, a NAS, D:\FORM) is a person's choice, never a run's,
+so it reads the host as always. The app passes its own state to the tool servers it starts (FORM_ISOLATED).
 
 An isolated run reads host locations from a stand-in home instead of the real one: FORM_HOST_HOME, else
 FORM_APPS_HOME (the interface journeys' folder for app settings), else a folder of the run's own in the temporary
@@ -45,17 +48,10 @@ def isolated(env: dict | None = None) -> bool:
         return False
     if flag in _ON or env.get("FORM_HOST_HOME"):
         return True
-    home = Path.home()
-    conf = env.get("FORM_CONFIG")
-    if conf:
-        c = Path(conf).expanduser()
-        user = home / ".config" / "form-studio"
-        if c not in (user, user / "studio.toml"):
-            return True
-    data = env.get("FORM_DATA")
-    if data:
-        d = Path(data).expanduser()
-        if _under(d, Path(tempfile.gettempdir())) or not _under(d, home):
+    tmp = Path(tempfile.gettempdir())
+    for var in ("FORM_CONFIG", "FORM_DATA"):
+        v = env.get(var)
+        if v and _under(Path(v).expanduser(), tmp):
             return True
     return False
 

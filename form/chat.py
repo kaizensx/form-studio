@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 
+from . import isolation
 from . import config_edit, formats, secrets
 import tomllib
 import uuid
@@ -1117,6 +1118,7 @@ class Chat:
         # checkout or an older install (the venv's entry point), so it is never used here.
         cmd0, args0 = sys.executable, ["-m", "form.mcp_server"]
         env = {"FORM_DATA": str(self.data)}
+        env["FORM_ISOLATED"] = "1" if isolation.isolated() else "0"   # the tool server reads the host as this app does
         if not getattr(sys, "frozen", False):
             here = str(Path(__file__).resolve().parent.parent)
             rest = [x for x in os.environ.get("PYTHONPATH", "").split(os.pathsep) if x and x != here]

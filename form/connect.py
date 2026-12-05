@@ -383,9 +383,10 @@ class TestJob:
         return self
 
     def _mcp(self, adapter=None) -> dict:
-        from . import setup
+        from . import isolation, setup
         from .mcp_toolsets import for_agent
         env = {"FORM_TOOLSET": for_agent(self.cfg, adapter)}      # the tools the agent gets in chat
+        env["FORM_ISOLATED"] = "1" if isolation.isolated() else "0"   # the tool server reads the host as this app does
         if self.cfg.get("data", {}).get("dir"):
             env["FORM_DATA"] = str(self.cfg["data"]["dir"])
         if self.cfg.get("_path"):

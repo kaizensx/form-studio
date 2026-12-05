@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Chat with a Project folder on another disk
+
+- Chat's tools read your slicer profiles, printers, saved keys and library again when your Project folder is on another disk, a network drive or `D:\FORM`. Before, a folder outside your home folder was taken for a test run, and the tools looked in an empty stand-in instead.
+
 ### Strength setup: the buttons stay where you can press them
 
 - Picking a held or a loaded face no longer shrinks the pane. The selection panel used to open under it while the setup waited for a face, taking about 140 px from the pane and pushing the setup's lower buttons toward its edge until the face was picked. A feature card that asks for a face benefits in the same way.

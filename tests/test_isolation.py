@@ -220,7 +220,11 @@ class IsolationTest(unittest.TestCase):
         self.assertFalse(isolation.isolated({"FORM_CONFIG": h + "/.config/form-studio/studio.toml"}))
         self.assertTrue(isolation.isolated({"FORM_DATA": str(self.data)}))
         self.assertTrue(isolation.isolated({"FORM_DATA": tempfile.gettempdir() + "/x"}))
-        self.assertTrue(isolation.isolated({"FORM_CONFIG": "/nonexistent"}))
+        self.assertFalse(isolation.isolated({"FORM_CONFIG": "/nonexistent"}))      # a person's own studio.toml
+        # a Project folder on another disk or a NAS is a person's choice, not a run's
+        self.assertFalse(isolation.isolated({"FORM_DATA": "/Volumes/Work/FORM"}))
+        self.assertFalse(isolation.isolated({"FORM_DATA": r"D:\FORM"}))
+        self.assertTrue(isolation.isolated({"FORM_CONFIG": tempfile.gettempdir() + "/run/studio.toml"}))
         self.assertTrue(isolation.isolated({"FORM_ISOLATED": "1"}))
         self.assertTrue(isolation.isolated({"FORM_HOST_HOME": "/x"}))
         self.assertFalse(isolation.isolated({"FORM_ISOLATED": "0", "FORM_DATA": str(self.data)}))
