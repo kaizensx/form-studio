@@ -88,6 +88,10 @@ class TrimHeap(unittest.TestCase):
             self.assertGreater(rep["allocated_mb"], 0)
             self.assertGreaterEqual(rep["optimized"], 1)
             self.assertLessEqual(rep["committed_other_mb"], rep["committed_mb"])
+        elif plat == "darwin":      # the malloc zones' bytes in use and what they hold from the system
+            rep = qmlfree.heap_report()
+            self.assertGreater(rep["allocated_mb"], 0)
+            self.assertLessEqual(rep["allocated_mb"], rep["committed_mb"])
         else:
             self.assertEqual(qmlfree.heap_report(), {})
         blocks = [bytearray(64 * 1024) for _ in range(200)]           # memory still held stays intact

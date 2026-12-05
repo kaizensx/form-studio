@@ -267,12 +267,14 @@ folder on another disk.
 - **The FreeCAD re-import check** runs FreeCAD with a home folder of its own, and when FreeCAD cannot run at all, the row says the check did not run instead of warning about the STEP.
 - **A cleared pipeline job** no longer fails get_job with a KeyError, and create_design returns its design with a note to run the pipeline again.
 - **backup(action="run") with no destination** is refused in the call itself, not after waiting behind long kernel work.
+- **A tooltip no longer swallows clicks.** A tooltip stands over the control above the one it explains, often the row above in a list, and a click there went to the tooltip, even while it was fading out, instead of to that row. Tooltips now let every click through.
 
 #### Tests
 
 - **Interface tests** record a slicer, CAD app or viewer the app opens instead of opening it, and close any they open for real (one left four PrusaSlicers running on Windows). On Linux and Windows runners the strength setup test finds its faces more reliably and says what it saw, the sign-in error is read once its card has arrived, the Home item count no longer depends on a tooltip, the busy-feedback test waits for the spinner and activity bar instead of a fixed 1.6 s, the refinement test reads the revision being refined from the refinement job, and the results test turns the view twice as long when the processor draws it.
 - **Isolation is tested.** A stand-in home filled with everything a real one could hold is watched for every file opened, folder listed and path looked up: an isolated run touches none of it.
 - **Windows unit tests pass again.** The macOS-only FreeCAD sandbox test no longer imports `pwd` before it knows it runs on macOS; the Windows agent search compares paths written the same way, and a new test checks that a found program is a native Windows path; the many-copies mesh test gives its budget per machine speed, as other timed tests do, so a slower runner no longer counts fewer tries.
+- **The memory test reads the allocator on macOS too.** Like Windows, macOS is judged on the malloc zones' bytes in use, the Python objects and the QObjects per trip into a design and back, with room for what the allocator keeps resident (on the macOS runners resident memory grew 3 to 4 MB a trip with every object count level; on a Mac the bytes in use grow 0.02 MB a trip).
 - **No silent keys.** Every tool argument that is an object or a list is called with a bogus key and must be refused by name; it runs with no expected failures.
 
 ## 1.1.0 (2026-12-04)
