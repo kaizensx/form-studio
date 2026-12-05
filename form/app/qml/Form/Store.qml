@@ -313,7 +313,10 @@ QtObject {
                       "/history_export": "Exporting the history", "/import_part": "Importing the part", "/reconstruct": "Reconstructing the mesh as CAD", "/open": "Opening the file", "/approve": "Recording the release",
                       "/evidence": "Recording the result", "/test_piece": "Making the test piece", "/measure": "Measuring", "/intent": "Reading the request",
                       "/duplicate": "Duplicating the design", "/delete": "Moving the design to the trash", "/rename": "Renaming", "/revisions": "Loading revisions",
-                      "/variants": "Loading variants", "/reference": "Saving the reference" }
+                      "/variants": "Loading variants", "/reference": "Saving the reference",
+                      // a Bench row's Run (its button, the palette, the sheet): a busy engine answered after seconds,
+                      // and a Run from the palette showed nothing until then (Windows, every_action 12-05)
+                      "/study": m === "POST" ? "Starting the study" : "", "/strength_define": "Saving the strength study" }
             return t[r] !== undefined ? t[r] : ""
         }
         var g = [[/^\/projects$/, "Creating the design"], [/^\/recipes\/create$/, "Creating the design"],
@@ -3368,11 +3371,22 @@ QtObject {
     // ── the Bench (form/studies.py): every study, route and document of the open design, with its state ──
     // The engine says what is current; nothing here decides it. Bench.qml lists it, the palette finds every entry.
     property var bench: null
+    // An answer is taken when it is for the design in front and newer than the one shown. Taking only the answer to the
+    // latest request starved the Bench on a busy engine: the poll below asks every 1.2 s, each answer took longer than
+    // that (Windows, a study running), and every answer was dropped for the next request, so the Bench of the design
+    // opened before stayed (every_action 12-05: this design's rows never came, a setup and a Run did nothing).
     property int _bseq: 0
+    property int _bshown: 0                     // the request whose answer `bench` is
+    property int _bflight: 0                    // requests not answered yet: the poll waits for them
     function loadBench() {
         if (!pid) { bench = null; return }
         var at = pid, seq = ++_bseq
-        pget("/bench").then(function (r) { if (pid === at && seq === s._bseq) bench = r }, function () {})
+        _bflight++
+        pget("/bench").then(function (r) { s._bflight--; s._takeBench(r, at, seq) }, function () { s._bflight-- })
+    }
+    function _takeBench(r, at, seq) {
+        if (pid !== at || !r || (r.project && r.project !== at) || (bench && bench.project === at && seq < _bshown)) return
+        _bshown = seq; bench = r
     }
     // the rows of the design in front only: the Bench of the design opened before stays in `bench` until this one's
     // answer comes (a few seconds on a busy engine), and its rows read as this design's opened a setup on a row this
@@ -3385,7 +3399,8 @@ QtObject {
     // a mode shows its Bench chapter: what it lists is asked again on the way in, so a row measured while another
     // mode was open (mass, by the size line) never reads "not run" when the engine already has it
     onStageChanged: if (pid && bench) loadBench()
-    property var _benchPoll: Timer { interval: 1200; repeat: true; running: !!s.bench && !!s.bench.counts && s.bench.counts.running > 0; onTriggered: s.loadBench() }
+    property var _benchPoll: Timer { interval: 1200; repeat: true; running: !!s.bench && s.bench.project === s.pid && !!s.bench.counts && s.bench.counts.running > 0
+        onTriggered: if (s._bflight === 0) s.loadBench() }
     function runStudy(id, force) {
         var e = benchEntry(id)
         if (e && e.by === "agent") { if (canAskReview) askReview(); else toast("Your agent does this one", "Open a conversation and ask for a design review: it looks, then records the critique."); return }
@@ -3449,8 +3464,9 @@ QtObject {
         return ppost("/strength_define", body).then(function (r) {
             toast(id ? "Strength study changed" : "Strength study saved", "Held on " + F.plural(definition.fixtures.length, "face") + ", " + F.plural(definition.loads.length, "load") + ".")
             strengthSetup = null
+            var at2 = pid, seq = ++_bseq
             return pget("/bench").then(function (b) {
-                bench = b
+                _takeBench(b, at2, seq)
                 // the strength rows run what was saved; another row (Inverse design, Topology) runs when asked
                 var e2 = benchEntry(at)
                 if ((at === "strength" || at === "print.strength") && e2 && e2.state !== "unavailable") runStudy(at, false)
