@@ -21,6 +21,8 @@
 
 ### Strength setup: the buttons stay where you can press them
 
+- The Bench shows the design in front even when the engine is slow to answer. While a study ran, the Bench asked again every 1.2 s and kept only the answer to its latest question; when each answer took longer than that, every one was dropped, and the Bench of the design opened before stayed. Its rows' buttons then did nothing until the engine caught up. An answer is now kept when it is for the design in front and newer than the one shown, and the Bench waits for its last question before asking again.
+- Running a Bench row says "Starting the study" in the activity bar while the engine takes a moment to start it, also from the command palette.
 - Picking a held or a loaded face no longer shrinks the pane. The selection panel used to open under it while the setup waited for a face, taking about 140 px from the pane and pushing the setup's lower buttons toward its edge until the face was picked. A feature card that asks for a face benefits in the same way.
 - As the setup grows (a held face, a load and its force, the values a material lacks), the pane scrolls so that what you do next stays in view.
 - The Bench of the design you just opened never shows the rows of the one you left. Its rows came from the earlier design for a few seconds after you opened another one. You could open a strength setup there for a row this design does not have, such as "Strength as printed" on a 3D model, and it closed while you were using it.

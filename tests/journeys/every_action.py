@@ -41,7 +41,8 @@ job:Store.job||'',running:run,states:JSON.stringify(ent),said:JSON.stringify(Sto
 draft:Store.hasDraft,selecting:Store.selecting,measuring:Store.measuring,feature:Store.feature||'',hidden:Store.hidden.length,
 companions:!!Store.companions,view:Store.viewName,cam:v?[Math.round(v.az),Math.round(v.el),Math.round(v.dist)].join(','):'',
 seed:Store.startSeed,welcome:Store.welcome,firstRun:Store.firstRunOn,rail:Frame.railOpen,ctx:!!Store.ctxMenu,
-compose:(Store.chatRecall||'').length+':'+(cmp?cmp.text.length:0),scrub:!!Store.scrub,slicing:Store.slicerOpenBusy,asked:(Store.chatItems||[]).filter(function(t){return t.t==='user'}).length,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false})})()"""
+compose:(Store.chatRecall||'').length+':'+(cmp?cmp.text.length:0),scrub:!!Store.scrub,slicing:Store.slicerOpenBusy,asked:(Store.chatItems||[]).filter(function(t){return t.t==='user'}).length,ribbon:w?w.ribbonOn:null,gizmo:Store.viewer?!!Store.viewer.gizmoOn:false,
+acts:JSON.stringify((Store.activity||[]).filter(function(a){return !a.done}).map(function(a){return a.label}))})})()"""
 
 # what stands between the Bench sheet and the window when its foot does not show (for the failure)
 FOOT_STATE = r"""(function(){var wl=null,ws=null,bs=null;(function f(x){if(!x)return;if(x.objectName==='workLoader')wl=x;if(x.objectName==='workspace'&&!ws)ws=x;
@@ -102,6 +103,13 @@ def diff(a, b):
             out.append(f"toast “{sb.get('toastText', '')}”")
             continue
         if k == "toastText":
+            continue
+        if k == "acts":                  # the activity bar: work this press started and the engine has not answered yet
+            try:                         # (work from an earlier press that ends meanwhile is not this press)
+                was = json.loads(sa.get(k) or "[]")
+                out += [f"activity “{label}”" for label in json.loads(sb.get(k) or "[]") if label not in was]
+            except ValueError:
+                pass
             continue
         out.append(f"{k}: {sa.get(k)!r} -> {sb.get(k)!r}")
     if ob > oa:
