@@ -65,9 +65,12 @@ Item {
     // the label never makes the button jump: it is as wide as the wider of its two texts
     TextMetrics { id: tmA; font: lbl.font; text: b.text }
     TextMetrics { id: tmB; font: lbl.font; text: b.busyText }
-    readonly property real _textW: b.text === "" ? 0 : Math.ceil(Math.max(tmA.advanceWidth, b.busyText !== "" ? tmB.advanceWidth : 0)) + 1
-    // the words on its face are as wide as they are, so they stay in the middle; the room for the longer text is the button's
-    readonly property real _nowW: b.text === "" ? 0 : Math.ceil(b.shownText === b.text ? tmA.advanceWidth : tmB.advanceWidth) + 1
+    readonly property real _textW: b.text === "" ? 0 : Math.max(Math.ceil(Math.max(tmA.advanceWidth, b.busyText !== "" ? tmB.advanceWidth : 0)) + 1, _nowW)
+    // the words on its face are as wide as they are drawn, so they stay in the middle; the room for the longer text is
+    // the button's. The label is never set to a measured width: Windows draws text natively (Theme.textRender), hinted
+    // wider than TextMetrics measures it, and a label cut to the measured width read "How to remo…"
+    readonly property real _nowW: b.text === "" ? 0 : Math.ceil(lbl.implicitWidth) + 1
+    readonly property bool labelFits: row.width <= b.width + 0.5            // the journeys: no label is cut or spills
     implicitHeight: small ? Theme.hSm : large ? Theme.hLg : Theme.hMd
     implicitWidth: Math.max(implicitHeight, row.implicitWidth + (_textW - _nowW) + (text ? (small ? 20 : large ? 34 : 26) : (small ? 10 : 14)))
     opacity: enabled ? 1 : 0.4
@@ -110,7 +113,6 @@ Item {
             Loader { anchors.centerIn: parent; active: b._shown
                 sourceComponent: Spinner { objectName: "btnSpinner"; size: b.iconSize > 0 ? b.iconSize : b.small ? 13 : 14; color: b.kind === "primary" ? Theme.sendInk : Theme.ink2 } } }
         Text { id: lbl; visible: b.text !== ""; opacity: b.waving ? 0 : 1; text: b.shownText; anchors.verticalCenter: parent.verticalCenter
-            width: b._nowW; elide: Text.ElideRight
             font.family: Theme.sans; font.pixelSize: b.small ? 12 : b.large ? 14 : 13; font.letterSpacing: -0.1; font.weight: b.kind === "primary" ? Theme.wSemi : Theme.wMedium; renderType: Theme.textRender
             color: b.kind === "primary" ? Theme.sendInk : b.kind === "danger" ? Theme.signal : (b.kind === "quiet" && !b.active && !ma.containsMouse) ? Theme.ink2 : Theme.ink }
     }

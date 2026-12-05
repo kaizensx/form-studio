@@ -1,4 +1,5 @@
 import QtQuick
+import FormNative
 import QtQuick.Dialogs
 
 // One mesh generator on Settings › Modules (form/generate): words or a picture to a mesh, rebuilt as CAD. The same

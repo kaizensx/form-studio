@@ -123,6 +123,7 @@ class Codex(Adapter):
                "files, reach the internet or see Form Studio's data, so do not use the shell at all; only Form Studio's "
                "tools (and web search where it is on) work.")
     id, label, cli = "codex", "Codex", "codex"
+    win_dirs = (("LOCALAPPDATA", "Programs", "OpenAI", "Codex", "bin"),)     # OpenAI's PowerShell installer
     network_host = "api.openai.com"
     install_hint = "Install the Codex CLI (codex) and sign in to use it here."
     verified = "follows `codex exec --help` and the Codex non-interactive documentation; stream parsing is tested with recorded samples"

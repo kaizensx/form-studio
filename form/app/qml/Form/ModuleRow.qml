@@ -1,4 +1,5 @@
 import QtQuick
+import FormNative
 import "F.js" as F
 
 // One installable thing on Settings › Modules: a module, an app on this computer or a slicer, in the row grammar of
@@ -69,13 +70,15 @@ StateRow {
         if (s.state === "needs_user") return "Waiting for you"
         return "Waiting" }
     function install() { if (r.noncommercial && st !== "update") asking = true; else Store.installRow(r.id, mr) }
-    // the person's own installation: Form Studio never removes it, and says how they can
-    function howToRemove() {
+    // the person's own installation: Form Studio never removes it, and says how they can, in a box that folds out
+    // under the row's buttons (it was a toast, gone before it was read, and hidden behind the sheet)
+    property bool removeHowOpen: false
+    function howToRemove() { open = true; removeHowOpen = !removeHowOpen }
+    function removeSteps() {
         var p = Bridge.platform, n = mr.name
-        Store.toast("To remove " + n,
-            p === "darwin" ? "Quit it, then drag it from its folder (" + (ownCopy ? ownCopy.where : "Applications") + ") to the Bin. Form Studio then stops finding it."
-            : p.indexOf("win") === 0 ? "In Windows, open Installed apps, find " + n + " and choose Uninstall."
-            : "Remove it with the package manager you installed it with (apt, dnf, flatpak, snap…).") }
+        return p === "darwin" ? "To remove " + n + ": quit it, then drag it from its folder (" + (ownCopy ? ownCopy.where : "Applications") + ") to the Bin. Form Studio then stops finding it."
+            : p.indexOf("win") === 0 ? "To remove " + n + ": in Windows, open Installed apps (in the Windows settings), find " + n + " and choose Uninstall."
+            : "To remove " + n + ": use the package manager you installed it with (apt, dnf, flatpak, snap…)." }
     function setOwn(on) {
         var v = ({}); v[ownCopy.key] = on
         return Store.saveConfig(v, true).then(function (res) {
@@ -182,16 +185,19 @@ StateRow {
             text: mr.r.plan ? mr.r.plan.commands.map(function (c) { return (mr.r.plan.kind === "action" ? "" : "$ ") + c }).join("\n") : "" } }
     Txt { width: parent ? parent.width : 0; kind: "fine"; tone: 2; visible: mr.r.installed_by === "you" && mr.st !== "attention"
         text: "Installed by you. Form Studio does not remove it." }
-    Row { spacing: 8; visible: !mr.removing
+    Flow { width: parent ? parent.width : 0; spacing: 8; visible: !mr.removing
         Btn { objectName: "moduleRemove"; readonly property string sid: mr.r.id; small: true; kind: "quiet"; icon: "trash_2"; text: "Remove…"
             visible: !!mr.r.removable && mr.has && !mr.queued; enabled: !Store.installing
             tip: "Deletes what Form Studio downloaded for it. You can install it again any time."; onClicked: mr.removing = true }
-        Btn { objectName: "moduleHowRemove"; readonly property string sid: mr.r.id; small: true; kind: "quiet"; icon: "info"; text: "How to remove"
+        Btn { objectName: "moduleHowRemove"; readonly property string sid: mr.r.id; small: true; kind: "quiet"; icon: mr.removeHowOpen ? "chevron_up" : "trash_2"
+            text: "How to remove"; active: mr.removeHowOpen
             visible: mr.r.installed_by === "you" && mr.has && !mr.r.removable; onClicked: mr.howToRemove() }
         Btn { small: true; kind: "quiet"; icon: "external_link"; text: "How to do it by hand"
             visible: mr.canInstall && !!mr.r.manual; onClicked: Bridge.openLink(mr.r.manual) }
         Btn { small: true; kind: "quiet"; icon: "external_link"; text: "Project page"; visible: !!mr.r.homepage && mr.has
             onClicked: Bridge.openLink(mr.r.homepage) } }
+    RemoveHow { objectName: "moduleRemoveHow"; sid: mr.r.id; visible: mr.removeHowOpen && mr.r.installed_by === "you" && mr.has
+        label: mr.name; lead: mr.removeSteps(); url: mr.r.homepage || ""; onClose: mr.removeHowOpen = false }
     // Remove asks once: what goes, and that designs stay
     Rectangle { objectName: "moduleRemoveConfirm"; readonly property string sid: mr.r.id; visible: mr.removing
         width: parent ? parent.width : 0; height: rmc.implicitHeight + 22; radius: Theme.rMd; color: Theme.well; border.color: Theme.rule2

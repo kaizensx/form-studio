@@ -110,6 +110,101 @@ def find_cli(name: str, extra: tuple = (), platform: str | None = None, env: dic
     return None
 
 
+# What a program that cannot start says: a .cmd shim whose package was removed ("Cannot find module"), cmd.exe for a
+# program that is gone ("is not recognized"), a script whose interpreter is gone
+_DEAD = ("cannot find module", "module_not_found", "is not recognized as an internal or external command",
+         "the system cannot find the path specified", "the system cannot find the file specified",
+         "no such file or directory", "bad interpreter", "enoent")
+_LEFTOVER: dict = {}             # path → (signature, reason or "") : asked again only when the files change
+_LEFTOVER_LOCK = threading.Lock()
+
+
+def _shim_targets(path: str) -> list[str]:
+    """The files a Windows .cmd/.bat launcher runs (npm's shims: "%dp0%\\node_modules\\pkg\\cli.js", Qwen Code's
+    and other installers' launchers: "%~dp0\\..\\qwen-code\\cli.js"), resolved next to the launcher. Only paths with
+    an extension count; none read: []."""
+    import re
+    if not path.lower().endswith((".cmd", ".bat")):
+        return []
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read(20000)
+    except OSError:
+        return []
+    here = os.path.dirname(path)
+    out = []
+    for m in re.finditer(r'%(?:~dp0|dp0%)\\?([^"%\r\n]+?\.(?:js|mjs|cjs|exe|cmd|bat|ps1))\b', text, re.IGNORECASE):
+        rel = m.group(1).replace("\\", os.sep).lstrip(os.sep)
+        out.append(os.path.normpath(os.path.join(here, rel)))
+    return list(dict.fromkeys(out))
+
+
+def _signature(path: str) -> tuple:
+    def st(p):
+        try:
+            s = os.stat(p)
+            return (p, s.st_size, s.st_mtime_ns)
+        except OSError:
+            return (p, None)
+    return (st(path), st(os.path.realpath(path)), tuple(st(t) for t in _shim_targets(path)))
+
+
+def leftover(exe: str | None, probe: bool = True) -> str:
+    """Why the program found at `exe` is not a working install: a file an uninstall left behind (a launcher whose
+    package is gone, an empty file, a program that does not start or says a part of it is missing). "" when it works,
+    or when nothing is known against it (a run that only took long is not a leftover). Asked once per state of its
+    files: removing or installing anything that changes them asks again. probe=False: only what the files show."""
+    if not exe or not os.path.isfile(exe):
+        return ""
+    sig = _signature(exe)
+    with _LEFTOVER_LOCK:
+        hit = _LEFTOVER.get(exe)
+    if hit and hit[0] == sig and (hit[2] or not probe):
+        return hit[1]
+    why = ""
+    targets = _shim_targets(exe)
+    low = exe.replace("\\", "/").lower()
+    if targets and not any(os.path.exists(t) for t in targets):
+        why = f"it starts {targets[0]}, which is no longer there"
+    elif sig[0][1] == 0 and "/windowsapps/" not in low:        # an app alias in WindowsApps is a 0-byte link that works
+        why = "it is an empty file"
+    elif probe:
+        try:
+            r = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL,
+                               encoding="utf-8", errors="replace", cwd=os.path.dirname(exe) or None,
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            said = ((r.stdout or "") + (r.stderr or "")).strip()
+            if r.returncode != 0 and any(k in said.lower() for k in _DEAD):
+                why = "it does not start: " + said.splitlines()[0][:200]
+        except subprocess.TimeoutExpired:
+            pass                                              # slow is not gone
+        except OSError as e:
+            why = f"it does not start ({e.strerror or e})"
+    with _LEFTOVER_LOCK:
+        _LEFTOVER[exe] = (sig, why, probe)
+    return why
+
+
+def leftover_removal(exe: str, platform: str | None = None) -> dict:
+    """The command that deletes a leftover launcher (and the PowerShell twin npm leaves beside a .cmd shim), for the
+    shell of this system: {"commands": [...], "shell": ...}."""
+    win = (platform or sys.platform).startswith("win")
+    files = [exe]
+    root, ext = os.path.splitext(exe)
+    if ext.lower() == ".cmd":
+        files += [p for p in (root + ".ps1", root) if os.path.isfile(p)]
+    if win:
+        return {"commands": [f'Remove-Item -Force "{f}"' for f in files], "shell": "PowerShell"}
+    import shlex
+    return {"commands": ["rm -f " + " ".join(shlex.quote(f) for f in files)], "shell": "a terminal"}
+
+
+def forget_leftovers() -> None:
+    """Ask every program again (Settings › Agents opening, Look again)."""
+    with _LEFTOVER_LOCK:
+        _LEFTOVER.clear()
+
+
 def shown_command(cmd: list) -> str:
     """A command line as a person would type it, for messages (never holds a prompt: that goes on stdin)."""
     if os.name == "nt":
@@ -325,11 +420,19 @@ class Adapter:
 
     def status(self, cfg: dict) -> dict:
         exe = self.executable(cfg)
-        out = {"id": self.id, "label": self.label, "available": bool(exe), "cli": exe, "why": None,
-               "images": self.images, "reports_cost": self.cost, "verified": self.verified, "kind": "cli",
+        # what an uninstall left behind is not an install: a launcher whose package is gone, a program that does
+        # not start. The row then says Not installed, names the file and how to delete it (a Windows user removed
+        # Claude Code and it still read as installed, waiting for a sign-in)
+        dead = leftover(exe) if exe else ""
+        out = {"id": self.id, "label": self.label, "available": bool(exe) and not dead, "cli": None if dead else exe,
+               "why": None, "images": self.images, "reports_cost": self.cost, "verified": self.verified, "kind": "cli",
                "reach": {"kernel": True, "web": bool(self.web_tool), "files": True}}
-        if not exe:
-            out["why"] = self.install_hint
+        if dead:
+            out["leftover"] = {"path": exe, "why": dead}
+            out["why"] = f"Not installed: {exe} is left over from an uninstall ({dead}). Delete it, or install again."
+            out["uninstall"] = leftover_removal(exe)
+        if not exe or dead:
+            out["why"] = out["why"] or self.install_hint
             out["models"], out["efforts"] = [], []
             return out
         try:

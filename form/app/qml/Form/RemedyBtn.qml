@@ -1,4 +1,5 @@
 import QtQuick
+import FormNative
 
 // The one button of a Form Studio Live remedy (form/live/actions.py), the same in every place an error is shown: the
 // chat's error card, the setup failure card, the setup plan rows on Modules, a Bench card and the Connect card. The action

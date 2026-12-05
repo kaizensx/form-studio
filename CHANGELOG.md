@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Settings › Agents: installing and removing agent apps, on every system
+
+- How to remove now opens a box under the agent's row, with the exact command for your system (PowerShell on Windows, a terminal elsewhere). You can select the text with the mouse, and Copy says "Copied" on the button itself. Before, the button's label was cut off ("How to remo…"), the help was only in a tooltip, and pressing it copied nothing. Several Settings rows were missing the link to the app's clipboard and links, so their Copy and Open page buttons did nothing: Connected apps, model generators and Live remedies are fixed too. Your own programs on Settings › Modules get the same box instead of a toast.
+- A button's label is never cut short. Windows draws text a little wider than it was measured.
+- Copy checks that the text really reached the clipboard. If another program holds the clipboard, it tries the system's own copy command. If that fails too, it selects the text so you can press Ctrl+C.
+- The install log is now text you can select, and Copy log puts every line on the clipboard.
+- Installing on Windows uses each publisher's own Windows installer. Antigravity CLI, Claude Code, Codex and Qwen Code use their PowerShell installers. Antigravity's CMD installer refused to run from Form Studio, so it failed at once. GitHub Copilot CLI uses winget, or its Homebrew cask on macOS. Where a publisher documents no Windows installer (Cursor's CLI), the row says so and links its page.
+- An agent you uninstalled no longer shows as installed. A file the uninstall left behind (an npm launcher whose package is gone, a program that no longer starts) now reads Not installed, with the file named and the command that deletes it. Settings › Agents looks again every time it opens, and picks up programs installed while Form Studio was running.
+- Remove commands follow each publisher: Qwen Code's own uninstaller, `opencode uninstall`, and for installers with no documented uninstall, the program file their installer placed.
+
 - Requirements: an inside size ("internal space 80 x 60 x 30 mm") is no longer checked as the outside of the design, and a design whose parts are laid apart is measured by its largest part; a size the parts' layout cannot settle is said to be not proven instead of failed.
 - Chat: the open items of the new self-check are read like the others, and an open item of an unknown kind can no longer stop a reply.
 - Sheet metal: the flat pattern's DXF and picture are delivered in the design's outputs folder.

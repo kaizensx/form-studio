@@ -42,7 +42,8 @@ class QwenParser(ClaudeParser):
 
 class Qwen(Adapter):
     id, label, cli = "qwen", "Qwen Code", "qwen"
-    win_dirs = (("USERPROFILE", ".qwen", "bin", "qwen"), ("USERPROFILE", ".qwen", "bin"))   # Qwen Code's installer
+    # Qwen Code's installers: the standalone one (%LOCALAPPDATA%\qwen-code\bin\qwen.cmd), and the older one
+    win_dirs = (("LOCALAPPDATA", "qwen-code", "bin"), ("USERPROFILE", ".qwen", "bin", "qwen"), ("USERPROFILE", ".qwen", "bin"))
     install_hint = "Install Qwen Code (qwen) and give it an API key to use it here."
     verified = "not run: not yet verified with a live reply"
     images, cost = False, False

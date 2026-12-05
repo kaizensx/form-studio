@@ -91,7 +91,7 @@ class Registry(unittest.TestCase):
         mac = installer.plan(c, "darwin", which=lambda n: "/x/" + n)
         self.assertEqual(mac.commands, ["curl -fsSL https://claude.ai/install.sh | bash"])
         win = installer.plan(c, "win32", which=lambda n: "/x/" + n)
-        self.assertEqual(win.commands, ["curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd"])
+        self.assertEqual(win.commands, ['powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://claude.ai/install.ps1 | iex"'])
         only_winget = installer.plan(c, "win32", which=lambda n: "w" if n == "winget" else None)
         self.assertEqual(only_winget.commands, ["winget install Anthropic.ClaudeCode"])
         self.assertIsNone(installer.plan(c, "linux", which=lambda n: None))           # nothing to run: page only
