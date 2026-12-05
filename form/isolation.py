@@ -33,11 +33,26 @@ _ON = {"1", "true", "yes", "on"}
 
 
 def _under(p: Path, root: Path) -> bool:
+    """p is root or inside it. Compared resolved (links, and on Windows 8.3 short names such as RUNNER~1 that the
+    temporary folder may be given as) and as written, case-folded where the file system ignores case."""
+    def inside(a: str, b: str) -> bool:
+        a, b = os.path.normcase(a), os.path.normcase(b)
+        try:
+            return os.path.commonpath([a, b]) == b
+        except ValueError:                                  # another drive, or one relative and one absolute
+            return False
     try:
-        p.resolve().relative_to(root.resolve())
-        return True
-    except (ValueError, OSError):
-        return False
+        if inside(os.path.realpath(p), os.path.realpath(root)):
+            return True
+    except OSError:
+        pass
+    return inside(os.path.abspath(p), os.path.abspath(root))
+
+
+def _native(s: str, path=os.path) -> str:
+    """A path written with "/" (~/Library/x, a stand-in home joined to it) in the separators of this system: on
+    Windows "\\", as Path and the programs that are handed it write it; elsewhere s as it is."""
+    return path.normpath(s) if path.sep == "\\" and s else s
 
 
 def isolated(env: dict | None = None) -> bool:
@@ -102,7 +117,7 @@ def expand(p: str | os.PathLike, env: dict | None = None) -> str:
         name = m.group(1) or m.group(2) or m.group(3)
         v = host_var(name, env)
         return v if v is not None else m.group(0)
-    return re.sub(r"%(\w+)%|\$\{(\w+)\}|\$(\w+)", sub, s)
+    return _native(re.sub(r"%(\w+)%|\$\{(\w+)\}|\$(\w+)", sub, s))
 
 
 def host_path(p: str | os.PathLike, env: dict | None = None) -> Path:

@@ -20,7 +20,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from ..isolation import host_home
+from ..isolation import host_home, host_var
 
 TIMEOUT_S = 600
 INSTALL = {"id": "kicad", "how": "Settings > Modules > Board module, or `form install kicad` (the tested official release from "
@@ -40,7 +40,7 @@ def _candidates() -> list[str]:
     if sys.platform.startswith("win"):
         roots = []
         for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramW6432", ""),
-                     str(Path(os.environ["LOCALAPPDATA"]) / "Programs") if os.environ.get("LOCALAPPDATA") else ""):
+                     str(Path(local) / "Programs") if (local := host_var("LOCALAPPDATA")) else ""):
             if base:
                 roots += sorted(glob.glob(str(Path(base) / "KiCad" / "*")), reverse=True)
         return [str(Path(r) / "bin" / "kicad-cli.exe") for r in roots]

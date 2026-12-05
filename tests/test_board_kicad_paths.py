@@ -210,11 +210,17 @@ class InstallPlaces(unittest.TestCase):
             (pf / "KiCad" / "10.0").mkdir(parents=True)
             (local / "Programs" / "KiCad" / "9.0").mkdir(parents=True)
             with mock.patch.object(sys, "platform", "win32"), \
-                    mock.patch.dict(os.environ, {"ProgramFiles": str(pf), "ProgramW6432": "", "LOCALAPPDATA": str(local)}):
-                places = pcb._install_places("footprints")
+                    mock.patch.dict(os.environ, {"ProgramFiles": str(pf), "ProgramW6432": "", "LOCALAPPDATA": str(local),
+                                                 "FORM_ISOLATED": "0", "FORM_HOST_HOME": "", "FORM_APPS_HOME": ""}):
+                places = pcb._install_places("footprints")         # a person's computer: their per-user KiCad too
                 self.assertIn(str(pf / "KiCad" / "10.0" / "share" / "kicad" / "footprints"), places)
                 self.assertIn(str(local / "Programs" / "KiCad" / "9.0" / "share" / "kicad" / "footprints"), places)
                 self.assertIn(str(local / "Programs" / "KiCad" / "9.0" / "bin" / "kicad-cli.exe"), kicad_cli._candidates())
+                # an isolated run (tests, CI) never looks in the real %LOCALAPPDATA%: the stand-in home's instead
+                os.environ["FORM_HOST_HOME"] = str(Path(d) / "stand-in")
+                places = pcb._install_places("footprints") + kicad_cli._candidates()
+                self.assertIn(str(pf / "KiCad" / "10.0" / "share" / "kicad" / "footprints"), places)
+                self.assertFalse([x for x in places if x.startswith(str(local))], places)
 
     def test_linux(self):
         with mock.patch.object(sys, "platform", "linux"):

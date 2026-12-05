@@ -40,7 +40,8 @@ def _candidates_freecad() -> list[str]:
                 out.append(str(Path(app) / sub))
         return out
     if sys.platform.startswith("win"):
-        pf = [os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("LOCALAPPDATA", "")]
+        from .isolation import host_var             # a per-user FreeCAD is host state: the stand-in's when isolated
+        pf = [os.environ.get("ProgramFiles", r"C:\Program Files"), host_var("LOCALAPPDATA") or ""]
         out = []
         for d in pf:
             if d:
@@ -326,7 +327,7 @@ def parse_freecad_output(text: str) -> dict:
 def freecad_recheck(exe: str, step_path: Path, timeout: float = 120) -> dict:
     """Re-read a STEP file in FreeCADCmd. FreeCAD runs with a home of its own inside a fresh temporary folder (HOME,
     and on macOS CFFIXED_USER_HOME, which is where it looks for ~/Library/Application Support/FreeCAD and its
-    preferences whatever HOME says; APPDATA and LOCALAPPDATA on Windows; FREECAD_USER_HOME, _DATA and _TEMP), so a
+    preferences whatever HOME says; USERPROFILE, APPDATA and LOCALAPPDATA on Windows; FREECAD_USER_HOME, _DATA and _TEMP), so a
     user folder it may not read or write cannot stop it from starting ("Unknown runtime error occurred while
     initializing FreeCAD" under a sandbox that kept it out of ~/Library, h2h 11_cnc), and the person's own FreeCAD
     settings and add-ons play no part in the check."""
@@ -337,7 +338,7 @@ def freecad_recheck(exe: str, step_path: Path, timeout: float = 120) -> dict:
         env = dict(os.environ)
         for k, sub in (("HOME", "home"), ("CFFIXED_USER_HOME", "home"), ("APPDATA", "appdata"),
                        ("LOCALAPPDATA", "appdata"), ("FREECAD_USER_HOME", "home"), ("FREECAD_USER_DATA", "data"),
-                       ("FREECAD_USER_TEMP", "tmp")):
+                       ("FREECAD_USER_TEMP", "tmp")) + ((("USERPROFILE", "home"),) if sys.platform.startswith("win") else ()):
             (Path(d) / sub).mkdir(exist_ok=True)
             env[k] = str(Path(d) / sub)
         try:

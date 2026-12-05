@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # tests/machine.py
 
 from form import mesh_audit, meshclose as mc  # noqa: E402
 
@@ -176,18 +177,23 @@ class CopiesThatNeedRepair(unittest.TestCase):
         return Compound([Pos(60 * (i % 8), 60 * (i // 8), 0) * Rot(0, 0, 15 * i) * _sleeve() for i in range(n)])
 
     def test_cost_is_linear_in_the_copies(self):
+        # the 35 s budget is the reference machine's (tests/machine.py): on a slower one (a Windows runner took 26 s
+        # for 24 copies) the mesh rungs' share of a fixed 35 s ran out before the last copy, which then got fewer
+        # tries, and the count below measured the clock rather than the work
+        import machine
+        budget = 35.0 * machine.speed()
         rows = {}
         for n in (6, 24):
             shape = self._copies(n)
             calls = self._patched()
             t = time.time()
-            _out, rep = mc.close(shape, 0.01, 0.1, 35.0)
+            _out, rep = mc.close(shape, 0.01, 0.1, budget)
             rows[n] = (time.time() - t, dict(calls))
             self.assertTrue(rep["closed"], rep.get("why"))
             self.assertEqual({r["rung"] for r in rep["per_solid"]}, {"repaired"})
             self.assertEqual(calls["child"], 1, "the whole shape once in a child; each 16-face solid in this process")
         self.assertEqual(rows[24][1]["here"], 4 * rows[6][1]["here"], rows)
-        self.assertLess(rows[24][0], 35.0, rows)
+        self.assertLess(rows[24][0], budget, rows)
 
     def test_the_budget_holds_when_every_solid_goes_to_a_child(self):
         from build123d import Box

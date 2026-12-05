@@ -42,7 +42,7 @@ class WindowsSearch(unittest.TestCase):
         p = Path(*parts)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("")
-        return str(p)
+        return str(p).replace("\\", "/")              # compared with find(), which writes "/" on every system
 
     def isfile(self, p: str) -> bool:
         return os.path.isfile(p.replace("\\", "/"))
@@ -102,6 +102,16 @@ class WindowsSearch(unittest.TestCase):
         self.assertIsNone(self.find("qwen", ADAPTERS["qwen"].win_dirs))
         self.put(self.env["APPDATA"], "npm", "qwen.cmd")
         self.assertIsNone(self.find("D:\\tools\\qwen.exe"), "a full path the person set is the only one used")
+
+    def test_a_found_path_is_a_native_windows_path(self):
+        """What is run on Windows is written as Windows writes it: backslashes, never "C:/Users/..." ."""
+        import ntpath
+        env = {"USERPROFILE": "C:\\Users\\ana", "APPDATA": "C:\\Users\\ana\\AppData\\Roaming",
+               "LOCALAPPDATA": "C:\\Users\\ana\\AppData\\Local"}
+        want = ntpath.join(env["USERPROFILE"], ".local", "bin", "claude.exe")
+        got = base.find_cli("claude", platform="win32", env=env, isfile=lambda p: p == want, which=lambda n: None)
+        self.assertEqual(got, want)
+        self.assertNotIn("/", got)
 
     def test_elsewhere_which_is_used_as_it_is(self):
         self.assertEqual(base.find_cli("qwen", platform="darwin", which=lambda n: "/opt/bin/qwen"), "/opt/bin/qwen")

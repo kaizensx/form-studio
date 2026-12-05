@@ -82,7 +82,7 @@ def fill_home(home: Path) -> None:
 
 def read_everything() -> None:
     """Every place Form Studio reads host state from."""
-    from form import config, installer, meaning, printers, secrets, setup
+    from form import cad_bridges, config, installer, meaning, printers, secrets, setup
     from form.agents import codex
     from form.board import pcb
     from form.exemplars import library
@@ -101,6 +101,7 @@ def read_everything() -> None:
     meaning._hf_cache().exists()
     fusion_installed()
     pcb.library_dirs(cfg, "symbols")
+    cad_bridges._candidates_freecad()                 # a per-user FreeCAD (%LOCALAPPDATA% on Windows)
     codex._home().joinpath("config.toml").exists()
 
 
@@ -240,6 +241,26 @@ class IsolationTest(unittest.TestCase):
         self.assertEqual(isolation.child_env(env)["HOME"], str(stand_in))
         self.assertIsNone(isolation.child_env({}))
 
+
+    def test_windows_paths(self):
+        """On Windows a stand-in path is written with backslashes (simulated with ntpath), and the temporary folder is
+        recognised however it is written (an 8.3 short name such as RUNNER~1, a link: simulated with a link)."""
+        import ntpath
+        self.assertEqual(isolation._native(r"C:\T\form-isolated-home-0-ab/Library/x", ntpath),
+                         r"C:\T\form-isolated-home-0-ab\Library\x")
+        self.assertEqual(isolation._native(r"C:\T\h\AppData\Roaming\OrcaSlicer", ntpath), r"C:\T\h\AppData\Roaming\OrcaSlicer")
+        self.assertEqual(isolation._native("/tmp/h/Library/x"), "/tmp/h/Library/x" if os.sep == "/" else r"\tmp\h\Library\x")
+        real = self.tmp / "long-name"
+        (real / "run").mkdir(parents=True)
+        alias = self.tmp / "LONG-N~1"
+        try:
+            alias.symlink_to(real, target_is_directory=True)
+        except OSError:
+            self.skipTest("no links here")
+        self.assertTrue(isolation._under(alias / "run" / "studio.toml", real))
+        self.assertTrue(isolation._under(real / "run", alias))
+        self.assertFalse(isolation._under(self.tmp / "other", real))
+        self.assertFalse(isolation._under(Path(r"D:\FORM") if os.name == "nt" else Path("/Volumes/Work/FORM"), real))
 
 if __name__ == "__main__":
     unittest.main()

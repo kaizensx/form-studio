@@ -250,6 +250,8 @@ folder on another disk.
 
 - **Tests and harnesses never read the computer's own settings.** A run with its own FORM_DATA (in the temporary folder) or FORM_CONFIG, or with FORM_ISOLATED=1 or FORM_HOST_HOME set, looks for host locations in a stand-in home: slicer presets and printer profiles, other apps' MCP settings, agent CLI settings, ~/.config/form-studio, ~/FORM-library, the model cache, KiCad, Blender and Fusion, and the default ~/FORM folder. An agent CLI's `mcp add`/`mcp remove` runs with the stand-in home too. In normal use nothing changes, including a Project folder on another disk; FORM_ISOLATED=0 turns isolation off.
 - **Only a released Form Studio sends statistics.** A copy run from source, a test, CI or a developer build never sends statistics or the daily count (the app is stamped as a release only when built from its release tag), and a released app never sends lines such a copy wrote. A test's stand-in agent is never logged and the statistics service refuses it; earlier test rows stay stored but are left out of the dashboard, the tuning pack and the growth pages, and the Usage page says how many.
+- **Isolation holds on Windows too.** An isolated run looked for a per-user KiCad and FreeCAD in the real `%LOCALAPPDATA%\Programs`; both are now looked for in the stand-in home, like every other host location. Paths in the stand-in home are written with backslashes on Windows, and a temporary folder given by its short name (such as `RUNNER~1`) is recognised as the temporary folder.
+- **VS Code and Claude Desktop settings in tests stay in the test's folder.** On Windows their `%APPDATA%` came from the shared stand-in home instead of the test's own home, so a VS Code entry left by an earlier test showed as needing repair.
 - **Refused is not failed.** A tool call the engine refused with what to change is counted apart from a real failure, side by side on the dashboard. Problem reports from the packaged app keep Form Studio's own stack frames. The dashboard names Settings pages as 1.1 does and sets error classes side by side for the newest versions.
 
 #### Memory on Windows
@@ -260,6 +262,7 @@ folder on another disk.
 #### Fixes
 
 - **External apps run from your home folder.** A slicer, CAD app or viewer opened from Form Studio ran from the temporary folder, which a program left open on Windows kept in use.
+- **FreeCAD's own folders on Windows.** The FreeCAD re-import check also points `USERPROFILE` into its own temporary folder on Windows (it already did for `APPDATA` and `LOCALAPPDATA`), so the person's FreeCAD profile plays no part there either.
 - **A mesh design no longer claims OpenSCAD made it** when a lattice or an imported mesh did.
 - **The FreeCAD re-import check** runs FreeCAD with a home folder of its own, and when FreeCAD cannot run at all, the row says the check did not run instead of warning about the STEP.
 - **A cleared pipeline job** no longer fails get_job with a KeyError, and create_design returns its design with a note to run the pipeline again.
@@ -269,6 +272,7 @@ folder on another disk.
 
 - **Interface tests** record a slicer, CAD app or viewer the app opens instead of opening it, and close any they open for real (one left four PrusaSlicers running on Windows). On Linux and Windows runners the strength setup test finds its faces more reliably and says what it saw, the sign-in error is read once its card has arrived, the Home item count no longer depends on a tooltip, the busy-feedback test waits for the spinner and activity bar instead of a fixed 1.6 s, the refinement test reads the revision being refined from the refinement job, and the results test turns the view twice as long when the processor draws it.
 - **Isolation is tested.** A stand-in home filled with everything a real one could hold is watched for every file opened, folder listed and path looked up: an isolated run touches none of it.
+- **Windows unit tests pass again.** The macOS-only FreeCAD sandbox test no longer imports `pwd` before it knows it runs on macOS; the Windows agent search compares paths written the same way, and a new test checks that a found program is a native Windows path; the many-copies mesh test gives its budget per machine speed, as other timed tests do, so a slower runner no longer counts fewer tries.
 - **No silent keys.** Every tool argument that is an object or a list is called with a bogus key and must be refused by name; it runs with no expected failures.
 
 ## 1.1.0 (2026-12-04)

@@ -22,7 +22,7 @@ import re
 import uuid
 from pathlib import Path
 
-from ..isolation import host_home
+from ..isolation import host_home, host_var
 
 from . import geom, kicad, model
 from .sexpr import Sym, atoms, children, dump, first, head, num, parse, sym, value, xy
@@ -574,7 +574,7 @@ def _install_places(kind: str) -> list[str]:
     if sys.platform.startswith("win"):
         roots = []
         for base in (os.environ.get("ProgramFiles", r"C:\Program Files"), os.environ.get("ProgramW6432", ""),
-                     str(Path(os.environ.get("LOCALAPPDATA", "")) / "Programs") if os.environ.get("LOCALAPPDATA") else ""):
+                     str(Path(local) / "Programs") if (local := host_var("LOCALAPPDATA")) else ""):
             if base:
                 roots += sorted(glob.glob(str(Path(base) / "KiCad" / "*")), reverse=True)
         return [str(Path(r) / "share" / "kicad" / kind) for r in roots]

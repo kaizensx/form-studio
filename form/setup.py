@@ -230,12 +230,18 @@ def _json_command(path: Path, key: str = "mcpServers") -> str | None:
 # ---- apps that use Form Studio's tools through a JSON config file ----------------------------------------------------
 
 def _appdata() -> Path:
+    """%APPDATA% of the home apps' settings are read from: inside HOME when a folder is set here (a test's home: an
+    APPDATA of the real home, or of an isolated run's shared stand-in, would be read and written beside it)."""
     from .isolation import host_var
+    if HOME is not None:
+        return HOME / "AppData" / "Roaming"
     return Path(host_var("APPDATA") or _home() / "AppData" / "Roaming")
 
 
 def _localappdata() -> Path:
     from .isolation import host_var
+    if HOME is not None:
+        return HOME / "AppData" / "Local"
     return Path(host_var("LOCALAPPDATA") or _home() / "AppData" / "Local")
 
 

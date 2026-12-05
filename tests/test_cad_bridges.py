@@ -147,12 +147,12 @@ class FreeCADFixtures(unittest.TestCase):
     def test_freecad_runs_with_its_own_user_folders(self):
         # under a sandbox that keeps FreeCAD out of the user's FreeCAD folder and preferences it could not start
         # ("Unknown runtime error occurred while initializing FreeCAD", h2h 11_cnc): with a home of its own it does
-        import pwd
         import shutil as sh
         fc = next((x for x in ("/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd",
                                sh.which("freecadcmd") or "", sh.which("FreeCADCmd") or "") if x and Path(x).exists()), None)
         if not fc or sys.platform != "darwin" or not Path("/usr/bin/sandbox-exec").exists():
             self.skipTest("FreeCAD under macOS sandbox-exec")
+        import pwd                                      # POSIX only: imported once the test is known to be macOS
         from build123d import Box, export_step
         home = pwd.getpwuid(os.getuid()).pw_dir
         with tempfile.TemporaryDirectory() as d:
@@ -167,6 +167,26 @@ class FreeCADFixtures(unittest.TestCase):
             res = cad_bridges.freecad_recheck(str(wrap), step, timeout=180)
             self.assertTrue(res.get("ok"), res)
             self.assertAlmostEqual(res["volume_mm3"], 6000.0, delta=0.01)
+
+    def test_freecad_gets_user_folders_of_its_own_on_every_system(self):
+        """The same check on Windows (simulated): FreeCAD and Qt find the user's folders through USERPROFILE, APPDATA
+        and LOCALAPPDATA there, so each points into the run's own folder, never the person's profile."""
+        seen = {}
+
+        def run(cmd, **kw):
+            seen.update(kw["env"])
+            seen["cwd"] = kw["cwd"]
+            return subprocess.CompletedProcess(cmd, 0, cad_bridges.RESULT_TAG + '{"ok": true, "volume_mm3": 1}\n', "")
+        for plat, want in (("win32", ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "FREECAD_USER_HOME")),
+                           ("darwin", ("HOME", "CFFIXED_USER_HOME", "FREECAD_USER_HOME"))):
+            seen.clear()
+            with mock.patch.object(sys, "platform", plat), mock.patch.object(cad_bridges.subprocess, "run", run), \
+                    mock.patch.dict(os.environ, {"USERPROFILE": "C:\\Users\\person", "APPDATA": "C:\\Users\\person\\AppData\\Roaming"}):
+                self.assertTrue(cad_bridges.freecad_recheck("freecadcmd", Path("x.step"))["ok"])
+            for k in want:
+                self.assertTrue(seen[k].startswith(seen["cwd"]), (plat, k, seen[k]))
+            if plat == "darwin":
+                self.assertEqual(seen["USERPROFILE"], "C:\\Users\\person")       # left alone where nothing reads it
 
     def test_freecad_that_did_not_run_says_nothing_about_the_file(self):
         """FreeCAD failing to start ("Unknown runtime error occurred while initializing FreeCAD", a timeout) is not a
