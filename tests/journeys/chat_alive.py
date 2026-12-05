@@ -13,9 +13,12 @@
 - the network drops in the middle of a request: the live block says "Waiting for the network… resumes on its own"
   with the steps that finished and their times; once it is back the request goes on from its last step on the same
   session ("Resumed after edit_design · r03"), the brief is not sent again, and no error card is left behind;
+- a model that thinks long before its first word: the live block says it is still thinking and for how long nothing
+  has come ("quiet 3 s"), and the reply that follows is no error;
 - a design's card in the thread carries ‹ 1/2 › when the conversation has two designs, and › puts the other in front;
 - concepts proposed in two goes are one card in the thread, and its head fits the narrowest column: the caption is
   cut before it could reach the action."""
+import os
 import time
 
 from _lib import make, open_project, toasts_gone
@@ -175,6 +178,42 @@ def journey_network_drop_resumes(ui):
     ui.scroll_to(marker, 0.5)
     ui.settle(400)
     ui.shot("alive-network-resumed")
+
+
+def journey_quiet_think_is_visible(ui):
+    # a model that thinks a long time before its first word: the live block says it is still thinking and for how long
+    # nothing has come (Talk.qml quietSay, form/chat.py progress "quiet"), so a long think never looks like a hang
+    toasts_gone(ui)
+    os.environ["FORM_CHAT_QUIET_SHOW_S"] = "1"
+    try:
+        send(ui, "think quietly about the mount first")
+        ui.wait_until(lambda: (ui.js("Store.chatProgress") or {}).get("quiet"), 20, "the quiet time in the progress")
+        ui.wait_until(lambda: (ui.item("liveDetail").property("text") or "").find("quiet ") >= 0, 5, "the quiet time shown")
+        say, det = ui.item("liveSay").property("text"), ui.item("liveDetail").property("text")
+        ui.check(say.endswith("is still thinking…"), f"the live line says it is still thinking: {say!r}")
+        ui.check("quiet " in det and " s" in det, f"how long nothing has come, in the detail: {det!r}")
+        ui.settle(200)
+        ui.shot("alive-quiet")
+        # the narrowest column: what it does and for how long still show in full (wrapped, never cut with "…")
+        w0 = ui.js("Store.colWidth")
+        ui.run_js("Store.colWidth = 280")
+        ui.settle(700)
+        for name in ("liveSay", "liveDetail"):
+            t = ui.item(name)
+            ui.check(not t.property("truncated"), f"{name} is not cut short at the narrowest column: {t.property('text')!r}")
+        st = ui.item("liveStatus")
+        say_i, det_i = ui.item("liveSay"), ui.item("liveDetail")
+        ui.check(st.property("stacked") is True, "both do not fit on one line in the narrowest column")
+        ui.check(det_i.property("y") >= say_i.property("y") + say_i.property("height") - 1,
+                 "the detail goes under the words, not over them")
+        print(f"ALIVE quiet status at the narrowest column: {st.width():.0f} x {st.height():.0f} px", flush=True)
+        ui.shot("alive-quiet-narrow")
+        ui.run_js(f"Store.colWidth = {w0}")
+        ui.settle(300)
+        ui.wait_until(lambda: ui.store.get("chatBusy") is False and ui.sees("Thought it through quietly."), 40, "the reply")
+        ui.check(not [e for e in ui.js("Store.chatItems") if e.get("t") == "error"], "a quiet think is not an error")
+    finally:
+        os.environ.pop("FORM_CHAT_QUIET_SHOW_S", None)
 
 
 def journey_streaming_and_latest(ui):

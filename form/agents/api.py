@@ -425,7 +425,8 @@ class ApiAdapter(Adapter):
                 url, parse = base + "/chat/completions", self._openai
             streamed = {"any": False}
             try:
-                return parse(prov.stream(p, url, key, body, holder=control.holder), control, emit, streamed)
+                return parse(prov.stream(p, url, key, body, timeout=run.quiet_limit_s, holder=control.holder), control,
+                             emit, streamed)
             except prov.ProviderError as e:
                 msg = str(e)
                 if control.stopped:
@@ -441,7 +442,7 @@ class ApiAdapter(Adapter):
                     no_usage = True
                     continue
                 if (e.status in (429, 500, 502, 503, 504, 529) or e.status is None and not p.local) and attempt < 3 \
-                        and not streamed["any"]:
+                        and not streamed["any"] and not e.silent:
                     wait = min(e.retry_after or (2.0 * attempt), 20.0)
                     emit([{"t": "live", "live": {"kind": "thinking", "name": "", "chars": 0, "text": ""}}])
                     end = time.time() + wait
@@ -654,6 +655,8 @@ def _without_images(msgs: list) -> list:
 def explain(p: prov.Provider, e: prov.ProviderError, model: str) -> dict:
     """A provider failure in plain words, with what to do in Form Studio."""
     s, msg = e.status, str(e)
+    if getattr(e, "silent", False):              # nothing came for the whole quiet limit: its own words and hint
+        return {"message": msg, "hint": e.hint}
     if s in (401, 403):
         return {"message": f"{p.label} refused the key ({s}).", "hint": "Replace the key in Settings › Agents."}
     if s == 404 or re.search(r"model.{0,40}(not found|does not exist|not exist|unknown)", msg, re.I):

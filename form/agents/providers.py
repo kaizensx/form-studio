@@ -106,9 +106,29 @@ def get(pid: str) -> Provider | None:
 
 
 class ProviderError(RuntimeError):
-    def __init__(self, message: str, status: int | None = None, hint: str = "", retry_after: float | None = None):
+    def __init__(self, message: str, status: int | None = None, hint: str = "", retry_after: float | None = None,
+                 silent: bool = False):
         super().__init__(message)
         self.status, self.hint, self.retry_after = status, hint, retry_after
+        self.silent = silent                      # the model sent nothing for the whole quiet limit (not retried)
+
+
+def _timed_out(e: BaseException) -> bool:
+    r = getattr(e, "reason", None)
+    return isinstance(e, TimeoutError) or isinstance(r, TimeoutError) or "timed out" in str(r or e).lower()
+
+
+def silent_error(p: "Provider", seconds: float) -> ProviderError:
+    """The model sent nothing at all for the quiet limit: a long prompt a local model is still reading, or a server
+    that hangs. Said as that, not as a server that "could not be reached"."""
+    from .. import config_edit
+    mins = seconds / 60
+    span = f"{mins:g} minutes" if mins >= 1 else f"{seconds:g} seconds"
+    return ProviderError(
+        f"{p.label} sent nothing for {span}, so Form Studio stopped waiting. What was done before is kept.",
+        hint=("A local model can need longer than that to read a long request on this computer. "
+              if p.local else "") + "Press Retry to continue from there, or give it more time: "
+             f"{config_edit.where('chat.quiet_limit_s')}.", silent=True)
 
 
 # ---- where and with what ------------------------------------------------------------------------------------------
@@ -233,8 +253,11 @@ def _reason(e) -> str:
     return str(r)[:160]
 
 
-def stream(p: Provider, url: str, key: str | None, body: dict, timeout: float = 300.0, holder: dict | None = None):
-    """POST body and yield each server-sent event's data (a dict). holder["resp"] is the open response (to close it)."""
+def stream(p: Provider, url: str, key: str | None, body: dict, timeout: float | None = 1200.0, holder: dict | None = None):
+    """POST body and yield each server-sent event's data (a dict). holder["resp"] is the open response (to close it).
+    timeout: how long the server may send nothing at all (before its answer starts, or between two pieces of it);
+    any byte starts it again. None or 0: no limit. Reaching it raises silent_error."""
+    timeout = timeout if timeout and timeout > 0 else None
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=dict(headers(p, key), accept="text/event-stream"),
                                  method="POST")
     try:
@@ -242,6 +265,8 @@ def stream(p: Provider, url: str, key: str | None, body: dict, timeout: float = 
     except urllib.error.HTTPError as e:
         _raise(p, e)
     except (urllib.error.URLError, OSError) as e:
+        if timeout and _timed_out(e):
+            raise silent_error(p, timeout)
         raise ProviderError(f"{p.label} could not be reached at {url.rsplit('/', 2)[0]} ({_reason(e)}).",
                             hint=p.hint if p.local else "")
     if holder is not None:
@@ -281,6 +306,8 @@ def stream(p: Provider, url: str, key: str | None, body: dict, timeout: float = 
     except (OSError, ValueError) as e:
         if holder is not None and holder.get("closed"):
             return
+        if timeout and _timed_out(e):
+            raise silent_error(p, timeout)
         raise ProviderError(f"The connection to {p.label} broke off ({_reason(e)}).")
     finally:
         try:

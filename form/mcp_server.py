@@ -5277,8 +5277,15 @@ def main(argv=None) -> int:
         from .server import start_bench
         S["bench"] = start_bench(st)
     threading.Thread(target=lambda: _safe(st.kernel_id), daemon=True).start()   # warm the kernel
+    from . import stdio_guard
     try:
         mcp.run("stdio")
+    except BaseException as e:                           # noqa: BLE001 - sorted below; anything else is raised again
+        # the agent closed the pipes (it ended, or only asked for the tool list): the normal end, logged, no traceback
+        # (Windows says EINVAL from the stdout flush, inside an ExceptionGroup: form/stdio_guard.py)
+        if not stdio_guard.client_gone(e):
+            raise
+        stdio_guard.ended_by_client(e)
     finally:
         # the process ends: running jobs are cancelled and recorded so (never "kernel stopped unexpectedly" on the
         # head), then no worker is started again (form/worker.py)

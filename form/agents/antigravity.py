@@ -54,8 +54,10 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")          # `agy --help`: --e
 # Argon and the Flash models all have low, medium and high): the effort a run on Default may ask for
 DEFAULT_EFFORTS = ("low", "medium", "high")
 # how long the stream may stay silent while no tool is running before chat stops the run (agy#318). A tool may run as
-# long as it needs (ask_user waits for a person), so the limit is off while one is active. FORM_AGY_STALL_S overrides.
-STALL_S = 300.0
+# long as it needs (ask_user waits for a person), so the limit is off while one is active. Chat sets it from
+# [chat] quiet_limit_s and lets a run that already thought long go on longer (form/chat.py quiet_allowance); it was
+# 300 s, which stopped a long prompt the model was still thinking about. FORM_AGY_STALL_S overrides.
+STALL_S = 1200.0
 _SUFFIX = re.compile(r"^(?P<family>.+)-(?P<effort>" + "|".join(EFFORTS) + r")$")
 _LISTS: dict = {}
 
@@ -154,6 +156,7 @@ class AntigravityParser(Parser):
         self.active_tools: set = set()
         self.turns = 0
         self.ended = False
+        self.thought = 0                         # characters of thinking steps so far (shown as "Thinking… n kB")
         env = os.environ.get("FORM_AGY_STALL_S", "").strip()
         try:
             self.stall_s = float(env) if env else (STALL_S if stall_s is None else stall_s)
@@ -162,7 +165,7 @@ class AntigravityParser(Parser):
 
     # -- how long silence is normal -------------------------------------------
     def silence_limit(self) -> float | None:
-        """Seconds the stream may stay silent now: none while a tool runs or after the result, else STALL_S."""
+        """Seconds the stream may stay silent now: none while a tool runs or after the result, else stall_s."""
         if self.ended or self.active_tools or self.stall_s <= 0:
             return None
         return self.stall_s
@@ -256,6 +259,12 @@ class AntigravityParser(Parser):
             if delta:
                 txt = self.texts.get(idx, "")
                 return [{"t": "live", "live": {"kind": "text", "name": "", "chars": len(txt), "text": txt}}]
+        elif stype not in (None, "user_input") and state != "DONE":
+            # a step that is neither a reply nor a tool (planning, thinking): shown as thinking, with how much of it
+            # came, so a long think is visibly alive (never its words: they are the model's, not the reply)
+            delta = st.get("thinking_delta") or st.get("thought_delta") or st.get("text_delta") or ""
+            self.thought += len(delta) if isinstance(delta, str) else 0
+            return [{"t": "live", "live": {"kind": "thinking", "name": str(stype), "chars": self.thought, "text": ""}}]
         return []
 
     def _result(self, r: dict) -> list[dict]:

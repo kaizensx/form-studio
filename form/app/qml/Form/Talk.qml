@@ -99,9 +99,17 @@ Rectangle {
         var P = Store.chatProgress, r = P && P.recent ? P.recent : []
         return r.slice(-3).map(function (x) { return x.name + " " + talk.took(x.s) + (x.ok ? "" : " ✕") }).join(" · ")
     }
+    // how long the agent has sent nothing, and how long Form Studio waits before it stops it as stuck
+    // (form/chat.py progress "quiet"): "quiet 3 min 10 s of up to 20 min"; "" while it shows life
+    function quietSay() {
+        var P = Store.chatProgress, q = P ? P.quiet : null
+        if (!q || q.s === undefined) return ""
+        return "quiet " + talk.secs(q.s) + (q.limit ? " of up to " + talk.secs(q.limit) : "")
+    }
     function liveDetail() {
-        var L = Store.chatLive, b = Store.building
-        if (talk.waitTime()) return talk.waitTime()
+        var L = Store.chatLive, b = Store.building, q = talk.quietSay()
+        if (talk.waitTime()) return talk.waitTime() + (q ? " · " + q : "")
+        if (q) return q
         if (b && b.of) return (b.index !== undefined ? b.index + 1 : b.at) + " of " + b.of
         if (L && L.kind === "tool") return L.name + " · step " + (talk.stepNow + 1)
         if (L && (L.kind === "thinking" || L.kind === "text") && L.chars) return (L.chars / 1000).toFixed(1) + " kB"
@@ -112,7 +120,7 @@ Rectangle {
         var L = Store.chatLive, who = Store.chatAgentLabel
         if (Store.chatAsking) return who + " is waiting for your answer"
         if (talk.waitSay()) return talk.waitSay()
-        if (!L) return who + " is thinking…"
+        if (!L) return who + (talk.quietSay() ? " is still thinking…" : " is thinking…")
         if (Store.building && Store.building.label) return "Building " + Store.building.label
         if (L.kind === "tool") return F.toolSay(L.name)
         if (L.kind === "text") return "Writing…"
@@ -762,17 +770,28 @@ Rectangle {
                     TalkWho { width: parent.width; y: -2; label: Store.chatAgentLabel === "your agent" ? "Agent" : Store.chatAgentLabel; live: true } }
                 Reply { id: lt; objectName: "liveText"; visible: live.full !== ""; width: parent.width; caret: true
                     source: live.upto >= live.full.length ? live.full : live.full.slice(0, live.upto) }
-                Item { objectName: "liveStatus"; width: parent.width; height: 20
-                    Accessible.role: Accessible.StaticText; Accessible.name: talk.liveText()
+                // what it does and for how long, never cut short: on one line when both fit, else the detail goes
+                // under the words and each wraps (a narrow column showed "Test agent is stil…")
+                Item { id: lst; objectName: "liveStatus"; width: parent.width
+                    readonly property string say: talk.liveText()
+                    readonly property string det: talk.liveDetail() + (Store.chatSeconds >= 1 ? (talk.liveDetail() ? " · " : "") + talk.secs(Store.chatSeconds) : "")
+                    readonly property bool stacked: mSay.advanceWidth + (det ? mDet.advanceWidth + 10 : 0) + 24 > width
+                    height: stacked ? Math.max(20, lsay.height) + (det ? 2 + ldet.height : 0) : 20
+                    TextMetrics { id: mSay; font: lsay.font; text: lst.say }
+                    TextMetrics { id: mDet; font: ldet.font; text: lst.det }
+                    Accessible.role: Accessible.StaticText; Accessible.name: lst.say + (lst.det ? ", " + lst.det : "")
                     // the agent's phase in its glyph: reading, building, checking, writing or waiting for you (Spinner)
-                    Item { id: ldot; width: 14; height: 14; anchors.verticalCenter: parent.verticalCenter
+                    Item { id: ldot; width: 14; height: 14; y: 3
                         Spinner { objectName: "agentPhase"; anchors.centerIn: parent; size: 14; phase: Store.chatPhase || "read"
                             running: live.on && talk.onScreen; color: Theme.agent } }
-                    Txt { id: lsay; objectName: "liveSay"; x: 24; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 13; tone: 2; text: talk.liveText()
-                        width: Math.min(implicitWidth, parent.width - 24 - ldet.width - 10); elide: Text.ElideRight; wrapMode: Text.NoWrap }
-                    Txt { id: ldet; objectName: "liveDetail"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; mono: true; tone: 3; font.pixelSize: Theme.tCap; wrapMode: Text.NoWrap
-                        width: Math.min(implicitWidth, parent.width * 0.55); elide: Text.ElideRight; horizontalAlignment: Text.AlignRight
-                        text: talk.liveDetail() + (Store.chatSeconds >= 1 ? (talk.liveDetail() ? " · " : "") + talk.secs(Store.chatSeconds) : "") } }
+                    Txt { id: lsay; objectName: "liveSay"; x: 24; y: lst.stacked ? 1 : (20 - height) / 2; font.pixelSize: 13; tone: 2; text: lst.say
+                        width: lst.stacked ? parent.width - 24 : Math.ceil(mSay.advanceWidth) + 2
+                        wrapMode: lst.stacked ? Text.Wrap : Text.NoWrap }
+                    Txt { id: ldet; objectName: "liveDetail"; mono: true; tone: 3; font.pixelSize: Theme.tCap; text: lst.det; visible: text !== ""
+                        x: lst.stacked ? 24 : parent.width - width
+                        y: lst.stacked ? Math.max(20, lsay.height) + 2 : (20 - height) / 2
+                        width: lst.stacked ? parent.width - 24 : Math.ceil(mDet.advanceWidth) + 2
+                        wrapMode: lst.stacked ? Text.Wrap : Text.NoWrap; horizontalAlignment: lst.stacked ? Text.AlignLeft : Text.AlignRight } }
                 // the steps that finished last, with their times (a long request is never a blank wait)
                 Txt { objectName: "liveRecent"; visible: text !== ""; x: 24; width: parent.width - 24; mono: true; tone: 4
                     font.pixelSize: Theme.tCap; wrapMode: Text.NoWrap; elide: Text.ElideLeft; text: talk.recentSay() } } } }

@@ -136,6 +136,8 @@ class Run:
     images: list = field(default_factory=list)    # absolute paths of attached images
     files: list = field(default_factory=list)     # absolute paths of every attachment the agent may read
     tool_timeout_s: float = 1200.0                # how long one MCP tool call may take (ask_user waits for a person)
+    quiet_limit_s: float = 1200.0                 # how long the model may stay silent (no byte, no event) before the
+    #                                               run is stopped as stuck ([chat] quiet_limit_s; 0 = never)
     tool_search: str = "auto"                     # Claude Code: "auto" (tools may be deferred behind ToolSearch) or "false"
     extra_tools: list = field(default_factory=list)   # permission rules beyond FORM's tools, e.g. "Write(//dir/**)";
     #                                               only the benchmark harness sets them (form/bench/cadbench.py)
