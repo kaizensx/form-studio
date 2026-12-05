@@ -112,7 +112,7 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
     try:                                             # the delivered copies in outputs/ (form/outputs.py), by name
         from pathlib import Path
 
-        from . import outputs as outputs_mod
+        from . import meshio, outputs as outputs_mod
         ol = outputs_mod.listing(st, p)
         byname = {Path(r["file"]).name: r["path"] for r in ol["files"]}
         stem = f"{p['id']}_r{head['n']:02d}"
@@ -127,6 +127,7 @@ def digest(st, pid: str, bench: str | None = None) -> dict:
             out["output_files"] = {"folder": ol["folder"], "revision": ol["revision"],
                                    "files": [r["path"] for r in ol["files"]],
                                    **({"history": ol["history"]} if ol.get("history") else {}),
+                                   **({"units": meshio.UNITS_NOTE} if any(str(f).endswith(".glb") for f in byname) else {}),
                                    "note": "The head revision's files only; earlier revisions' files are under history/. "
                                            "Name these paths in your reply."}
         else:
@@ -230,7 +231,8 @@ def short(d: dict) -> dict:
         out["step"] = d["files"]["step"]
     of = d.get("output_files") or {}
     if of.get("files"):                              # what the reply names: the head's files, where they are
-        out["output_files"] = {"folder": of["folder"], "files": of["files"][:16]}
+        out["output_files"] = {"folder": of["folder"], "files": of["files"][:16],
+                               **({"units": of["units"]} if of.get("units") else {})}
         if len(of["files"]) > 16:
             out["output_files"]["more"] = f"{len(of['files']) - 16} more in the folder"
     if d.get("next_best_actions"):

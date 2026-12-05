@@ -266,6 +266,43 @@ def plate(len_cm: float, wid_cm: float, cavities: int, side_actions: int) -> tup
     return a, b, cols, rows
 
 
+def tooling_actions(items: list, min_mm2: float) -> dict:
+    """The moving tool parts a mould needs, from manufacturability's undercut regions (form/dfm side_actions): one
+    slide per side of the tool (every region that releases the same way is formed by the same slide), one lifter
+    per region that needs one, and one per region with no way out (a collapsible core or a split insert, priced as
+    one action). A region smaller than min_mm2 is listed, not priced: at that size it is a sampled sliver at the
+    parting line or a bump-off the tool strips, not a slide. Returns {count, slides, lifters, none, ignored, basis}."""
+    slides: dict = {}
+    lifters, none, ignored = [], [], []
+    for it in items or []:
+        a = float(it.get("area_mm2") or 0.0)
+        if a < min_mm2:
+            ignored.append(round(a, 2))
+            continue
+        kind = it.get("action")
+        if kind == "side action" and it.get("direction"):
+            slides.setdefault(tuple(round(float(c), 2) + 0.0 for c in it["direction"]), []).append(a)
+        elif kind == "lifter":
+            lifters.append(a)
+        else:
+            none.append(a)
+    n = len(slides) + len(lifters) + len(none)
+    parts = []
+    if slides:
+        parts.append(f"{len(slides)} slide{'s' if len(slides) != 1 else ''} (one per side of the tool, "
+                     f"{sum(len(x) for x in slides.values())} region{'s' if sum(len(x) for x in slides.values()) != 1 else ''})")
+    if lifters:
+        parts.append(f"{len(lifters)} lifter{'s' if len(lifters) != 1 else ''}")
+    if none:
+        parts.append(f"{len(none)} region{'s' if len(none) != 1 else ''} with no way out (a collapsible core or a "
+                     "split insert each, or a change to the part)")
+    if ignored:
+        parts.append(f"{len(ignored)} region{'s' if len(ignored) != 1 else ''} under {min_mm2:g} mm² not priced "
+                     f"({', '.join(f'{x:g}' for x in ignored[:6])} mm²)")
+    return {"count": n, "slides": [list(k) for k in slides], "lifters": len(lifters), "none": len(none),
+            "ignored": ignored, "basis": "; ".join(parts) if parts else "no undercut: a straight-pull tool"}
+
+
 def injection(d: dict, R, resins: dict, machines: list) -> dict:
     L = Ledger("injection", R.currency)
     n = int(d.get("cavities") or 1)
@@ -281,6 +318,8 @@ def injection(d: dict, R, resins: dict, machines: list) -> dict:
                 (usd_how or {}).get("rate", "") if usd else f"an exchange rate between USD and {R.currency}",
                 "USD to the shop's currency") if R.currency != "USD" else drv("fx_usd", 1.0, "1", "identity")
     out: dict = {"resin": resin_id, "cavities": n}
+    if d.get("tooling"):
+        out["tooling"] = d["tooling"]
     if rz is None:
         L.notes.append(f"No processing data for {resin_id} in BDK Table 8.5: cycle time not estimated. Resins with "
                        "data: " + ", ".join(sorted(resins)) + ".")
@@ -395,10 +434,12 @@ def injection(d: dict, R, resins: dict, machines: list) -> dict:
 
 def mould_range(R, cavities: int, side_actions: int, plan_mm) -> dict:
     """What moulding services publish a tool costs today, low / typical / high, in the shop's currency: a simple
-    aluminium tool for a small part, plus each side action, or a complex tool when the part needs more than two side
-    actions or is over 250 mm across; times n^m for n cavities (BDK Eq. 8.16). The class rule is Form Studio's."""
+    aluminium tool plus each side action's published price, or a complex tool when the part is over 250 mm across;
+    times n^m for n cavities (BDK Eq. 8.16). Side actions only ever add their own price: a small part with one slide
+    is a simple tool and one slide more (h2h b10: six undercut slivers made a 40 mm clamp a 'complex' tool at nine
+    times the price). The class rule is Form Studio's."""
     big = bool(plan_mm) and max(plan_mm) > 250
-    cls = "complex" if side_actions > 2 or big else "simple"
+    cls = "complex" if big else "simple"
     usd, how = R.fx("USD")
     m = R.get("im.multicavity_m")
     k = max(1, int(cavities)) ** v(m)
@@ -406,11 +447,11 @@ def mould_range(R, cavities: int, side_actions: int, plan_mm) -> dict:
     sa = {"low": R.get("im.market.side_action_low"), "high": R.get("im.market.side_action_high")}
     sides = side_actions if cls == "simple" else 0
     out = {"class": cls, "currency": R.currency, "cavities": int(cavities), "side_actions": int(side_actions),
-           "why": (f"{'more than two side actions' if side_actions > 2 else 'over 250 mm across'}: a complex tool"
-                   if cls == "complex" else f"a simple single-cavity aluminium tool"
+           "why": ("over 250 mm across: a complex tool"
+                   if cls == "complex" else "a simple single-cavity aluminium tool"
                    + (f" with {side_actions} side action{'s' if side_actions != 1 else ''}" if side_actions else "")),
-           "rule": "simple: no more than two side actions and under 250 mm across (Form Studio's rule); each side "
-                   "action adds its published price; n cavities × n^0.7 (BDK Eq. 8.16)",
+           "rule": "simple: under 250 mm across (Form Studio's rule); each side action (slide, lifter) adds its "
+                   "published price, never a change of class; n cavities × n^0.7 (BDK Eq. 8.16)",
            "formula": {}, "inputs": [ids["low"], ids["typical"], ids["high"], sa["low"], sa["high"], m]}
     for b in ("low", "typical", "high"):
         base = v(ids[b])                                   # already in the shop's currency (converted by get)

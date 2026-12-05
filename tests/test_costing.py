@@ -253,9 +253,47 @@ class Moulding(unittest.TestCase):
         self.assertAlmostEqual(amounts(two)["Moulding machine"], two["cycle_s"] / 3600 * 41 / USD / 2, 6)
         self.assertEqual(res["mould"]["basis"], "model")
 
+    def test_side_actions_add_never_change_class(self):
+        """h2h b10: six undercut slivers on a 40 mm clamp made it a 'complex' tool (28,340 EUR, nine times the solid
+        block's). Each side action adds its own price, in the model and the published range, at every count."""
+        d = {"projected_mm2": drv("ap", 800, "mm²", "computed"), "volume_mm3": drv("v", 6500, "mm³", "computed"),
+             "wall_max_mm": drv("h", 2.5, "mm", "computed"), "depth_mm": drv("d", 15, "mm", "computed"),
+             "plan_mm": [40, 20], "faces": drv("f", 21, "", "computed"), "resin": "ABS", "cavities": 1}
+        runs = [models.injection({**d, "side_actions": drv("s", k, "", "computed")}, R(), self.T["im_resin"],
+                                 self.T["im_machine"]) for k in range(7)]
+        lo = [r_["mould_range"]["low"] for r_ in runs]
+        hi = [r_["mould_range"]["high"] for r_ in runs]
+        model = [r_["mould"]["model"] for r_ in runs]
+        self.assertEqual({r_["mould_range"]["class"] for r_ in runs}, {"simple"})
+        for k in range(1, 7):
+            self.assertAlmostEqual(lo[k] - lo[k - 1], 800 / USD, 1)            # one side action's published price
+            self.assertAlmostEqual(hi[k] - hi[k - 1], 3000 / USD, 1)
+            self.assertGreater(model[k], model[k - 1])
+        # the model adds BDK's 65 h per side-pull (and a wider plate for the first two): the same step from 2 on
+        steps = [model[k] - model[k - 1] for k in range(1, 7)]
+        self.assertAlmostEqual(steps[4], steps[5], 1)
+        self.assertLess(max(steps), 2 * min(steps))
+        self.assertLess(model[0], 5000)                                         # a straight-pull 40 mm block
+        self.assertLess(model[1], 2.5 * model[0])
+
+    def test_tooling_actions_from_undercut_regions(self):
+        items = [{"area_mm2": 20, "action": "side action", "direction": [1.0, 0.0, 0.0]},
+                 {"area_mm2": 30, "action": "side action", "direction": [1.0, -0.0, 0.0]},    # same side: same slide
+                 {"area_mm2": 25, "action": "side action", "direction": [-1.0, 0.0, 0.0]},
+                 {"area_mm2": 9, "action": "lifter", "direction": [0.0, 1.0, 0.0]},
+                 {"area_mm2": 6, "action": "none", "direction": None},
+                 {"area_mm2": 0.9, "action": "lifter", "direction": [0.0, 1.0, 0.0]},       # a sliver: listed only
+                 {"area_mm2": 3.0, "action": "none", "direction": None}]
+        ta = models.tooling_actions(items, 4)
+        self.assertEqual((ta["count"], len(ta["slides"]), ta["lifters"], ta["none"]), (4, 2, 1, 1))
+        self.assertEqual(ta["ignored"], [0.9, 3.0])
+        self.assertIn("one per side of the tool", ta["basis"])
+        self.assertEqual(models.tooling_actions(items, 0)["count"], 6)
+        self.assertEqual(models.tooling_actions([], 4)["basis"], "no undercut: a straight-pull tool")
+
     def test_mould_range_by_class_and_basis(self):
-        """A tool's price from the published ranges: side actions add their published price, more than two (or a
-        part over 250 mm) make it a complex tool, and options.injection.mould prices the tool from the range."""
+        """A tool's price from the published ranges: side actions add their published price, a part over 250 mm
+        makes it a complex tool, and options.injection.mould prices the tool from the range."""
         d = {"projected_mm2": drv("ap", 10000, "mm²", "computed"), "volume_mm3": drv("v", 20000, "mm³", "computed"),
              "wall_max_mm": drv("h", 2, "mm", "computed"), "depth_mm": drv("d", 30, "mm", "computed"),
              "plan_mm": [100, 100], "side_actions": drv("s", 1, "", "computed"), "faces": drv("f", 100, "", "computed"),
@@ -527,6 +565,11 @@ class Design(FeatureDesign):
 '''
 
 
+# the cored clamp with one small undercut: a 3 mm cross hole through one side wall (a side action along Y)
+CORED_SIDE = CORED.replace('title = "Clamp block, cored"', 'title = "Clamp block, cored, side hole"').replace(
+    "        return b\n", "        return b - Pos(0, 9, 10) * Rot(90, 0, 0) * Cylinder(1.5, 6)\n")
+
+
 class SolidBlock(unittest.TestCase):
     """The head-to-head cable clamp: a solid 40 × 20 × 15 mm ABS block was moulded in a 61 s cycle (its 'thickest
     wall' was the 6 mm a wall ray looks), CNC took 105 s over three setups, the print paid five minutes of support
@@ -578,6 +621,23 @@ class SolidBlock(unittest.TestCase):
         self.assertIn("price change since the book", base["formula"])
         self.assertTrue(any(i.get("id") == "im.mould_escalation" and "PCU333511333511" in i.get("source", "")
                             for i in base["inputs"]))
+
+    def test_cored_variant_mould_is_a_simple_tool(self):
+        """h2h b10: the cored variant's mould was priced at 28,340 EUR (a 'complex' tool, six side actions from
+        slivers of a few mm²). Cored, it is a simple straight-pull tool near the solid block's; one small side hole
+        adds one side action's price, never a class."""
+        solid = self.r["processes"]["injection"]["mould"]["model"]
+        cored = self.rv["processes"][f"injection@{self.v['id']}"]
+        self.assertEqual(cored["mould_range"]["class"], "simple")
+        self.assertLess(cored["mould"]["model"], 1.5 * solid)
+        side = self.st.create_design("Clamp block cored side hole", CORED_SIDE, purpose="model")
+        r = costing.estimate(self.st, side, "injection", [10, 500, 10000])
+        self.assertEqual(r["drivers"]["side_actions"]["value"], 1, r["drivers"]["side_actions"])
+        self.assertIn("slide", r["drivers"]["side_actions"]["source"])
+        self.assertEqual(r["mould_range"]["class"], "simple")
+        self.assertAlmostEqual(r["mould_range"]["low"] - cored["mould_range"]["low"], 800 / USD, 0)
+        self.assertGreater(r["mould"]["model"], cored["mould"]["model"])
+        self.assertLess(r["mould"]["model"], 10000)                    # a 40 mm part with one slide (h2h judge: 4-8k)
 
     def test_curve_chart_and_sensitivity_are_files(self):
         import csv

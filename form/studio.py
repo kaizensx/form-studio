@@ -2463,8 +2463,9 @@ class Studio:
                 continue                                  # mesh designs have no STEP
             f = Path(r[kind])
             files[kind] = {"name": f.name, "bytes": f.stat().st_size, "sha256": sha_file(f)}
+        from .meshio import UNITS_NOTE
         meta = {"rev": rev["n"], "files": files, "orientation": p["orientation"], "stl_tolerance_mm": stl_tol(p),
-                "print_bbox": r["print_bbox"], "units": "mm", "source": f"recipe {self.rid(p)}@{self.recipe_sha(self.rid(p))}",
+                "print_bbox": r["print_bbox"], "units": "mm", "units_note": UNITS_NOTE, "source": f"recipe {self.rid(p)}@{self.recipe_sha(self.rid(p))}",
                 "kernel": self.kernel_id(), "geometry_key": keys["geometry"]}
         if r.get("frame_note"):                          # a mesh design: the STL's offset from the design (and file)
             meta["frame"], meta["frame_note"] = r.get("frame"), r["frame_note"]

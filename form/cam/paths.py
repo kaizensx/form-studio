@@ -705,6 +705,40 @@ def vertical_holes(job: Job) -> list:
     return out
 
 
+def spot_tool_ok(tool) -> bool:
+    """A tool that can spot a hole: a pointed chamfer (spot) mill or a drill of 90 to 120° point no longer than a
+    stub (a spot drill), its point at the tip."""
+    if tool.kind == "chamfer":
+        return tool.tip_d <= 0.05
+    return tool.kind == "drill" and (tool.angle or 118) <= 120.5 and tool.flute_l <= 3 * tool.d + 1e-9
+
+
+def spot(job: Job, tool, prm: dict, fs: dict) -> dict:
+    """A spot (centre) at each hole before the drill: a short G81 with a pointed tool, so the drill starts where the
+    hole is and does not walk. The spot's diameter at the surface is 0.9 × the hole's (assumed rule: the drill's
+    lips meet the cone, not its chisel edge on a flat), capped at the tool's own diameter less 0.5 mm."""
+    holes = prm.get("holes")
+    if holes is None:
+        holes = vertical_holes(job)
+    if not holes:
+        return {"events": [], "info": {"skipped": "no vertical hole to spot"}}
+    tan = math.tan(tool.half_angle)
+    ev, done = [], []
+    feed = float(fs.get("plunge") or fs["feed"])
+    for h in sorted(holes, key=lambda q: (round(q["y"], 3), q["x"])):
+        x, y = h["x"], h["y"]
+        dia = min(0.9 * float(h["d"]), max(tool.d - 0.5, 0.5 * tool.d))
+        top = job.stock_top(x, y, dia / 2)
+        z = top - (dia / 2) / tan
+        r = job.stock_top(x, y, tool.r) + SAFE_GAP
+        if not done:
+            ev.append(("rapid", x, y, job.zc))
+        ev.append(("rapid", x, y, job.zc))
+        ev.append(("drill", x, y, z, r, 0.0, feed))
+        done.append({"at": [round(x, 3), round(y, 3)], "d": h["d"], "spot_d_mm": round(dia, 3), "z_mm": round(z, 3)})
+    return {"events": ev, "info": {"holes": done, "rule": "spot to 0.9 × the hole's diameter at the surface (assumed)"}}
+
+
 def drill(job: Job, tool, prm: dict, fs: dict) -> dict:
     holes = prm.get("holes")
     if holes is None:
@@ -1097,11 +1131,21 @@ def waterline(job: Job, tool, prm: dict, fs: dict) -> dict:
                                        "method": "the drop-cutter's boundary at each height (exact at every grid crossing)"}}
 
 
-OPS = {"face": face, "adaptive": adaptive, "finish": finish, "contour": contour, "drill": drill, "bore": bore,
+OPS = {"face": face, "adaptive": adaptive, "finish": finish, "contour": contour, "spot": spot, "drill": drill, "bore": bore,
        "chamfer": chamfer, "raster": raster, "waterline": waterline}
 KINDS = {"face": ("face", "flat", "bull"), "adaptive": ("flat", "bull"), "finish": ("flat", "bull"), "contour": ("flat", "bull"),
-         "drill": ("drill",), "bore": ("flat", "bull"), "chamfer": ("chamfer",), "raster": ("ball", "bull"),
+         "spot": ("drill", "chamfer"), "drill": ("drill",), "bore": ("flat", "bull"), "chamfer": ("chamfer",), "raster": ("ball", "bull"),
          "waterline": ("ball", "bull", "flat")}
-LABELS = {"face": "Facing", "adaptive": "Adaptive clearing", "finish": "Finish floors and walls", "contour": "Contour with tabs",
-          "drill": "Drilling", "bore": "Helical boring", "chamfer": "Chamfer", "raster": "3D finish, parallel",
+LABELS = {"face": "Facing", "adaptive": "Adaptive clearing", "finish": "Finish floors and walls", "contour": "Contour",
+          "spot": "Spot drilling", "drill": "Drilling", "bore": "Helical boring", "chamfer": "Chamfer", "raster": "3D finish, parallel",
           "waterline": "3D finish, waterline"}
+
+
+def op_label(kind: str, info: dict | None = None) -> str:
+    """The operation's name as the G-code and the setup sheet print it: what is cut. A contour says "with tabs" only
+    when it leaves tabs standing (h2h 11_cnc: "CONTOUR WITH TABS" over an outline cut free with none)."""
+    lab = LABELS[kind]
+    if kind == "contour":
+        n = ((info or {}).get("tabs") or {}).get("count") or 0
+        lab += f" with {n} tab{'s' if n != 1 else ''}" if n else ", no tabs"
+    return lab

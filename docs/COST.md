@@ -68,7 +68,10 @@ chapter 8. The chapter was read in the MIT 2.810 course copy, which is a scan.
       estimate.
     - area: 5 + 0.085 A_p^e (Eq. 8.13). The scanned copy prints e = ½. The exponent is a rate (`im.cavity_exponent`)
       you can set from your own edition.
-    - side-pulls: 65 hours each.
+    - side-pulls: 65 hours each. The count is of moving tool parts, not of undercut regions: one slide per side of
+      the tool (every region that releases the same way), one lifter per region that needs one, and one per region
+      with no way out. A region under 4 mm² (`im.undercut_min_mm2`, assumed; 0 prices every one) is listed in the
+      notes and not priced: at that size it is a sampled sliver at a parting line or a drafted hole, or a bump-off.
     - finish: 15 % of the complexity and area hours (Table 8.6, opaque standard).
   - Cavity cost: the hours × the mould maker's rate ($40 per hour, the textbook point system's rate as Boothroyd
     Dewhurst Inc. states it).
@@ -82,8 +85,9 @@ chapter 8. The chapter was read in the MIT 2.810 course copy, which is a scan.
     up to 12,000 USD for a consumer-sized part (LAN PDT, 29 Aug 2026);
   - each side action or lifter: 800 to 2,500 USD (LAN PDT) or 1,000 to 3,000+ USD (RapidDirect, 30 Mar 2026);
     800 and 3,000 are used, the middle for typical;
-  - a complex tool (more than two side actions, or a part over 250 mm across): 5,000 to 100,000 USD, 20,000 USD in the
-    high-volume example (Formlabs);
+  - a complex tool (a part over 250 mm across): 5,000 to 100,000 USD, 20,000 USD in the high-volume example
+    (Formlabs). Side actions never change the class: each adds its own price, so a small part with three slides is a
+    simple tool and three slides;
   - n cavities: × n^0.7. The class rule is Form Studio's own.
   When the model's number falls outside the range the notes say so. `options.injection.mould` = `typical`, `low` or
   `high` prices the tool from the range instead of the model.

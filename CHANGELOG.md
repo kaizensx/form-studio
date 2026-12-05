@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Mould prices for small parts, and CNC programs that say what they cut
+
+- A small moulded part's tool is priced as a simple tool plus each side action. Before, more than two side actions turned it into a "complex" tool priced from a different range: a cored 40 x 20 x 15 mm cable clamp with six undercut slivers of 1 to 3 mm² came out at 28,340 EUR, nine times the solid block's tool, and its crossover with printing moved to about 26,000 parts. The same part is now 3,370 EUR (the textbook model, inside the published 1,825 to 10,952 EUR range for a simple tool), and the crossover with printing is about 3,100 parts.
+- Side actions are counted as the tool parts that move: one slide per side of the tool, one lifter per region that needs one. An undercut region under 4 mm² is listed in the notes and not priced; set `im.undercut_min_mm2` to 0 to pay for every one. The count and how it was made are on the "Side actions" line.
+- CNC plans spot each drilled hole before the drill, with a pointed chamfer mill or spot drill from your tools (to 0.9 x the hole's diameter). `spot: false` leaves it out, and a plan without such a tool says the holes are drilled without a spot.
+- The outline operation is named for what it cuts: "Contour with 4 tabs" or "Contour, no tabs". Before, the G-code said "CONTOUR WITH TABS" when the setup sheet said there were none.
+- G-code comments are plain ASCII. A minus sign, arrow, plus-minus or accent becomes its ASCII form instead of "?" (the second setup's header read "SETUP 2 [?Z]").
+- The GLB says its units: glTF 2.0 files are in metres with Y up, so a 120 mm part reads 0.12 there. The file now records this, and the list of output files says that STEP, STL, OBJ and 3MF are in millimetres and the GLB in metres.
+
 ### Chat with a Project folder on another disk
 
 - Chat's tools read your slicer profiles, printers, saved keys and library again when your Project folder is on another disk, a network drive or `D:\FORM`. Before, a folder outside your home folder was taken for a test run, and the tools looked in an empty stand-in instead.
