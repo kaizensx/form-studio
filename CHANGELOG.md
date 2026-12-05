@@ -10,6 +10,17 @@
 - When a face pick ends some other way (Esc, another tool), the setup's button goes back to its "Pick…" label straight away. Before, it kept saying "Click a face on the part…" with nothing waiting for the click, and the next press only put the label back.
 - Save stays grey until the materials library has loaded, and the pane retries the library if it did not arrive. Before, Save could store a PETG study without the Poisson's ratio it needs, and that study could not run.
 - Save always either saves or says in the setup why it did not. A request that failed on the way used to leave the button spinning with no message.
+### CNC plans and costs that match how a shop works
+
+- The CAM plan now starts from a sawn blank 3 mm larger than the part on each side, and machines the outline. Before, it assumed a blank already cut to the part's exact size, so a "machined" plate kept its sawn sides. Ask for a cut-to-size blank with `stock: {"margin_xy": 0}`.
+- Wide faces are faced with a face mill. The tool library has face mills from 40 to 80 mm, with speeds and feeds from Haas Tooling's shell-mill sheet. If you don't give one, the plan picks one that suits the blank, says so, and marks it as assumed until you give your own (`face_mill: "off"` faces with the end mill instead).
+- The vise keeps 3 mm of clearance under a chamfer cut along a gripped edge, and grips lower when it needs to. The holding text says how far the chamfer is above the jaws. When there is no room left to grip, the plan clamps the part to a plate and says why.
+- The self-check no longer tells you to add a grip to a mounting plate because its brief mentions a "socket head cap screw". Only the part itself counts, and a plate, bracket, enclosure, block or mount is never treated as something held by hand.
+- CNC cost uses a job shop's full hourly rate for a 3-axis mill with its operator: 80 EUR/h in Europe (published range 70 to 100) or 87 USD/h in the US (75 to 110), from a dated 2026 source. The old figure was 8.28 EUR/h for the machine alone. Tool wear is part of that rate, so it is no longer added on top.
+- Aluminium stock is priced as a whole distributor plate: 11.28 EUR/kg instead of 36.74 USD/kg for one small cut piece. The published range runs from the mill's price (3.79 EUR/kg) to a small retail piece (34.83 EUR/kg), and the sensitivity table moves the price across that range. The other metals now say their price is for one cut piece.
+- Setups are counted from the current CAM plan, along with the tools each one loads. Without a plan, they come from the directions that reach every feature, plus turning the part over to face its underside. Before, a simple block was given 4 setups at 30 minutes each. Each setup now takes 20 minutes plus 5 minutes for each new tool, at the shop rate.
+- FDM labour is based on the part. Every part is checked, and support removal is added only for the overhang the part actually has on its best side. A 45° chamfer no longer counts as an overhang. Before, an assumed 5 minutes of support removal made up 92 % of a small block's print cost.
+- When the part fails the moulding checks, the cost result now includes `next.do`. It tells the agent to design the cored, drafted variant itself and cost it with `variants`, rather than just offering to.
 
 ### Every file you take away is in the design's outputs folder
 

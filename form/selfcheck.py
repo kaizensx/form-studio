@@ -11,7 +11,11 @@ what the design says about itself, without the kernel:
   clearance  a part that goes over, onto or around something of a given size (a desk, a shaft, a tube, a board)
              sized to that number with no clearance in the code
   grip       a knob, dial, handle or cap turned or held by hand with nothing to hold on to (no flutes, knurl, ribs,
-             wings, a grip texture or a skirt)
+             wings, a grip texture or a skirt). Only the part itself counts: its name, or its request when the name
+             does not say what it is. Hardware and process words are not the part ("socket head cap screw", "pull
+             direction", "vise grip"), and a part named as something bolted down or built in (a plate, a bracket, an
+             enclosure, a mount, a block, a housing) is never held by hand (h2h 11_cnc: "cap screw" in a mounting
+             plate's brief asked for a grip on the plate).
 
 Each finding is a prompt with its reason and the helper that fixes it, not a verdict: critique lists them in its
 checklist and verify lists them as open, so the agent fixes them or says why not.
@@ -32,6 +36,16 @@ HELD = re.compile(r"\bknob|\bdial\b|\bhandle|\bgrip\b|\bcap\b|lid that (twists|u
                   r"\blever\b|\bpull\b|drawer pull", re.I)
 GRIP = re.compile(r"knurl|flute|fluted|grip|\brib|ribs|ridge|scallop|serrat|wing|lobe|texture|craft\.grip|"
                   r"craft\.handle|skirt|indent|dimple|finger|thumb|polar|PolarLocations|teeth|star", re.I)
+# words that name hardware, a process or a direction, not the part: "socket head cap screw", "pull direction"
+NOT_HELD = re.compile(r"\b(?:socket|button|pan|flat|hex|cheese|low)?[\s-]*head[\s-]+cap[\s-]+screws?\b|\bcap[\s-]*screws?\b|"
+                      r"\bshcs\b|\bbhcs\b|\bend[\s-]+caps?\b|\bhub[\s-]*caps?\b|\bcap\s+nuts?\b|"
+                      r"\bpull[\s-]+(?:direction|out|off|force|test|strength|through)\b|\b(?:mould|mold|die)\s+pull\b|"
+                      r"\b(?:vise|vice|jaw|chuck|collet)[\s-]+grip\b|\bgrip[\s-]+(?:depth|length|range|force)\b|"
+                      r"\bhandl(?:e|es|ed|ing)\s+(?:the|a|an|loads?|forces?|heat|torque)\b|\blever[\s-]+arm\b", re.I)
+# a part that is bolted down, built in or carries something: never held or turned by hand, whatever its brief says
+FIXED = re.compile(r"\b(?:plate|bracket|mount|mounting|enclosure|housing|case|chassis|panel|frame|base|baseplate|block|"
+                   r"flange|adapter|adaptor|spacer|standoff|clamp|bezel|rail|beam|gusset|shim|manifold|fixture|jig|"
+                   r"hinge|boss|duct|tray|shelf|stand|holder|clip)s?\b", re.I)
 SPLIT = re.compile(r"[\"']split[\"']|parting|\bsplit\(|top_?shell|bottom_?shell|\bhalves\b|\blid\b", re.I)
 OVER = re.compile(r"\b(over|onto|around|on|fits?|clamps?|clips?|slides?|hangs?|mounts?)\b", re.I)
 
@@ -112,13 +126,25 @@ def findings(name: str, brief: str, source: str, parts: int = 1, touching: bool 
                                    f"per side for FDM) and size the opening {k} + 2 x clearance; a clamp also needs a "
                                    "screw, a wedge or a pad to hold."})
                 break
-    # 3. held by hand with nothing to hold
-    if HELD.search(words) and not GRIP.search(code):
+    # 3. held by hand with nothing to hold: the part's own name says so, or (a name that does not say what the part
+    # is) its request does; never for a part named as fixed (a plate, a bracket, an enclosure)
+    if held_by_hand(name, brief) and not GRIP.search(code):
         out.append({"id": "grip", "text": "It is turned or held by hand and its surface is smooth all round: nothing "
                     "for the fingers to bear on, so it slips and reads as a plain puck.",
                     "fix": "Give it a grip: flutes or lobes (PolarLocations of round cuts), a knurl (design_examples "
                            "name=\"knurled_knob\"), ribs or wings, and a skirt or a pointer; craft.grip for a handle."})
     return out
+
+
+def held_by_hand(name: str, brief: str) -> bool:
+    """Whether the part itself is turned or held by hand: a held word (knob, dial, handle, ...) in its name, or in
+    its request when the name names no fixed part. Hardware and process phrases are taken out first."""
+    nm = NOT_HELD.sub(" ", name or "")
+    if HELD.search(nm):
+        return True
+    if FIXED.search(nm):
+        return False
+    return bool(HELD.search(NOT_HELD.sub(" ", brief or "")))
 
 
 def brief_text(p: dict) -> str:

@@ -56,7 +56,7 @@ class Ledger:
 
 def _brief(x: dict) -> dict:
     keep = ("id", "label", "value", "unit", "evidence", "source", "why", "applies", "quote", "url", "converted",
-            "value_original", "currency_original", "source_note", "needs")
+            "value_original", "currency_original", "source_note", "needs", "basis", "range")
     return {k: x[k] for k in keep if k in x and x[k] is not None}
 
 
@@ -98,8 +98,16 @@ def fdm(d: dict, R) -> dict:
     w, el = R.get("fdm.power_w"), R.get("electricity")
     L.add("Electricity", "part", v(w) / 1000 * v(h) * v(el), f"{_f(v(w))} W / 1000 × {_f(v(h))} h × {_f(v(el))} {R.currency}/kWh",
           [w, h, el])
+    ov = d.get("overhang_mm2")
     if d.get("supports") is False:
         _labour(L, R, "fdm.check_min", "Labour per part (no supports: take off, check)")
+    elif ov is not None and ov.get("value") is not None:
+        # take it off and check it, and remove the supports under the overhang it has lying on its best side
+        ck, rm, lab = R.get("fdm.check_min"), R.get("fdm.support_min_cm2"), R.get("labour")
+        mins = v(ck) + v(ov) / 100 * v(rm)
+        L.add("Labour per part (supports under the overhang, check)", "part", mins / 60 * v(lab),
+              f"({_f(v(ck))} min + {_f(v(ov) / 100)} cm² × {_f(v(rm))} min/cm²) / 60 × {_f(v(lab))} {R.currency}/h",
+              [ck, ov, rm, lab])
     else:
         _labour(L, R, "fdm.post_min", "Labour per part (supports, check)")
     _setup(L, R, "print.setup_min", "Build job setup")
@@ -184,8 +192,16 @@ def lpbf(d: dict, R) -> dict:
 
 # ---- CNC --------------------------------------------------------------------------------------------------------
 
+def shop_rate(R) -> dict:
+    """The CNC job shop's hourly rate (machine, operator, floor and overhead, fully burdened) for the shop's region:
+    the US figure in US dollars, the European one otherwise (converted with the stated rate)."""
+    return R.get("cnc.shop_rate_us_per_h" if R.currency == "USD" else "cnc.shop_rate_per_h")
+
+
 def cnc(d: dict, R) -> dict:
-    """stock + setups × setup time + cycle time × (machine + operator) + tool wear; programming once."""
+    """stock + cycle time × shop rate + loading; setups (each set, its new tools loaded) × shop rate and programming
+    × labour once. The shop rate is fully burdened (machine, operator, tooling, floor, overhead), so tool wear is in
+    it and not added again."""
     L = Ledger("cnc", R.currency)
     box, dens = d["stock_mm3"], d["density_g_cm3"]
     key = d.get("material_key")
@@ -193,16 +209,19 @@ def cnc(d: dict, R) -> dict:
     kg = v(box) / 1000 * v(dens) / 1000
     L.add(f"Stock ({key})" if key else "Stock", "part", kg * v(sp), f"{_f(v(box) / 1000)} cm³ × {_f(v(dens))} g/cm³ = {_f(kg)} kg × {_f(v(sp))} {R.currency}/kg",
           [box, dens, sp])
-    cyc, mach, lab = d["cycle_s"], R.get("cnc.machine_per_h"), R.get("labour")
-    run = v(cyc) / 3600 * (v(mach) + v(lab))
-    L.add("Machining", "part", run, f"{_f(v(cyc))} s / 3600 × ({_f(v(mach))} + {_f(v(lab))}) {R.currency}/h", [cyc, mach, lab])
-    tw = R.get("cnc.tool_wear")
-    L.add("Tool wear", "part", run * v(tw), f"{_f(v(tw))} × machining", [cyc, mach, lab, tw])
+    cyc, rate = d["cycle_s"], shop_rate(R)
+    L.add("Machining", "part", v(cyc) / 3600 * v(rate), f"{_f(v(cyc))} s / 3600 × {_f(v(rate))} {R.currency}/h", [cyc, rate])
     ld = R.get("cnc.load_min")
     n = d["setups"]
-    L.add("Loading per setup", "part", v(n) * v(ld) / 60 * (v(mach) + v(lab)),
-          f"{_f(v(n))} setups × {_f(v(ld))} min / 60 × ({_f(v(mach))} + {_f(v(lab))}) {R.currency}/h", [n, ld, mach, lab])
-    _setup(L, R, "cnc.setup_min", "Setups", d["setups"])
+    L.add("Loading per setup", "part", v(n) * v(ld) / 60 * v(rate),
+          f"{_f(v(n))} setups × {_f(v(ld))} min / 60 × {_f(v(rate))} {R.currency}/h", [n, ld, rate])
+    sm, tm, loads = R.get("cnc.setup_min"), R.get("cnc.tool_setup_min"), d.get("tool_loads")
+    if loads is None:
+        loads = drv("tool_loads", None, "tools", "missing", "the tools of each setup were not counted")
+    mins = v(n) * v(sm) + v(loads) * v(tm)
+    L.add("Setups", "fixed", mins / 60 * v(rate),
+          f"({_f(v(n))} setups × {_f(v(sm))} min + {_f(v(loads))} tools × {_f(v(tm))} min) / 60 × {_f(v(rate))} "
+          f"{R.currency}/h", [n, sm, loads, tm, rate])
     _setup(L, R, "cnc.program_min", "Programming (once)")
     return L.result({"material": key})
 

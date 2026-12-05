@@ -7,6 +7,8 @@ A tool is a solid of revolution about its axis, with its tip at height 0:
     bull      a flat end with a corner radius corner_r (a torus under a cylinder)
     drill     a cone with the point angle (118° unless stated) under a cylinder
     chamfer   a cone with the included angle (90° unless stated) from a flat tip of diameter tip_d up to d
+    face      a face mill or shell mill: a flat of diameter d carrying `flutes` inserts, cutting at most flute_l deep
+              (the insert's edge); its shape is a flat end mill's, its speeds and feeds are the face-mill rows
 
 Above the flutes (flute_l from the tip) nothing cuts: the shank (shank_d, at least d here) runs up to `length`, the
 stick-out below the holder, and the holder (holder_d, holder_l) sits above that. `profile(r)` is the height of the
@@ -25,7 +27,8 @@ from dataclasses import asdict, dataclass, replace
 
 import numpy as np
 
-KINDS = ("flat", "ball", "bull", "drill", "chamfer")
+KINDS = ("flat", "ball", "bull", "drill", "chamfer", "face")
+FLAT_KINDS = ("flat", "face")         # a flat underside: the same profile, contact and drop-cutter
 ARC_CHORDS = 48
 
 
@@ -82,7 +85,7 @@ class Tool:
         """Height of the cutting surface above the tip at radius r (inf beyond the cutting radius)."""
         r = np.asarray(r, float)
         R = self.r
-        if self.kind == "flat":
+        if self.kind in FLAT_KINDS:
             h = np.zeros_like(r)
         elif self.kind == "ball":
             h = R - np.sqrt(np.maximum(R * R - np.minimum(r, R) ** 2, 0.0))
@@ -101,7 +104,7 @@ class Tool:
         own slope equals it."""
         m = np.asarray(slope, float)
         R = self.r
-        if self.kind == "flat":
+        if self.kind in FLAT_KINDS:
             return np.full_like(m, R)
         if self.kind == "ball":
             return R * m / np.sqrt(1 + m * m)
@@ -183,8 +186,8 @@ class Tool:
     @property
     def label(self) -> str:
         what = {"flat": "flat end mill", "ball": "ball end mill", "bull": f"bull nose r{self.corner_r:g}",
-                "drill": "drill", "chamfer": f"chamfer mill {self.angle or 90:g}°"}[self.kind]
-        return f"Ø{self.d:g} mm {what}, {self.flutes} flutes"
+                "drill": "drill", "chamfer": f"chamfer mill {self.angle or 90:g}°", "face": "face mill"}[self.kind]
+        return f"Ø{self.d:g} mm {what}, {self.flutes} {'inserts' if self.kind == 'face' else 'flutes'}"
 
 
 def _err(msg, hint=""):
@@ -205,11 +208,13 @@ def make(spec, number: int = 0, provenance: str = "specified") -> Tool:
         return spec
     assumed = False
     if isinstance(spec, str):
-        m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*mm[-_ ]?(flat|ball|bull|drill|chamfer)(?:[-_ ]r?(\d+(?:\.\d+)?))?\s*", spec.lower())
+        m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*mm[-_ ]?(flat|ball|bull|drill|chamfer|face)(?:[-_ ]r?(\d+(?:\.\d+)?))?\s*", spec.lower())
         if not m:
-            raise _err(f"Unknown tool “{spec}”.", "Name it like 6mm-flat, 3mm-ball, 6mm-bull-r1, 5mm-drill or "
-                       "6mm-chamfer-90, or give {kind, d, flutes, flute_l, length, holder_d, holder_l}.")
+            raise _err(f"Unknown tool “{spec}”.", "Name it like 6mm-flat, 3mm-ball, 6mm-bull-r1, 5mm-drill, "
+                       "6mm-chamfer-90 or 50mm-face, or give {kind, d, flutes, flute_l, length, holder_d, holder_l}.")
         spec = {"kind": m.group(2), "d": float(m.group(1))}
+        if spec["kind"] == "face":
+            spec = {**face_mill(spec["d"]), "kind": "face"}
         if m.group(3):
             spec["corner_r" if spec["kind"] == "bull" else "angle"] = float(m.group(3))
         assumed = True
@@ -228,13 +233,14 @@ def make(spec, number: int = 0, provenance: str = "specified") -> Tool:
     for k in ("flute_l", "length"):
         if not s.get(k):
             assumed = True
-    flute_l = float(s.get("flute_l") or 3 * d)
-    length = max(float(s.get("length") or flute_l + 2 * d), flute_l)
+    fm = face_mill(d) if kind == "face" else {}
+    flute_l = float(s.get("flute_l") or fm.get("flute_l") or 3 * d)
+    length = max(float(s.get("length") or fm.get("length") or flute_l + 2 * d), flute_l)
     corner_r = float(s.get("corner_r") or (d / 6 if kind == "bull" else 0))
     if kind == "bull" and not 0 < corner_r < d / 2:
         raise _err("A bull nose's corner radius is between 0 and its radius.")
     t = Tool(id=str(s.get("id") or f"{d:g}mm-{kind}" + (f"-r{corner_r:g}" if kind == "bull" else "")), kind=kind, d=d,
-             flutes=int(s.get("flutes") or 2), flute_l=flute_l, length=length, corner_r=corner_r,
+             flutes=int(s.get("flutes") or fm.get("flutes") or 2), flute_l=flute_l, length=length, corner_r=corner_r,
              angle=float(s.get("angle") or (118 if kind == "drill" else 90 if kind == "chamfer" else 0)),
              tip_d=float(s.get("tip_d") or 0), shank_d=float(s.get("shank_d") or d),
              holder_d=float(s.get("holder_d") or 0), holder_l=float(s.get("holder_l") or (25.0 if s.get("holder_d") else 0)),
@@ -251,6 +257,35 @@ DEFAULTS = [
     {"kind": "flat", "d": 6.0, "flutes": 3, "flute_l": 18.0, "length": 30.0, "holder_d": 28.0, "holder_l": 30.0},
     {"kind": "ball", "d": 6.0, "flutes": 2, "flute_l": 12.0, "length": 30.0, "holder_d": 28.0, "holder_l": 30.0},
 ]
+
+
+# Face mills and shell mills for facing wide areas: a body carrying indexable inserts. Their speeds and feeds are the
+# face-mill rows of form/cam/feeds.toml (Haas Tooling's shell-mill sheet); the sizes and insert counts here are those
+# of common 45° face mills and are `assumed` until the person describes their own (kind "face", d, flutes = inserts,
+# flute_l = the deepest cut its inserts take, length = its stick-out below the spindle nose).
+FACE_MILLS = [
+    {"d": 40.0, "flutes": 4, "flute_l": 6.0, "length": 45.0},
+    {"d": 50.0, "flutes": 4, "flute_l": 6.0, "length": 45.0},
+    {"d": 63.0, "flutes": 5, "flute_l": 6.0, "length": 50.0},
+    {"d": 80.0, "flutes": 6, "flute_l": 6.0, "length": 50.0},
+]
+FACE_MIN_WIDTH = 30.0       # mm: a face narrower than this is faced with the end mill (rule of thumb)
+
+
+def face_mill(d: float) -> dict:
+    """The library's face mill of diameter d (its inserts, depth and stick-out), or the nearest one's proportions."""
+    best = min(FACE_MILLS, key=lambda f: abs(f["d"] - d))
+    return {**best, "d": float(d)}
+
+
+def pick_face_mill(width: float, max_d: float | None = None) -> dict | None:
+    """The face mill for facing a blank `width` mm across (its narrower side): the largest of the library no wider
+    than 1.5 × the width (a rule of thumb: the cutter overhangs both sides in one or two passes at 0.7 × D, the
+    stepover Haas's sheet gives as its widest), None under FACE_MIN_WIDTH."""
+    if width < FACE_MIN_WIDTH:
+        return None
+    ok = [f for f in FACE_MILLS if f["d"] <= 1.5 * width and (max_d is None or f["d"] <= max_d)]
+    return dict(max(ok, key=lambda f: f["d"])) if ok else None
 
 
 def library(tools=None) -> list[Tool]:

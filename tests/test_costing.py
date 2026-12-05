@@ -39,6 +39,9 @@ from form.studio import Studio, StudioError  # noqa: E402
 
 LAB = 40.3                      # Eurostat, euro area industry, 2025
 USD = 1.0957                    # ECB, 27 Nov 2026: USD per EUR
+SHOP = 80.0                     # QuoteBuddy 2026: a 3-axis mill, fully burdened, €80/h (range €70 to €100)
+SHOP_US = 87.0                  # the same guide in US dollars ($75 to $110)
+AL = 11.28                      # AMCO, a whole 6082-T651 plate: 1,303.84 EUR / 115.588 kg
 
 
 def amounts(res: dict) -> dict:
@@ -59,8 +62,15 @@ class Models(unittest.TestCase):
         self.assertAlmostEqual(a["Filament (PLA)"], 50 / 1000 * 23.17, 6)
         self.assertAlmostEqual(a["Printer time (write-off)"], 2.5 * 1349 / 5000, 6)
         self.assertAlmostEqual(a["Electricity"], 90 / 1000 * 2.5 * 0.18, 6)
-        self.assertAlmostEqual(a["Labour per part (supports, check)"], 5 / 60 * LAB, 6)
+        self.assertAlmostEqual(a["Labour per part (supports, check)"], 5 / 60 * LAB, 6)    # the overhang not measured
         self.assertAlmostEqual(a["Build job setup"], 10 / 60 * LAB, 6)
+        # measured: taking it off and checking it, and removing supports by the overhang they hold up (h2h b10: an
+        # assumed 5 minutes was 92 % of a small block's print cost)
+        ov = {**d, "supports": True, "overhang_mm2": drv("overhang_mm2", 250, "mm²", "computed (tessellation)")}
+        a = amounts(models.fdm(ov, R()))
+        self.assertAlmostEqual(a["Labour per part (supports under the overhang, check)"], (1.5 + 2.5 * 0.2) / 60 * LAB, 6)
+        a = amounts(models.fdm({**d, "supports": False}, R()))
+        self.assertAlmostEqual(a["Labour per part (no supports: take off, check)"], 1.5 / 60 * LAB, 6)
 
     def test_fdm_other_filament_needs_a_price(self):
         d = {"grams": drv("grams", 50, "g", "simulated"), "hours": drv("hours", 2.5, "h", "simulated"),
@@ -138,16 +148,29 @@ class Models(unittest.TestCase):
         self.assertAlmostEqual(a["Labour per part (plate, supports, handling)"], 0.5 * LAB, 6)
 
     def test_cnc(self):
+        # h2h b10: aluminium at 33.53 EUR/kg (one small cut piece, retail) and a mill at 8.28 EUR/h (the machine
+        # alone) were offsetting errors. The stock is a whole plate's price per kg and the time a job shop's fully
+        # burdened rate (machine, operator, tooling, floor, overhead), with the published range around each
         d = {"stock_mm3": drv("s", 100000, "mm³", "computed"), "density_g_cm3": drv("rho", 2.7, "g/cm³", "specified"),
-             "material_key": "AL-6061", "cycle_s": drv("c", 1800, "s", "simulated"), "setups": drv("n", 2, "", "computed")}
-        a = amounts(models.cnc(d, R()))
-        self.assertAlmostEqual(a["Stock (AL-6061)"], 100 * 2.7 / 1000 * 36.74 / USD, 6)
-        run = 0.5 * (8.28 + LAB)
-        self.assertAlmostEqual(a["Machining"], run, 6)
-        self.assertAlmostEqual(a["Tool wear"], 0.1 * run, 6)
-        self.assertAlmostEqual(a["Setups"], 2 * 30 / 60 * LAB, 6)
-        self.assertAlmostEqual(a["Programming (once)"], LAB, 6)
-        self.assertAlmostEqual(a["Loading per setup"], 2 * 1 / 60 * (8.28 + LAB), 6)    # each part, each setup
+             "material_key": "AL-6061", "cycle_s": drv("c", 1800, "s", "simulated"), "setups": drv("n", 2, "", "computed"),
+             "tool_loads": drv("t", 5, "", "computed")}
+        res = models.cnc(d, R())
+        a = amounts(res)
+        self.assertAlmostEqual(a["Stock (AL-6061)"], 100 * 2.7 / 1000 * AL, 6)
+        self.assertAlmostEqual(a["Machining"], 0.5 * SHOP, 6)
+        self.assertNotIn("Tool wear", a)                                  # in the fully burdened rate already
+        self.assertAlmostEqual(a["Setups"], (2 * 20 + 5 * 5) / 60 * SHOP, 6)    # each setup set, each new tool loaded
+        self.assertAlmostEqual(a["Programming (once)"], LAB, 6)           # at a desk: the labour rate
+        self.assertAlmostEqual(a["Loading per setup"], 2 * 1 / 60 * SHOP, 6)    # each part, each setup
+        stock = next(i for ln in res["lines"] for i in ln["inputs"] if i.get("id") == "cnc.stock.AL-6061")
+        self.assertEqual(stock["evidence"], "sourced")
+        self.assertIn("whole", stock["basis"])
+        self.assertLess(stock["range"]["low"]["value"], AL)
+        self.assertGreater(stock["range"]["high"]["value"], 30)             # the small cut piece is the ceiling, not the price
+        rate = next(i for ln in res["lines"] for i in ln["inputs"] if i.get("id") == "cnc.shop_rate_per_h")
+        self.assertEqual((rate["range"]["low"]["value"], rate["range"]["high"]["value"]), (70.0, 100.0))
+        us = amounts(models.cnc(d, R(currency="USD")))                    # a US shop: the US rate, not the EU one converted
+        self.assertAlmostEqual(us["Machining"], 0.5 * SHOP_US, 6)
         res = models.cnc({**d, "material_key": "TITANIUM"}, R())          # no published titanium stock price
         self.assertIsNone(amounts(res)["Stock (TITANIUM)"])
 
@@ -426,6 +449,62 @@ class Design(FeatureDesign):
 '''
 
 
+# the head-to-head b10 design as the agent wrote it: a 0.8 mm chamfer round the top
+CLAMP_H2H = '''
+from build123d import Align, Axis, Box, Cylinder, Pos, Rot
+from form import craft
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+A = (Align.CENTER, Align.CENTER, Align.MIN)
+
+
+class Design(FeatureDesign):
+    title = "Cable clamp block"
+    params = [Param("L", "Length", 40, 20, 120, 1, "mm", "brief", "block"),
+              Param("W", "Width", 20, 10, 60, 1, "mm", "brief", "block"),
+              Param("H", "Height", 15, 8, 40, 0.5, "mm", "brief", "block"),
+              Param("groove_d", "Cable groove diameter", 8, 3, 20, 0.5, "mm", "interface", "groove"),
+              Param("hole_d", "Screw hole diameter", 4.3, 2, 8, 0.1, "mm", "interface", "holes"),
+              Param("pitch", "Screw hole pitch", 28, 16, 100, 0.5, "mm", "interface", "holes"),
+              Param("edge", "Top edge chamfer", 0.8, 0.2, 2, 0.1, "mm", "form", "edges")]
+
+    @feature("Block")
+    def block(self, v, body):
+        return Box(v["L"], v["W"], v["H"], align=A)
+
+    @feature("Cable groove", role="interface")
+    def groove(self, v, body):
+        return craft.safe_cut(body, Rot(90, 0, 0) * Cylinder(v["groove_d"] / 2, v["W"] + 2))
+
+    @feature("Screw holes", role="interface")
+    def holes(self, v, body):
+        for x in (-v["pitch"] / 2, v["pitch"] / 2):
+            body = body - Pos(x, 0, -1) * Cylinder(v["hole_d"] / 2, v["H"] + 2, align=A)
+        return body
+
+    @feature("Edge break", role="finish")
+    def edges(self, v, body):
+        return craft.safe_chamfer(body, body.edges().group_by(Axis.Z)[-1], v["edge"])
+'''
+
+# holes along X, Y and Z: whichever side it lies on, one hole's ceiling overhangs
+CROSS = '''
+from build123d import Box, Cylinder, Rot
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+
+class Design(FeatureDesign):
+    title = "Cross-drilled cube"
+    params = [Param("d", "Hole", 10.0, 4, 14, 0.5, "mm", "form", "body")]
+
+    @feature("Body")
+    def body(self, v, body):
+        r = v["d"] / 2
+        return Box(24, 24, 24) - Cylinder(r, 30) - Rot(90, 0, 0) * Cylinder(r, 30) - Rot(0, 90, 0) * Cylinder(r, 30)
+'''
+
+
 CORED = '''
 from build123d import Align, Box, Cylinder, Pos, Rot
 from form.featureprog import FeatureDesign, feature
@@ -594,6 +673,34 @@ class SolidBlock(unittest.TestCase):
         items = [ln["item"] for ln in self.r["processes"]["fdm"]["lines"]]
         self.assertIn("Labour per part (no supports: take off, check)", items)
 
+    def test_cnc_setups_come_from_the_directions_that_reach_the_part(self):
+        # h2h b10: "4 setups x 30 min" for a block whose holes come from the top and whose groove from below. The
+        # count is what the planner would do (+Z, −Z), each setup is set and its tools loaded, at the shop rate
+        cnc = self.r["processes"]["cnc"]
+        n, loads = cnc["drivers"]["setups"], cnc["drivers"]["tool_loads"]
+        self.assertEqual(n["value"], 2)
+        self.assertEqual(n["evidence"], "computed (access, B-rep)")
+        self.assertIn("−Z", n["source"])
+        self.assertEqual((loads["value"], loads["evidence"]), (4, "assumed"))     # 3 in the first, 1 in the other
+        setups = next(ln for ln in cnc["lines"] if ln["item"] == "Setups")
+        self.assertAlmostEqual(setups["amount"], (2 * 20 + 4 * 5) / 60 * SHOP, 6)
+        stock = next(ln for ln in cnc["lines"] if ln["item"].startswith("Stock"))
+        self.assertIn(f"{AL:g} EUR/kg", stock["formula"])
+        # the shop rate moves across its published range in the sensitivity table, not a guessed span
+        row = next(r_ for r_ in self.r["sensitivity"]["rows"] if r_["id"] == "cnc.shop_rate_per_h")
+        self.assertEqual((row["low"], row["high"]), (70.0, 100.0))
+        self.assertIn("published range", row["range"])
+
+    def test_a_part_that_fails_moulding_tells_the_agent_to_design_the_variant(self):
+        nxt = self.r["next"]
+        self.assertIn("Design the", nxt["do"])
+        self.assertIn("variants=", nxt["do"])
+        self.assertIn("Core out the thick sections", nxt["do"])
+        self.assertIn("draft", nxt["do"])
+        self.assertEqual(costing.brief(self.r)["next"], nxt)
+        self.assertNotIn("next", self.rv)                         # the variant was designed and costed: nothing to do
+
+
     def test_the_comparison_is_a_file(self):
         f = self.r["files"]
         self.assertTrue(Path(f["csv"]).is_file() and Path(f["report"]).is_file())
@@ -607,6 +714,37 @@ class SolidBlock(unittest.TestCase):
         self.assertAlmostEqual(float(tot[0]["per_part_EUR"]), self.r["processes"]["cnc"]["totals"]["curve"][1]["per_part"], 3)
         self.assertEqual(costing.brief(self.r)["files"], f)
 
+
+class SupportsAndShopRates(unittest.TestCase):
+    """Labour per printed part from the part (h2h b10: an assumed 5 minutes of support removal was 92 % of the
+    print's cost, on a block whose only "overhang" was its 45° top chamfer)."""
+    @classmethod
+    def setUpClass(cls):
+        cls.st = Studio(config.load())
+        cls.h2h = cls.st.create_design("Cable clamp block", CLAMP_H2H, purpose="model")
+        cls.cross = cls.st.create_design("Cross-drilled cube", CROSS, purpose="model")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.st.kernel.stop()
+
+    def test_a_45_degree_chamfer_prints_without_supports(self):
+        r = costing.estimate(self.st, self.h2h, "fdm", [10], {"fdm": {"material": "PETG"}})
+        lab = next(ln for ln in r["lines"] if ln["item"].startswith("Labour per part"))
+        self.assertEqual(lab["item"], "Labour per part (no supports: take off, check)")
+        self.assertAlmostEqual(lab["amount"], 1.5 / 60 * LAB, 6)
+        self.assertLess(lab["amount"] / r["totals"]["per_part_variable"], 0.8)
+
+    def test_support_removal_goes_with_the_overhang(self):
+        r = costing.estimate(self.st, self.cross, "fdm", [10])
+        ov = r["drivers"]["overhang_mm2"]
+        self.assertEqual(ov["evidence"], "computed (tessellation)")
+        # the top half of one Ø10 hole's bore, 24 mm long, faces down steeper than 45°: about a quarter of it
+        self.assertGreater(ov["value"], 0.15 * math.pi * 10 * 24)
+        self.assertLess(ov["value"], 0.40 * math.pi * 10 * 24)
+        lab = next(ln for ln in r["lines"] if ln["item"].startswith("Labour per part"))
+        self.assertEqual(lab["item"], "Labour per part (supports under the overhang, check)")
+        self.assertAlmostEqual(lab["amount"], (1.5 + ov["value"] / 100 * 0.2) / 60 * LAB, 6)
 
 class Project(unittest.TestCase):
     @classmethod
@@ -627,7 +765,8 @@ class Project(unittest.TestCase):
         self.assertEqual(inj["drivers"]["projected_mm2"]["evidence"], "computed (B-rep)")
         self.assertAlmostEqual(inj["drivers"]["projected_mm2"]["value"], 80 * 60, delta=80 * 60 * 0.01)
         self.assertAlmostEqual(inj["drivers"]["wall_max_mm"]["value"], 2.0, 3)
-        self.assertEqual(r["processes"]["cnc"]["drivers"]["setups"]["evidence"], "computed (manufacturability, B-rep)")
+        self.assertEqual(r["processes"]["cnc"]["drivers"]["setups"]["evidence"], "computed (access, B-rep)")
+        self.assertEqual(r["processes"]["cnc"]["drivers"]["setups"]["value"], 2)     # the top, then turned over and faced
         self.assertEqual(r["processes"]["fdm"]["drivers"]["grams"]["evidence"], "estimated")      # not sliced
         self.assertEqual(r["cheapest"][-1]["process"], "injection")
         sw = r["switches"]

@@ -115,6 +115,24 @@ class Findings(unittest.TestCase):
                               "        return Cylinder")
         self.assertEqual([x for x in ids("Knob", "A 50 mm control knob", fluted, 1) if x == "grip"], [])
 
+    def test_a_fixed_part_is_never_given_a_grip(self):
+        # h2h 11_cnc: "socket head cap screw" in a mounting plate's brief read as a hand-turned cap, and the plate was
+        # told to get flutes or a knurl. Hardware and process words are not the part; a plate, a bracket or an
+        # enclosure is never held by hand, whatever its brief says.
+        smooth = KNOB.replace('title = "Knob"', 'title = "Part"')
+        brief = ("CNC-machined aluminium 6061 mounting plate, 120 x 80 x 10 mm, four M5 counterbored through holes "
+                 "(ISO 4762 socket head cap screw), a pocket, a 1 mm chamfer round the top edge")
+        self.assertNotIn("grip", ids("6061 mounting plate", brief, smooth, 1))
+        for name, text in (("Motor bracket", "a bracket with a handle the load of 20 kg, M6 cap screws"),
+                           ("Electronics enclosure", "lid pull direction +Z, held by M3 button head cap screws"),
+                           ("Cable clamp block", "clamp a cable with two M4 cap screws; the vise grip depth"),
+                           ("Fixture plate", "a knob-free plate for the vise")):
+            self.assertNotIn("grip", ids(name, text, smooth, 1), name)
+        # a part that is held is still found, by its name or (a name that says nothing) by its request
+        self.assertIn("grip", ids("Drawer pull", "", smooth, 1))
+        self.assertIn("grip", ids("Part", "a cap for a bottle that twists off", smooth, 1))
+        self.assertNotIn("grip", ids("Part", "an M6 button head cap screw boss", smooth, 1))
+
     def test_the_exemplars_are_complete(self):
         for name in ("mouse", "knurled_knob", "headphone_hook", "hinged_case", "electronics_enclosure",
                      "quick_release_clamp", "ergonomic_handle", "bottle_and_cap"):

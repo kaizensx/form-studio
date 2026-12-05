@@ -61,6 +61,13 @@ def validate(t: dict) -> dict:
             raise ValueError(f"rate {r['id']} has a value but neither a source nor assumed = true")
         if r.get("assumed") and money_unit(r["unit"]):
             raise ValueError(f"rate {r['id']} is money ({r['unit']}) and assumed: money is sourced or set by the person")
+        for end in ("low", "high"):
+            if r.get(end) is None:
+                continue
+            if not r.get("source") or r.get(f"{end}_source") not in t["sources_by_id"] or not r.get(f"{end}_quote"):
+                raise ValueError(f"rate {r['id']}: its {end} end needs a known {end}_source and a {end}_quote")
+        if r.get("low") is not None and r.get("high") is not None and not r["low"] <= r["value"] <= r["high"]:
+            raise ValueError(f"rate {r['id']}: its value is outside its published range")
     for cur, fx in (t.get("fx") or {}).items():
         if fx.get("source") not in t["sources_by_id"] or not fx.get("quote"):
             raise ValueError(f"exchange rate {cur} needs a known source and its quote")
@@ -204,7 +211,8 @@ def update_shop(cfg: dict, shop: str = "", label: str | None = None, currency: s
 
 # the rate ids the cost models read (form/costing/models.py, __init__.py), besides the table's own, and the prefixes
 # of material prices read by material key
-MODEL_IDS = ("cnc.machine_per_h", "cnc.margin_mm", "cnc.mrr_cm3_min", "cnc.tool_wear", "electricity", "fdm.life_h",
+MODEL_IDS = ("cnc.shop_rate_per_h", "cnc.shop_rate_us_per_h", "cnc.margin_mm", "cnc.mrr_cm3_min", "cnc.setup_min",
+             "cnc.tool_setup_min", "cnc.tools_first_setup", "cnc.tools_other_setup", "electricity", "fdm.life_h",
              "fdm.power_w", "fdm.printer_price", "fdm.rate_g_h", "fdm.solid_fraction", "im.appearance",
              "im.cavity_exponent", "im.mould_maker_per_h", "im.multicavity_m", "im.operator_share", "im.runner_fraction",
              "labour", "lpbf.machine_per_h", "mjf.machine_per_h", "sheet.bend_s", "sheet.brake_per_h", "sheet.cut_mm_min",
@@ -298,7 +306,12 @@ class Rates:
             if base.get("source"):
                 s = self.t["sources_by_id"][base["source"]]
                 out.update(evidence="sourced", source=source_text(s), url=s.get("url"), applies=base.get("applies"),
-                           quote=base.get("quote"), **({"source_note": s["note"]} if s.get("note") else {}))
+                           quote=base.get("quote"), **({"source_note": s["note"]} if s.get("note") else {}),
+                           **({"basis": base["basis"]} if base.get("basis") else {}))
+                if base.get("low") is not None and base.get("high") is not None:
+                    out["range"] = {end: {"value": float(base[end]), "quote": base[f"{end}_quote"],
+                                          "source": source_text(self.t["sources_by_id"][base[f"{end}_source"]])}
+                                    for end in ("low", "high")}
             else:
                 out.update(evidence="assumed", why=base.get("why", ""))
             unit_cur = money_unit(unit)
@@ -314,6 +327,8 @@ class Rates:
             else:
                 out.update(value_original=out["value"], currency_original=unit_cur, value=out["value"] * f,
                            converted=how)
+                for end in (out.get("range") or {}).values():
+                    end["value"] *= f
         if money_unit(unit):
             out["unit"] = unit.replace(money_unit(unit), self.currency, 1)
         self.used[rid] = out

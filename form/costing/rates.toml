@@ -8,6 +8,11 @@
 #             hours, fractions); a price or an hourly rate (money) is never assumed here. A money rate with no source
 #             has no value: the cost line that needs it is left out and says what to set.
 #
+#   A rate may also carry the published range around it: `low` and `high` in the same unit, each with its own source
+#   (`low_source`, `low_quote`) and `high_source`, `high_quote`), and `basis`, what the value is the price of (a whole
+#   plate from a distributor, a cut piece from a web shop). The sensitivity table moves such a rate across that range
+#   instead of the ± span of its evidence.
+#
 # Money is in the currency it was published in. It is converted only with a stated rate: the ECB reference rate
 # below, or a rate the person sets for their shop. Vendor prices change; each says when it was read.
 # The person overrides any rate per shop in Settings > Costs (or `form cost rates --set id=value`); an override is
@@ -257,6 +262,40 @@ url = "https://www.xometry.com/resources/injection-molding/injection-molding-cos
 published = "2026-07-20"
 read = "2026-12-05"
 
+[[source]]
+id = "amco-6082-plate"
+title = "Alu Platte EN AW-6082 T651, 20 x 1020 x 2020mm (product 1010500001)"
+publisher = "AMCO Metall-Service (distributor online shop, Germany)"
+url = "https://shop.amco-metals.com/aluminium/platten/walzplatten/en-aw-6082/t651/20x1020x2020mm/1010500001/"
+read = "2026-12-05"
+note = "A whole plate as a distributor stocks it: the page states its weight (115.588 kg) and carries its price in the product data (product:price:amount 1303.84, currency EUR); the page itself shows “Auf Anfrage” (on request) and does not say whether VAT is in it. EN AW-6082 is the European machining-plate grade that stands in for 6061."
+
+[[source]]
+id = "haomei-6061-2026"
+title = "6061 Aluminum Sheet Prices 2026"
+publisher = "Haomei Aluminium (mill, China)"
+url = "https://www.aluminumhm.com/media/news/6061-aluminum-sheet-prices-2026.html"
+published = "2026-10-28"
+read = "2026-12-05"
+note = "Mill price, FOB a Chinese port, by the tonne: the floor of what plate costs before a distributor's stock, cutting and freight."
+
+[[source]]
+id = "speedy-6061-half"
+title = "1/2\" 6061-T651 Aluminum Plate"
+publisher = "Speedy Metals (vendor price page, US)"
+url = "https://www.speedymetals.com/p-2411-12-6061-t651-aluminum-plate.aspx"
+read = "2026-12-05"
+note = "Cut pieces sold one at a time (12 x 12 in to 12 x 24 in): the retail ceiling of a stock price."
+
+[[source]]
+id = "quotebuddy-shop-rate"
+title = "Machine Shop Rates per Hour: 2026 Charges and Formula"
+publisher = "QuoteBuddy (Therness), quoting guide"
+url = "https://quotebuddy.therness.com/en/blog/machine-shop-hourly-rate-calculation"
+published = "2026-07-11"
+read = "2026-12-05"
+note = "A fully burdened rate per machine: depreciation, maintenance, tooling, power, floor space, the operator's loaded wage and the shop's overhead, divided by billable hours; cost before profit."
+
 # ---- exchange rates (units of the currency per 1 EUR) ------------------------------------------------------------
 
 [fx.USD]
@@ -413,11 +452,19 @@ why = "No published figure."
 
 [[rate]]
 id = "fdm.post_min"
-label = "FDM, labour per part (remove supports, check)"
+label = "FDM, labour per part (remove supports, check) when the overhang was not measured"
 value = 5
 unit = "min"
 assumed = true
-why = "No published figure; depends on the part."
+why = "No published figure; used only when the part's overhang could not be measured (a mesh design, a search candidate)."
+
+[[rate]]
+id = "fdm.support_min_cm2"
+label = "FDM, labour to remove supports, per cm² of overhang the part rests on them with"
+value = 0.2
+unit = "min/cm2"
+assumed = true
+why = "No published figure; 12 s per cm² of supported overhang, added to the check per part. The overhang is measured on the part lying on its best side."
 
 [[rate]]
 id = "fdm.check_min"
@@ -626,8 +673,40 @@ why = "No published figure."
 # ---- CNC -------------------------------------------------------------------------------------------------------
 
 [[rate]]
+id = "cnc.shop_rate_per_h"
+label = "CNC job shop, 3-axis mill with its operator, per hour, fully burdened (Europe; cost before profit)"
+value = 80
+unit = "EUR/h"
+source = "quotebuddy-shop-rate"
+applies = "2026"
+quote = "Divided by 1,650 billable hours ≈ $87 / €80 per hour"
+basis = "the guide's worked example of one 3-axis mill: machine, floor, loaded labour and overhead over 1,650 billable hours"
+low = 70
+low_source = "quotebuddy-shop-rate"
+low_quote = "a 3-axis mill or standard CNC lathe commonly lands around $75 to $110 / €70 to €100 fully burdened"
+high = 100
+high_source = "quotebuddy-shop-rate"
+high_quote = "a 3-axis mill or standard CNC lathe commonly lands around $75 to $110 / €70 to €100 fully burdened"
+
+[[rate]]
+id = "cnc.shop_rate_us_per_h"
+label = "CNC job shop, 3-axis mill with its operator, per hour, fully burdened (US; cost before profit)"
+value = 87
+unit = "USD/h"
+source = "quotebuddy-shop-rate"
+applies = "2026"
+quote = "Divided by 1,650 billable hours ≈ $87 / €80 per hour"
+basis = "the guide's worked example of one 3-axis mill, in US dollars"
+low = 75
+low_source = "quotebuddy-shop-rate"
+low_quote = "a 3-axis mill or standard CNC lathe commonly lands around $75 to $110 / €70 to €100 fully burdened"
+high = 110
+high_source = "quotebuddy-shop-rate"
+high_quote = "a 3-axis mill or standard CNC lathe commonly lands around $75 to $110 / €70 to €100 fully burdened"
+
+[[rate]]
 id = "cnc.machine_per_h"
-label = "Milling machine, per hour (without labour)"
+label = "Milling machine, per hour, the machine alone (for reference; the CNC cost uses cnc.shop_rate_per_h, which has the operator, floor and overhead in it)"
 value = 8.28
 unit = "EUR/h"
 source = "bareth-2026"
@@ -636,16 +715,23 @@ quote = "Machine Hourly Rate | EUR 25.04 | EUR 37.79 | EUR 75.68 | EUR 8.28 (the
 
 [[rate]]
 id = "cnc.stock.AL-6061"
-label = "6061-T6 aluminium stock, per kg (24.00 USD for a 1.44 lb plate)"
-value = 36.74
-unit = "USD/kg"
-source = "speedy-6061"
-applies = "2026-11-28"
-quote = "12\"x12\" Plate… 1.4400 lbs Price: $24.00"
+label = "6061 / 6082-T651 aluminium plate, per kg, a whole plate from a distributor (1,303.84 EUR for a 115.588 kg plate)"
+value = 11.28
+unit = "EUR/kg"
+source = "amco-6082-plate"
+applies = "2026-12-05"
+quote = "Gewicht: 115,588kg … product:price:amount 1303.84, priceCurrency EUR (20 x 1020 x 2020 mm, EN AW-6082 T651)"
+basis = "shop quantity: a whole 1020 x 2020 mm plate as a distributor stocks it, the blanks sawn from it (EN AW-6082, Europe's machining grade for 6061)"
+low = 3.79
+low_source = "haomei-6061-2026"
+low_quote = "stress-relieved 6061-T651 mold-grade aluminum plates price is between $4,150 and $4,500 per ton (4.15 USD/kg = 3.79 EUR/kg at the ECB's 1.0957): a mill's tonnage price, FOB China"
+high = 34.83
+high_source = "speedy-6061-half"
+high_quote = "12\"x12\" Plate … 7.0560 lbs … $122.16 (38.17 USD/kg = 34.83 EUR/kg at the ECB's 1.0957): one cut piece, retail"
 
 [[rate]]
 id = "cnc.stock.AL-7075"
-label = "7075-T651 aluminium stock, per kg (157.56 USD for a 7.272 lb plate)"
+label = "7075-T651 aluminium stock, per kg (157.56 USD for a 7.272 lb plate: one cut piece, retail; a whole plate costs less)"
 value = 47.767
 unit = "USD/kg"
 source = "speedy-stock"
@@ -654,7 +740,7 @@ quote = "1/2\" 7075-T651 Aluminum Plate: 12\"x12\" Plate … 7.2720 lbs … $157
 
 [[rate]]
 id = "cnc.stock.STEEL"
-label = "Mild steel (A-36) stock, per kg (59.90 USD for a 20.4192 lb plate)"
+label = "Mild steel (A-36) stock, per kg (59.90 USD for a 20.4192 lb plate: one cut piece, retail; a whole plate costs less)"
 value = 6.467
 unit = "USD/kg"
 source = "speedy-stock"
@@ -663,7 +749,7 @@ quote = "1/2\" A-36 Hot Rolled Steel Plate: 12\"x12\" Plate … 20.4192 lbs … 
 
 [[rate]]
 id = "cnc.stock.STAINLESS"
-label = "Stainless 304 stock, per kg (206.47 USD for a 21.6576 lb plate)"
+label = "Stainless 304 stock, per kg (206.47 USD for a 21.6576 lb plate: one cut piece, retail; a whole plate costs less)"
 value = 21.017
 unit = "USD/kg"
 source = "speedy-stock"
@@ -672,7 +758,7 @@ quote = "1/2\" 304 Stainless Steel, Hot Rolled, Annealed & Pickled: 12\"x12\" Pl
 
 [[rate]]
 id = "cnc.stock.BRASS"
-label = "Brass (CA 260) stock, per kg (880.13 USD for a 22.0032 lb plate)"
+label = "Brass (CA 260) stock, per kg (880.13 USD for a 22.0032 lb plate: one cut piece, retail; a whole plate costs less)"
 value = 88.185
 unit = "USD/kg"
 source = "speedy-stock"
@@ -696,11 +782,35 @@ why = "No PEEK price page could be read on 2026-12-05 (the vendor pages refused 
 
 [[rate]]
 id = "cnc.setup_min"
-label = "CNC, labour per setup (fixture, zero, first-part check)"
-value = 30
+label = "CNC, time per setup before its tools (set the vise and stop, find the zero, check the first part)"
+value = 20
 unit = "min"
 assumed = true
-why = "No published figure."
+why = "No published figure; each setup is charged at the shop rate (the machine stands while it is set)."
+
+[[rate]]
+id = "cnc.tool_setup_min"
+label = "CNC, time to load and measure one tool the job has not used yet"
+value = 5
+unit = "min"
+assumed = true
+why = "No published figure; a tool used again in a later setup is loaded once."
+
+[[rate]]
+id = "cnc.tools_first_setup"
+label = "CNC, tools in the first setup when there is no CAM plan"
+value = 3
+unit = "tools"
+assumed = true
+why = "Used only without a current CAM plan (whose tools are counted): face or rough, finish or drill, an edge break."
+
+[[rate]]
+id = "cnc.tools_other_setup"
+label = "CNC, new tools in each later setup when there is no CAM plan"
+value = 1
+unit = "tools"
+assumed = true
+why = "Used only without a current CAM plan: a turned-over setup mostly reuses the first setup's tools."
 
 [[rate]]
 id = "cnc.program_min"
@@ -708,15 +818,15 @@ label = "CNC, programming time per design (once)"
 value = 60
 unit = "min"
 assumed = true
-why = "No published figure. Form Studio's own CAM plan shortens it."
+why = "No published figure. Form Studio's own CAM plan shortens it. Charged at the labour rate (at a desk, not the machine)."
 
 [[rate]]
 id = "cnc.margin_mm"
-label = "CNC, stock margin on each side of the part"
+label = "CNC, stock margin on each side of the part (the sawn blank; the CAM plan's default blank too)"
 value = 3
 unit = "mm"
 assumed = true
-why = "No published figure."
+why = "No published figure; a saw cut's tolerance and a skin to machine off. The CAM planner uses the same margin, so the cost's stock and the plan's blank agree."
 
 [[rate]]
 id = "cnc.mrr_cm3_min"
@@ -752,7 +862,7 @@ why = "No published figure; a vise and a stop, one part at a time."
 
 [[rate]]
 id = "cnc.tool_wear"
-label = "CNC, tool wear as a share of machine and operator time"
+label = "CNC, tool wear as a share of machine and operator time (for reference: a fully burdened shop rate has the tooling in it)"
 value = 0.1
 unit = "fraction"
 assumed = true

@@ -106,7 +106,7 @@ class Job:
             Rp = fp.shape[0] // 2
             y, x = np.mgrid[-Rp:Rp + 1, -Rp:Rp + 1]
             prof = tool.profile(np.minimum(np.hypot(x, y) * self.c, tool.r))
-            if tool.kind == "flat":
+            if tool.kind in ("flat", "face"):
                 F = ndimage.maximum_filter(base, footprint=fp, mode="nearest")
             else:
                 F = ndimage.grey_dilation(base, footprint=fp, structure=np.where(fp, -prof, 0.0), mode="nearest")
@@ -1099,7 +1099,7 @@ def waterline(job: Job, tool, prm: dict, fs: dict) -> dict:
 
 OPS = {"face": face, "adaptive": adaptive, "finish": finish, "contour": contour, "drill": drill, "bore": bore,
        "chamfer": chamfer, "raster": raster, "waterline": waterline}
-KINDS = {"face": ("flat", "bull"), "adaptive": ("flat", "bull"), "finish": ("flat", "bull"), "contour": ("flat", "bull"),
+KINDS = {"face": ("face", "flat", "bull"), "adaptive": ("flat", "bull"), "finish": ("flat", "bull"), "contour": ("flat", "bull"),
          "drill": ("drill",), "bore": ("flat", "bull"), "chamfer": ("chamfer",), "raster": ("ball", "bull"),
          "waterline": ("ball", "bull", "flat")}
 LABELS = {"face": "Facing", "adaptive": "Adaptive clearing", "finish": "Finish floors and walls", "contour": "Contour with tabs",

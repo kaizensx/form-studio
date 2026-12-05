@@ -10,8 +10,11 @@ purchased parts, each built from its drivers, with quantity curves and the cross
 Drivers come from what Form Studio already knows about the design, each with its evidence:
   * the B-rep (volume, area, bounding box, faces): computed;
   * the slicer's grams and hours for FDM, when there is a current slice: simulated (else estimated from the volume);
-  * manufacturability (form/dfm): projected area, walls, side actions for moulding; setups for CNC: computed;
-  * CAM (form/cam): the simulated cycle time when the program is current (else estimated from removed volume);
+  * manufacturability (form/dfm): projected area, walls, side actions for moulding: computed;
+  * CAM (form/cam): the simulated cycle time when the program is current (else estimated from removed volume); the
+    setups and the tools each one loads from the current CAM plan, else the setups from the directions that reach
+    every feature (form/cam/access.py) and the blank turned over to face its underside, as the planner would;
+  * the part's overhang lying on its best side (FDM support removal), computed on its tessellation;
   * the sheet unfold (form/sheet): flat area, thickness, cut length, contours, bends: computed;
   * the parts list (form/bom.py) for purchased parts, priced only where the person gave a price.
 Rates come from form/costing/rates.toml (sourced, cited and dated, or assumed process parameters) and the person's
@@ -221,9 +224,11 @@ def _measure(measures: dict, key: str, agg=max):
     return (agg(vals) if vals else None), m.get("state")
 
 
-def _support_free(D: Design) -> tuple[bool, str] | None:
+def _support_free(D: Design) -> tuple[bool, str, float] | None:
     """Whether the part prints without supports lying on one of its six sides: no face pointing down steeper than
-    45° except those on the bed. (True, which side) or (False, the least overhang); None when not measured."""
+    45° except those on the bed. (True, which side, overhang) or (False, the least overhang, its area in mm²); None
+    when not measured. A face at 45° itself (a chamfer) prints: the limit has a degree of room for the
+    tessellation (h2h b10: a 0.8 mm top chamfer counted as 17 mm² of overhang)."""
     try:
         from ..cam import project as camp
         tri, _h, _gk = camp.target(D.st, D.p)
@@ -242,14 +247,15 @@ def _support_free(D: Design) -> tuple[bool, str] | None:
         down = np.asarray(dn, float)
         h = c @ down
         on_bed = (n @ down > 1 - 1e-6) & (h > h.max() - 1e-3)
-        over = (n @ down > math.cos(math.radians(45))) & ~on_bed
+        over = (n @ down > math.cos(math.radians(44))) & ~on_bed
         area = float(a[over].sum())
         if best is None or area < best[0]:
             best = (area, name)
     free = best[0] <= max(5.0, 0.002 * float(a.sum()))
     return free, (f"prints without supports lying on {best[1]} (no face steeper than 45° overhangs; computed on the "
                   "tessellation), so labour per part is a check, not support removal" if free else
-                  f"needs supports in every orientation (at least {best[0]:.0f} mm² overhangs, lying on {best[1]})")
+                  f"needs supports in every orientation: at least {best[0]:.0f} mm² overhangs, lying on {best[1]}; "
+                  "removing them is charged by that area (fdm.support_min_cm2)"), best[0]
 
 
 def _dfm_verdict(D: Design, d: dict, name: str, res: dict) -> None:
@@ -321,6 +327,76 @@ def moulding_redesign(D: Design, d: dict, res: dict) -> dict | None:
                      "on the same curve as this part's processes, with its own crossovers.")}
 
 
+def cnc_setups(D: Design, R) -> tuple[dict, dict]:
+    """How many setups the part takes on a 3-axis machine and how many tools they load, as drivers: from the current
+    CAM plan when there is one (its setups, and each tool counted once, in the setup that first uses it), else what
+    the planner would do: the axis directions that reach every feature (+Z first, then what the access analysis
+    proposes) and, on a machining centre with an oversize blank, the part turned over to face its underside; the
+    tools then are the assumed cnc.tools_first_setup and cnc.tools_other_setup. Never a fixed guess of the count."""
+    from .. import cam
+    from ..cam import access, project as camp
+    if not D.candidate:
+        try:
+            c = D.p.get("cam") or {}
+            stt = cam.status(D.st, D.p)
+            pl = camp._read(camp._dir(D.st, D.p) / f"plan-{c['plan_key']}.json") \
+                if stt.get("state") in ("planned", "posted", "current") and not stt.get("plan_stale") else None
+        except Exception:                        # noqa: BLE001 - no plan, or one that cannot be read: the access route
+            pl = None
+        if pl and pl.get("setups"):
+            seen, loads = set(), []
+            for s_ in pl["setups"]:
+                used = {o_["T"] for o_ in s_["ops"] if not o_.get("skipped")}
+                loads.append(len(used - seen))
+                seen |= used
+            src = (f"the current CAM plan of r{pl.get('rev')}: {len(pl['setups'])} setups ("
+                   + ", ".join(s_["name"] for s_ in pl["setups"]) + f"); tools loaded {' + '.join(map(str, loads))}")
+            return (drv("setups", len(pl["setups"]), "setups", "computed (CAM plan)", src, "Setups"),
+                    drv("tool_loads", sum(loads), "tools", "computed (CAM plan)", src, "Tools loaded"))
+    try:
+        tri, holes, _gk = camp.target(D.st, D.p)
+        ups, _why = camp._top_setups(tri, holes)
+        if ups is None:
+            ups = [[0, 0, 1]] + [list(access.AXES[a]) for a in access.analyse(tri, [[0, 0, 1]], holes)["proposed_setups"]]
+        names = [cam._setup_name(u) for u in ups]
+        why = "the directions that reach every feature: " + ", ".join(names)
+        mach = cam.motion.machine(None)
+        wh, _w = cam.workholding({"stock": {"margin_xy": models.v(R.get("cnc.margin_mm"))}}, mach, tri)
+        if wh == "flip" and not any(np.allclose(u, [0, 0, -1]) for u in ups):
+            names.append("−Z")
+            why += "; −Z: turned over to face the underside of the oversize blank"
+        n = len(names)
+        ev = "computed (access, B-rep)" + (f", measured on r{D.rev}" if D.candidate else "")
+    except Exception as e:                       # noqa: BLE001 - a mesh design, a kernel failure: one setup, said
+        n, ev, why = 1, "assumed", f"the setups could not be counted ({getattr(e, 'msg', e)})"
+        D.notes.append(f"CNC: {why}; one is assumed.")
+    t1, tn = R.get("cnc.tools_first_setup"), R.get("cnc.tools_other_setup")
+    loads = models.v(t1) + (n - 1) * models.v(tn)
+    D.notes.append(f"CNC: {n} setup{'s' if n != 1 else ''} ({why}); no current CAM plan, so the tools each loads are "
+                   f"assumed ({models.v(t1):g} in the first, {models.v(tn):g} in each other); cam_plan counts them.")
+    return (drv("setups", n, "setups", ev, why, "Setups"),
+            drv("tool_loads", loads, "tools", "assumed",
+                f"{models.v(t1):g} + {n - 1} × {models.v(tn):g} (cnc.tools_first_setup, cnc.tools_other_setup)", "Tools loaded"))
+
+
+def next_step(p: dict, rd: dict) -> dict:
+    """What the agent does next when a process's cost is for a part that fails that process's checks: design the
+    changed part itself (from the part's own rows: core, draft, undercuts) and cost it on the same curve, instead of
+    only offering to. Nothing is built here: no template stands in for the agent's design."""
+    pid = p["id"]
+    import re
+    what = "; ".join(re.split(r":|\. ", c["change"])[0] for c in rd.get("changes") or [])[:300]
+    return {"do": (f"Design the {LABELS.get(rd.get('process'), rd.get('process'))} variant yourself and cost it "
+                   f"before you reply: {what}. Keep the interfaces (holes, grooves, mating faces), build it as its own "
+                   f"design (create_design with relation \"alternative\"), check it (manufacturability, process "
+                   f"{rd.get('process')}), then cost_compare(project=\"{pid}\", variants=[\"<its id>\"]) puts it on this "
+                   "curve with its own crossovers."),
+            "why": ("The cost of a part that fails moulding is the cost of a part nobody would mould: its cycle and "
+                    "mould are the solid's. The cored, drafted part you design is what the comparison is about."),
+            "how": "redesign.changes lists each change with the numbers it rests on; the variant is costed from its own "
+                   "geometry, never estimated by hand."}
+
+
 def drivers(D: Design, process: str, R) -> dict:
     """The drivers of one process, each with its evidence (see models.py)."""
     if D.candidate and process not in CANDIDATE_PROCESSES:
@@ -375,6 +451,9 @@ def drivers(D: Design, process: str, R) -> dict:
             sup = _support_free(D)
             if sup is not None:
                 d["supports"] = not sup[0]
+                if not sup[0]:
+                    d["overhang_mm2"] = drv("overhang_mm2", sup[2], "mm²", "computed (tessellation)",
+                                            sup[1], "Overhang on supports")
                 D.notes.append(f"FDM: {sup[1]}")
         try:
             from .. import cost as legacy
@@ -421,20 +500,12 @@ def drivers(D: Design, process: str, R) -> dict:
             cyc = None
         opts = {"tool_d": float(o.get("tool_d", 6)), "material": "metal" if k in METALS else "plastic", **{
             k: v for k, v in o.items() if k in ("axes", "tool_d", "material")}}
-        n = None
         try:
-            res, meas = D.dfm("cnc", opts)
-            n, state = _measure(meas, "setups")
-            if n is not None:
-                d["setups"] = drv("setups", n, "setups", "computed (manufacturability, B-rep)",
-                                  f"the fewest setups for a {opts['tool_d']:g} mm cutter"
-                                  + (f", measured on r{D.rev} (a candidate's sizes are taken not to change it)"
-                                     if D.candidate else ""), "Setups")
+            res, _meas = D.dfm("cnc", opts)
             _dfm_verdict(D, d, "CNC", res)
         except Exception as e:                   # noqa: BLE001
-            D.notes.append(f"CNC: setups not measured ({getattr(e, 'msg', e)}); one is assumed.")
-        if n is None:
-            d["setups"] = drv("setups", 1, "setups", "assumed", "manufacturability did not count setups", "Setups")
+            D.notes.append(f"CNC: manufacturability not checked ({getattr(e, 'msg', e)}).")
+        d["setups"], d["tool_loads"] = cnc_setups(D, R)
         if cyc is None:
             # roughing (the removed volume), finishing (the part's surface) and each setup's tool changes and
             # approaches: a small part's time is mostly finishing and overhead, not stock removal
@@ -718,6 +789,10 @@ def compare(st, p: dict, processes=None, quantities=None, options: dict | None =
         out["sensitivity"] = sens
     if redesign:
         out["redesign"] = redesign[0] if len(redesign) == 1 else redesign
+        costed = {r.get("process") for r in rows.values() if r.get("variant")}
+        todo = [x for x in redesign if "@" not in x["process"] and x["process"] not in costed]
+        if todo and not candidate:
+            out["next"] = next_step(p, todo[0])
     if extras and not candidate:
         try:
             out["files"] = write_report(st, p, out)
@@ -771,6 +846,12 @@ def sensitivity(rows: dict, R, qs: list) -> dict:
             sp = _span(ev)
             if val is None or not isinstance(val, (int, float)) or val <= 0 or sp is None or rid.startswith("im.market."):
                 continue
+            rg = x.get("range") if ev == "sourced" else None
+            if rg:
+                # the published range around a sourced rate: its low and high ends, not a span
+                lo_, hi_ = rg["low"]["value"], rg["high"]["value"]
+                sp = (None, f"the published range, {lo_:.4g} to {hi_:.4g} {x.get('unit', '')} (low: "
+                            f"{rg['low']['quote']}; high: {rg['high']['quote']})", lo_, hi_)
             trials.append(("rate", rid, x.get("label") or rid, ev, val, x.get("unit", ""), sp))
         for k, x in d.items():
             if not (isinstance(x, dict) and "evidence" in x and isinstance(x.get("value"), (int, float))) or x["value"] <= 0:
@@ -779,9 +860,12 @@ def sensitivity(rows: dict, R, qs: list) -> dict:
             if sp is None or str(x.get("evidence")).startswith(("sourced", "specified")) and k not in ("price_per_kg",):
                 continue
             trials.append(("driver", k, x.get("label") or k, x.get("evidence"), x["value"], x.get("unit", ""), sp))
-        for kind, rid, label, ev, val, unit, (span, why) in trials:
+        for kind, rid, label, ev, val, unit, spec in trials:
+            span, why = spec[0], spec[1]
+            ends = {"low": spec[2], "high": spec[3]} if span is None else {"low": val * (1 - span), "high": val * (1 + span)}
             per, sw = {}, {}
-            for side, f in (("low", 1 - span), ("high", 1 + span)):
+            for side in ("low", "high"):
+                f = ends[side] / val
                 if kind == "rate":
                     R2 = _copy.copy(R)
                     R2.call = {**R.call, rid: val * f}
@@ -795,7 +879,7 @@ def sensitivity(rows: dict, R, qs: list) -> dict:
                 sw[side] = _moved(models.envelope({**base_tot, key: t2} if t2["complete"] else base_tot), base_env, rows)
             if per["low"] is None or per["high"] is None:
                 continue
-            out.append(_sens_row(key, r, kind, rid, label, ev, val, val * (1 - span), val * (1 + span), unit, why,
+            out.append(_sens_row(key, r, kind, rid, label, ev, val, ends["low"], ends["high"], unit, why,
                                  base, per, sw, base_sw))
         rng = r.get("mould_range") or {}
         if (r.get("mould") or {}).get("basis") == "model" and rng.get("low") is not None:
@@ -1063,7 +1147,7 @@ def brief(res: dict) -> dict:
                                                            "low_per_part", "high_per_part", "max_change_pct",
                                                            "switches_low", "switches_high") if x.get(k) not in (None, "")}
                                         for x in s["rows"][:8]]}}
-    extra = {k: res[k] for k in ("files", "redesign") if res.get(k)}
+    extra = {k: res[k] for k in ("files", "redesign", "next") if res.get(k)}
     if "processes" in res:
         return {**{k: res[k] for k in ("project", "rev", "shop", "currency", "quantities", "switches", "crossovers",
                                        "cheapest", "notes", "note")}, **extra, **sens(res.get("sensitivity")),

@@ -38,11 +38,11 @@ assumed input. Cost per part at quantity *q* is `fixed / q + per part`.
 
 | Process | Per part | Fixed | Drivers |
 |---|---|---|---|
-| FDM | filament (g × price/kg) + printer write-off (h × price / life) + electricity (W × h × price/kWh) + labour (support removal, or a check when no face overhangs past 45° on the best of its six sides) | job setup | the slicer's grams and hours when sliced (simulated); otherwise volume × an assumed solid fraction and an assumed deposition rate |
+| FDM | filament (g × price/kg) + printer write-off (h × price / life) + electricity (W × h × price/kWh) + labour (a check per part, plus support removal at an assumed 0.2 min per cm² of the overhang measured on the best of its six sides; a 45° face prints without supports; 5 minutes only when the overhang cannot be measured) | job setup | the slicer's grams and hours when sliced (simulated); otherwise volume × an assumed solid fraction and an assumed deposition rate |
 | SLA | resin (volume × support factor × price/L) + printer write-off + labour (wash, cure, supports) | job setup | B-rep volume |
 | SLS, MJF | powder (mass × consumption factor × price/kg) + machine time + labour (depowder) | job setup | B-rep volume; the density of the design's polyamide, or PA's as a labelled stand-in |
 | LPBF | powder + machine time (volume / build rate × rate) + labour | job setup | B-rep volume; the design's metal, or 316L |
-| CNC | stock (bounding box + margin × density × price/kg) + cycle time × (machine + operator) + tool wear + loading (setups × minutes per part × (machine + operator)) | setups × setup time; programming | the current CAM simulation's cycle time (simulated), or roughing (removed volume / an assumed removal rate) + finishing (the part's surface / an assumed finishing rate) + an assumed overhead per setup; the fewest setups from manufacturability |
+| CNC | stock (bounding box + margin × density × price/kg) + cycle time × shop rate + loading (setups × minutes per part × shop rate). The shop rate is a job shop's fully burdened rate for a 3-axis mill with its operator (machine, tooling, floor, labour, overhead), so tool wear is in it | setups × (time per setup + its new tools × time per tool) × shop rate; programming × labour | the current CAM simulation's cycle time (simulated), or roughing (removed volume / an assumed removal rate) + finishing (the part's surface / an assumed finishing rate) + an assumed overhead per setup; the setups and the tools each loads from the current CAM plan, else the directions that reach every feature (+Z, then what the access analysis proposes) and the oversize blank turned over to face its underside, with an assumed 3 tools in the first setup and 1 in each other |
 | Injection moulding | machine (cycle × rate / cavities) + resin | mould base + cavities and cores | projected area, thickest section (the wall rays, or the largest ball inside when the part is thicker than they look) and side actions from manufacturability; depth along the pull. A part that fails its own moulding check is priced as drawn, and the result says so |
 | Sheet metal | sheet (flat area × t × nesting × density × price/kg) + laser (cut length / speed + pierces) + bends × time × (brake + operator) | batch setup | the unfold, proved by folding back: flat area, thickness, cut length, contours, bends |
 | Purchased | quantity × your price | | the parts list, at prices you gave |
@@ -117,9 +117,10 @@ The table is `form/costing/rates.toml`. Its sources were read on 2026-11-28 or 2
 | LPBF machine | 25.04 EUR/h without labour | Bareth et al., Applied Sciences 2026 |
 | LPBF build rate | 6.3 cm³/h | NIST SP 1176 (2014), base model |
 | 316L powder | 13.56 EUR/kg | Qualloy price page |
-| Milling machine | 8.28 EUR/h without labour | Bareth et al. 2026 |
-| 6061 aluminium stock | 36.74 USD/kg (24.00 USD for a 1.44 lb plate) | Speedy Metals price page |
-| Stock per kg: 7075 47.77; A-36 steel 6.47; 304 stainless 21.02; CA 260 brass 88.19; acetal (POM) 49.75 USD | Speedy Metals, 1/2 in plate and 2 in rod pages, 5 Dec 2026 (price / listed weight) |
+| CNC shop rate, 3-axis mill with operator, fully burdened (cost before profit) | 80 EUR/h (published range 70 to 100); a US shop 87 USD/h (75 to 110) | QuoteBuddy, Machine Shop Rates per Hour, 11 Jul 2026: the worked example and its 2026 range |
+| 6061 / 6082-T651 aluminium plate | 11.28 EUR/kg, a whole 1020 × 2020 × 20 mm plate (1,303.84 EUR / 115.588 kg); range 3.79 (mill tonnage price, FOB China) to 34.83 EUR/kg (one 12 × 12 in cut piece, retail) | AMCO online shop product data, 5 Dec 2026; Haomei, 28 Oct 2026; Speedy Metals, 5 Dec 2026 |
+| Stock per kg: 7075 47.77; A-36 steel 6.47; 304 stainless 21.02; CA 260 brass 88.19; acetal (POM) 49.75 USD | Speedy Metals, 1/2 in plate and 2 in rod pages, 5 Dec 2026 (price / listed weight: one cut piece, retail; a whole plate costs less) |
+| Milling machine alone (for reference, not used) | 8.28 EUR/h without labour | Bareth et al. 2026 |
 | ABS, PP, HDPE, GPPS, HIPS granulate | 1.99, 1.321, 1.312, 1.717, 1.871 EUR/kg | PlasticPortal.eu, week 42/2026 |
 | PC, POM, PA6 granulate | 3.57, 2.31, 3.03 EUR/kg | PlasticPortal.eu monthly averages, November 2026 |
 | Mould price change | × 1.642 (Oct 2026 / Dec 2003) | US PPI, industrial mould manufacturing (FRED) |
@@ -132,9 +133,9 @@ The table is `form/costing/rates.toml`. Its sources were read on 2026-11-28 or 2
 | USD per EUR | 1.0957 (27 Nov 2026) | ECB reference rate |
 
 **No published rate was found** for an MJF machine hour, a press-brake hour, PEEK stock or PA66 granulate. Until you set them, those lines are
-left out of the totals and say so. A CNC shop rate survey, a laser cost per metre and a cost per bend were not found
-either. CNC uses the machine-only rate plus the labour rate. Sheet metal uses cutting time and bending time with
-assumed speeds.
+left out of the totals and say so. A laser cost per metre and a cost per bend were not found either. CNC uses a
+job shop's fully burdened rate for a 3-axis mill with its operator, and the sensitivity table moves it across its
+published range. Sheet metal uses cutting time and bending time with assumed speeds.
 
 Vendor prices change and some are sale or list prices. Each rate says which. Run `form cost rates` to see every rate
 with its quote.

@@ -2681,15 +2681,19 @@ def build() -> MCPServer:
         no tabs, nothing below the blank); "one" (or "tabs", and a router or a part with no straight side to hold) is
         a single setup with the outline cut through on tabs. Every setup says what holds it, where, and how deep the
         cuts go below the blank (workholding.text). tools: short names ("6mm-flat", "3mm-ball", "6mm-bull-r1", "5mm-drill",
-        "6mm-chamfer-90") or {kind: flat|ball|bull|drill|chamfer, d, flutes, flute_l, length, holder_d, holder_l,
-        corner_r, angle, material: carbide|hss}; a tool whose flute length or stick-out was not given is "assumed".
+        "6mm-chamfer-90", "50mm-face") or {kind: flat|ball|bull|drill|chamfer|face, d, flutes (inserts for a face
+        mill), flute_l, length, holder_d, holder_l, corner_r, angle, material: carbide|hss}; a tool whose flute length
+        or stick-out was not given is "assumed". A wide blank is faced with a face mill: yours, else one from the
+        library (said in the notes, assumed until you give yours; face_mill: "off" faces with the end mill).
         material: a row of the speeds table (aluminum, brass, steel, stainless, acrylic, polycarbonate, ...); end
         mills are chip load x flutes x RPM, drills feed per revolution x RPM, chamfer mills at their effective
         diameter, each from a cited table and each number marked sourced/computed, specified or assumed.
         options: {machine: {name: haas-vf2 (published limits), kind: vmc|router, rapid, accel, junction_deviation,
         max_feed, max_rpm, tool_change_s, travel: [x, y, z]} (none given: a VF-2's limits, assumed and said in
         machine_assumed), workholding: auto|flip|one|tabs, stock: {margin_xy, margin_top, margin_bottom} or {size:
-        [x, y, z]}, setups: "auto" (from the manufacturability check's
+        [x, y, z]} (not given: a sawn blank larger than the part by the stock table's margin a side, so the outline
+        is machined; {margin_xy: 0} only for a blank already cut to the part's size), setups: "auto" (from the
+        manufacturability check's
         access analysis) or ["+Z", "-Z", ...], origin: corner|center, zero: top|bottom, ops: [{op: face|adaptive|
         finish|contour|drill|bore|chamfer|raster|waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge},
         ...}], feeds: {tool_id or operation: {rpm, feed, plunge}} (the person's own numbers: specified), tolerance,
@@ -4668,8 +4672,10 @@ def build() -> MCPServer:
         With `process` (fdm, sla, sls, mjf, lpbf, cnc, injection, sheet_metal, purchased): the cost of that process
         built from its drivers, as fixed lines (tooling, setups, programming) and per-part lines, each with its
         formula and the evidence of every input, and the cost per part at each of `quantities` (default 1, 10, 100,
-        1000, 10000). FDM uses the slicer's grams and hours when sliced; CNC the current CAM simulation's cycle time
-        and the setups manufacturability counts; moulding follows Boothroyd-Dewhurst-Knight (clamp from projected
+        1000, 10000). FDM uses the slicer's grams and hours when sliced, and its labour is the check plus support
+        removal by the overhang measured on its best side; CNC the current CAM simulation's cycle time, the setups and
+        tools of the current CAM plan (else the directions that reach every feature), a job shop's fully burdened
+        rate and a whole plate's stock price; moulding follows Boothroyd-Dewhurst-Knight (clamp from projected
         area, cycle = fill + cooling h²/(π²α)·ln(4/π·(Ti−Tm)/(Tx−Tm)) + resetting, mould base and cavity points in
         the book's dollars × the US producer price index for industrial moulds since then; `mould_range` gives the
         low/typical/high tool price moulding services publish for the part's class, converted with a dated rate);
@@ -4723,7 +4729,11 @@ def build() -> MCPServer:
         When the part fails moulding checks, `redesign` says what to change (core thick sections to an even wall,
         draft, undercuts) and how to cost the changed part: build it as its own design (you design it), then
         `variants`: ["<design id>"] (or [{"project": id, "processes": [...]}]) costs it on the same curve, keyed
-        "<process>@<id>", with its crossovers against this part's processes."""
+        "<process>@<id>", with its crossovers against this part's processes. While no variant is costed, `next.do`
+        says to design that variant yourself and cost it before you reply. CNC is costed at a job shop's fully
+        burdened rate (machine and operator) with its published range, stock at a whole plate's price per kg, and the
+        setups and tools from the current CAM plan (else from the directions that reach the part); FDM labour is the
+        check plus support removal by the measured overhang."""
         st = studio()
         def go():
             from . import costing

@@ -34,8 +34,15 @@ program. The Bench entry is **CNC, 3-axis**.
 | `raster` | 3D finishing in parallel passes; the stepover comes from the scallop height asked for |
 | `waterline` | 3D finishing at constant heights, for steep faces |
 
+The blank, unless you state it, is a sawn piece larger than the part by the stock table's margin on each side
+(`cnc.margin_mm`, 3 mm, the same margin the cost of the stock uses), so the outline is machined and the plate is
+never left with sawn sides. `stock: {"margin_xy": 0}` (or a `size` equal to the part's) plans a blank already cut to
+the part's size, and only then.
+
 Without `ops`, the plan takes what the part's shape calls for with the tools given: facing when the stock stands
-above the part, drilling for holes with a drill of their size, boring for holes a cutter fits, adaptive clearing,
+above the part (with a face mill on a blank 30 mm or more across: yours, else the library's Ø40 to Ø80 mm face mill
+no wider than 1.5 × the blank, said in the notes and assumed until you give yours; `face_mill: "off"` faces with
+the end mill), drilling for holes with a drill of their size, boring for holes a cutter fits, adaptive clearing,
 finishing with every flat tool (largest first), parallel finishing with a ball when the part has sloped or curved
 faces (and waterline where they are steeper than 56°), the chamfer when the design has chamfers a chamfer mill
 given fits or `chamfer` gives a width, the outline when the stock is larger than the part (into the skin with no
@@ -46,9 +53,11 @@ and shows up as leftover in the simulation: a hole with no drill of its size, a 
 
 ### Tools
 
-Flat, ball, bull-nose, drill and chamfer, each a solid of revolution: cutting diameter, flutes, flute length,
+Flat, ball, bull-nose, drill, chamfer and face mill (a flat of the cutter's diameter carrying `flutes` inserts; its
+speed and feed per insert from Haas Tooling's shell-mill sheet by material, the low end of each range), each a
+solid of revolution: cutting diameter, flutes, flute length,
 stick-out below the holder, and the holder's diameter and length. A short name (`6mm-flat`, `3mm-ball`,
-`6mm-bull-r1`, `5mm-drill`, `6mm-chamfer-90`) is enough to plan with, but a tool whose flute length or stick-out
+`6mm-bull-r1`, `5mm-drill`, `6mm-chamfer-90`, `50mm-face`) is enough to plan with, but a tool whose flute length or stick-out
 nobody gave is **assumed**, and so is every tool of the built-in starting set. Give
 `{kind, d, flutes, flute_l, length, holder_d, holder_l}` for a tool you own.
 
@@ -82,7 +91,10 @@ the blank (`workholding.text`, on the setup sheet as "Holding").
 - **one** (or **tabs**). One setup, the outline cut through on tabs, the part clamped onto a sacrificial plate
   (a spoilboard on a router) when the cuts leave no side for a vise, with how deep the cuts go into it.
 
-The rules of thumb (3 mm of grip, 1 mm under the deepest cut over a jaw, 1 mm faced) are stated in the plan.
+The rules of thumb (3 mm of grip, 1 mm under the deepest cut over a jaw, 3 mm under a chamfer cut along a gripped
+edge, 1 mm faced) are stated in the plan. A chamfer along the gripped sides is named in the holding text with its
+height over the jaw tops; when it leaves no 3 mm of side to grip, the setup is clamped onto a plate instead and the
+text says a thicker or oversize blank gives the jaws room.
 
 ## Speeds and feeds
 

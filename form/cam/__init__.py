@@ -10,6 +10,11 @@ stock, the work zero, and the operations in order: facing, drilling and helical 
 finishing of floors and walls, 3D finishing (parallel and waterline), chamfering and the outline with tabs. Each
 operation names its tool and its speed and feed with where each number came from (form/cam/feeds.py).
 
+The blank. Unless the person states it, the blank is a sawn piece larger than the part by the stock table's margin a
+side (cnc.margin_mm in form/costing/rates.toml), and the outline is machined: a plate is never left with sawn sides.
+A blank already cut to the part's size is planned only when asked (stock={"margin_xy": 0} or a size equal to the
+part's). Wide faces are faced with a face mill (the tools given, else one from the library, said and `assumed`).
+
 What the simulation is. The posted file is parsed back as its controller would read it (form/cam/posts.py), its
 motion is run on a height-field stock with the tool's real shape (form/cam/sim.py), and the result is measured
 against the design's solid: gouge (exact distance of the part's surface into the cutter), leftover (volume and
@@ -36,7 +41,8 @@ import numpy as np
 
 from . import feeds, motion, posts as post_mod, tools as tools_mod
 
-VERSION = 3              # 3: workholding (the part turned over and faced, no tabs), drill and chamfer feeds sourced
+VERSION = 4              # 3: workholding (the part turned over and faced, no tabs), drill and chamfer feeds sourced;
+                         # 4: an oversize blank by default (the outline machined), face mills, edge-break jaw clearance
 VIEW_FORMAT = "form-cam-view/1"
 LABEL = post_mod.LABEL
 PROVEN = "proven on a machine: a physical result is recorded"
@@ -111,7 +117,7 @@ def _setup_name(up) -> str:
 
 OPTION_KEYS = ("tools", "material", "origin", "zero", "cell", "sim_cell", "tolerance", "leftover_tolerance",
                "clearance", "through", "scallop", "chamfer", "machine", "stock", "setups", "ops", "feeds", "cutout",
-               "tabs", "coolant", "workholding")
+               "tabs", "coolant", "workholding", "face_mill")
 COOLANTS = ("auto", "flood", "mist", "off")
 FLOOD_MATERIALS = ("alumin", "steel", "stainless", "titanium", "copper", "inconel", "nickel")
 STOCK_KEYS = ("margin_xy", "margin_top", "margin_bottom", "size")
@@ -122,6 +128,7 @@ STOCK_KEYS = ("margin_xy", "margin_top", "margin_bottom", "size")
 WORKHOLDINGS = ("auto", "flip", "one", "tabs")
 GRIP_MM = 3.0            # the least a vise jaw holds (a rule of thumb, stated in every plan that uses it)
 JAW_CLEAR_MM = 1.0       # between the deepest cut over a jaw and the jaw's top (rule of thumb)
+EDGE_CLEAR_MM = 3.0      # the same under an edge break (a chamfer mill's cone and the burr it throws over the jaw)
 FACE_MM = 1.0            # faced off a flipped part's underside at least (rule of thumb)
 FEED_KEYS = ("rpm", "feed", "plunge")
 OP_COMMON = ("op", "tool", "feeds")
@@ -188,6 +195,12 @@ def clean(options: dict | None) -> dict:
             out[k] = o[k]
     if "coolant" in o:
         out["coolant"] = strict_choice(str(o["coolant"]).strip().lower(), COOLANTS, "cam options coolant")
+    if "face_mill" in o:
+        fmv = o["face_mill"]
+        if isinstance(fmv, str):
+            fmv = strict_choice(fmv.strip().lower(), ("auto", "off"), "cam options face_mill (auto: a library face mill "
+                                "for a wide blank when no face mill is among the tools; off: face with the end mill)")
+        out["face_mill"] = "off" if fmv in (False, "off") else "auto"
     if "workholding" in o:
         out["workholding"] = strict_choice(str(o["workholding"]).strip().lower(), WORKHOLDINGS,
                                            "cam options workholding (auto, flip: two setups with the underside faced, "
@@ -214,6 +227,31 @@ def coolant_for(o: dict) -> tuple[str | None, str]:
 
 
 # ---- the plan (plain numpy: no kernel, no Studio) ------------------------------------------------------------------
+
+def blank_margin() -> tuple[float, str]:
+    """The margin a side of a sawn blank over the part's outline: the stock table's (cnc.margin_mm, the same number
+    the cost of the stock is computed with) and how it is known."""
+    try:
+        from ..costing import rates as _rates
+        r = _rates.table()["rates_by_id"]["cnc.margin_mm"]
+        return float(r["value"]), ("assumed" if r.get("assumed") else "sourced") + ": cnc.margin_mm, the stock table"
+    except Exception:                                  # noqa: BLE001 - the cost table missing: the same number, said
+        return 3.0, "assumed"
+
+
+def with_blank(o: dict) -> tuple[dict, str | None]:
+    """The options with the blank a shop would saw when the person did not state one: the part's outline plus the
+    stock table's margin a side, so the outline is machined, never left as sawn sides. A stated size or margin_xy
+    (0 for a blank already cut to the part's size) is kept as given. Returns (options, the note saying what was
+    assumed) ; the note is None when nothing was."""
+    st = dict(o.get("stock") or {})
+    if "size" in st or "margin_xy" in st:
+        return o, None
+    m, how = blank_margin()
+    st["margin_xy"] = m
+    return {**o, "stock": st}, (f"stock: a sawn blank {m:g} mm a side over the part's outline ({how}), and the outline "
+                                "is machined; stock={\"margin_xy\": 0} plans a blank already cut to the part's size")
+
 
 def _stock_box(lo, hi, spec: dict | None, flip: bool = False) -> tuple[list, list]:
     """The blank in a setup's frame: [x0, x1, y0, y1, z bottom, z top] and notes. flip: the blank's extra thickness
@@ -315,18 +353,26 @@ def workholding(o: dict, mach: dict, ts) -> tuple[str, str]:
 
 def _jaw_room(events, tools: dict, box, bottom: float) -> dict:
     """How deep a vise may hold this setup's blank on each axis: the room under the lowest cut where the tool hangs
-    over the blank's side, less JAW_CLEAR_MM. {"x": mm, "y": mm}."""
+    over the blank's side, less JAW_CLEAR_MM (EDGE_CLEAR_MM under an edge break: a chamfer mill's cone running along
+    a gripped edge, and the burr it throws). {"x": mm, "y": mm, "edge": {"x": z of the lowest edge break over that
+    side, ...}} (the edge entries only where a chamfer runs over the side)."""
     segs = motion.flatten([tuple(e) for e in events])
-    room = {"x": box[5] - bottom, "y": box[5] - bottom}
+    room = {"x": box[5] - bottom, "y": box[5] - bottom, "edge": {}}
     if not len(segs["a"]):
         return room
     feed = segs["kind"] == motion.FEED
+    nums = segs["tool"][feed]
+    r = np.array([tools[int(n)].r if int(n) in tools else 0.0 for n in nums])
+    edge = np.array([int(n) in tools and tools[int(n)].kind == "chamfer" for n in nums], bool)
+    clear = np.where(edge, EDGE_CLEAR_MM, JAW_CLEAR_MM)
     for P in (segs["a"][feed], segs["b"][feed]):
-        r = np.array([tools[int(n)].r if int(n) in tools else 0.0 for n in segs["tool"][feed]])
         for a, name in ((0, "x"), (1, "y")):
             over = (P[:, a] - r < box[2 * a] + 0.5) | (P[:, a] + r > box[2 * a + 1] - 0.5)
             if over.any():
-                room[name] = min(room[name], float(P[over, 2].min()) - bottom - JAW_CLEAR_MM)
+                room[name] = min(room[name], float((P[over, 2] - clear[over]).min()) - bottom)
+                if (over & edge).any():
+                    z = float(P[over & edge, 2].min())
+                    room["edge"][name] = min(room["edge"].get(name, z), z)
     return room
 
 
@@ -354,19 +400,28 @@ def holding_text(setup: dict, wh: str, mach: dict, flipped: bool, room: dict) ->
                      "soft jaws cut to the part's shape, or a fixture")
         return {"how": "vise", "text": text, "axis": ax, "grip_mm": round(grip, 2), "below_mm": round(below, 3)}
     if grip < GRIP_MM:
+        edge_tight = bool(room.get("edge")) and min(room["edge"].values()) - box[4] - EDGE_CLEAR_MM < GRIP_MM
         # the cuts leave no side for a jaw: the blank is clamped down onto a sacrificial plate instead
         text = (f"clamped down onto a sacrificial plate (toe clamps or screws outside the outline, in the blank's "
                 f"margin): a vise would have {grip:.1f} mm of side to hold, under the {GRIP_MM:g} mm it needs (rule of "
                 "thumb)")
+        if edge_tight:
+            text += (f"; the chamfer along the top edge leaves no {GRIP_MM:g} mm of side under it with {EDGE_CLEAR_MM:g} mm "
+                     "clear: a thicker or oversize blank (the outline machined) gives the jaws room under it")
         if below > 1e-6:
             text += f"; the outline and holes are cut {below:.2f} mm into the plate"
         return {"how": "fixture plate", "text": text, "grip_mm": round(grip, 2), "below_mm": round(below, 3)}
     text = (f"in the vise by the blank's {faces} sides ({span:g} mm across) on parallels, at most {grip:.1f} mm "
             f"deep (the jaw tops below Z{box[4] + grip:.2f}: every cut over the sides stays {JAW_CLEAR_MM:g} mm above)")
+    ez = (room.get("edge") or {}).get(ax)
+    if ez is not None:
+        text += (f"; the chamfer along the gripped sides is cut down to Z{ez:.2f}, {ez - (box[4] + grip):.1f} mm over the "
+                 f"jaw tops (at least {EDGE_CLEAR_MM:g} mm is kept under an edge break)")
     if below > 1e-6:
         text += (f"; the holes are cut {below:.2f} mm through the blank's underside: set the parallels clear of them, "
                  "or put a sacrificial plate under the blank")
-    return {"how": "vise", "text": text, "axis": ax, "grip_mm": round(grip, 2), "below_mm": round(below, 3)}
+    return {"how": "vise", "text": text, "axis": ax, "grip_mm": round(grip, 2), "below_mm": round(below, 3),
+            **({"edge_z": round(ez, 4)} if ez is not None else {})}
 
 
 def auto_ops(job, tools: list, opts: dict, flip: str = "") -> list:
@@ -382,8 +437,9 @@ def auto_ops(job, tools: list, opts: dict, flip: str = "") -> list:
     if not flats:
         raise _err("A plan needs a flat or bull-nose end mill.", "Give tools, for example [\"6mm-flat\"].")
     rough = flats[0]
+    faces = sorted([t for t in tools if t.kind == "face"], key=lambda t: -t.d)
     if job.zt > job.part_top + 1e-6:
-        ops.append({"op": "face", "tool": rough.id})
+        ops.append({"op": "face", "tool": (faces[0] if faces else rough).id})
     if flip == "back":
         # everything this side sees is the flat underside (and holes the first setup took through): facing it is the
         # whole job. Anything else (a pocket or chamfer on the underside) is planned below like any setup's
@@ -444,7 +500,8 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
     Returns the plan: setups, each with its frame, stock, tools, operations and events. JSON-safe."""
     from . import paths
     t0 = time.perf_counter()
-    o = clean(options)
+    o_in = clean(options)
+    o, blank_note = with_blank(o_in)
     tri = np.asarray(tri, float).reshape(-1, 3, 3)
     if not len(tri):
         raise _err("There is no solid to machine.")
@@ -456,6 +513,33 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
         ups = [[0, 0, 1]]
     ups = [list(map(float, u)) for u in ups]
     wh, wh_why = workholding(o, mach, tri @ frame_for(ups[0]).T)
+    face_note = None
+    st0 = o.get("stock") or {}
+    P0 = (tri @ frame_for(ups[0]).T).reshape(-1, 3)
+    faced = wh == "flip" or ("size" in st0 and float(st0["size"][2]) > float(np.ptp(P0[:, 2])) + 1e-6) or (
+        "size" not in st0 and float(st0.get("margin_top", 1.0) if st0.get("margin_top") is not None else 1.0) > 1e-9)
+    if o.get("ops") and wh != "flip" and not any(x.get("op") == "face" for x in o["ops"]):
+        faced = False                                  # the person's operations face nothing
+    if faced and mach.get("kind") != "router" and o.get("face_mill", "auto") != "off" \
+            and not any(t.kind == "face" for t in tools) \
+            and not any(x.get("op") == "face" and x.get("tool") for x in (o.get("ops") or [])):
+        # facing a wide blank: a face mill, not the largest end mill (the tools given have none: the library's)
+        if "size" in st0:
+            width = min(float(st0["size"][0]), float(st0["size"][1]))
+        else:
+            width = float(min(np.ptp(P0[:, 0]), np.ptp(P0[:, 1]))) + 2 * float(st0.get("margin_xy", 0) or 0)
+        ends = [t.d for t in tools if t.kind in ("flat", "bull")]
+        fm = tools_mod.pick_face_mill(width)
+        if fm and (not ends or fm["d"] > 2 * max(ends)):
+            n = max(t.number for t in tools) + 1
+            from dataclasses import replace as _replace
+            t = _replace(tools_mod.make({**fm, "kind": "face"}, n), provenance="assumed")
+            tools = tools + [t]
+            by_id[t.id] = t
+            face_note = (f"facing: a Ø{t.d:g} mm face mill with {t.flutes} inserts (T{n}) from the library for the "
+                         f"{width:g} mm wide blank, no face mill being among the tools given; give your own with "
+                         f"tools=[..., {{\"kind\": \"face\", \"d\": ..., \"flutes\": ...}}], or face_mill=\"off\" to face with the "
+                         "end mill")
     flip_up = None
     if wh == "flip":
         flip_up = [-v for v in ups[0]]
@@ -463,12 +547,18 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
             ups = ups + [flip_up]
     tol = float(o.get("tolerance", 0.05))
     plan = {"version": VERSION, "name": name, "label": LABEL, "evidence": "planned; nothing here is simulated yet",
-            "options": o, "tolerance_mm": tol, "material": o.get("material"), "machine": mach,
+            "options": o_in, "tolerance_mm": tol, "material": o.get("material"), "machine": mach,
             "tools": [t.public() for t in tools], "setups": [], "notes": [], "assumed": [], "warnings": [],
             "workholding": {"mode": wh, "why": wh_why,
                             **({"rules": f"a vise jaw holds {GRIP_MM:g} mm at least, {JAW_CLEAR_MM:g} mm under the "
-                                         f"deepest cut over it; {FACE_MM:g} mm at least faced off the underside "
-                                         "(rules of thumb)"} if wh == "flip" else {})}}
+                                         f"deepest cut over it ({EDGE_CLEAR_MM:g} mm under a chamfer along a gripped "
+                                         f"edge); {FACE_MM:g} mm at least faced off the underside (rules of thumb)"}
+                               if wh == "flip" else {})}}
+    if blank_note:
+        plan["notes"].append(blank_note)
+        plan["blank"] = {"margin_xy": o["stock"]["margin_xy"], "assumed": True, "outline": "machined"}
+    if face_note:
+        plan["notes"].append(face_note)
     for k in (o.get("feeds") or {}):
         if k not in by_id and k not in paths.OPS:
             from ..strict import strict_choice
@@ -1056,7 +1146,9 @@ def view(plan: dict, sims: list) -> dict:
 
         def back(p):
             return (np.asarray(p, float) + org) @ Rm
-        entry = {"n": setup["n"], "name": setup["name"], "frame": setup["frame"], "toolpaths": [], "marks": []}
+        entry = {"n": setup["n"], "name": setup["name"], "frame": setup["frame"], "toolpaths": [], "marks": [],
+                 # the setup's simulated time with its tool changes (the moves' clock leaves the changes out)
+                 **({"cycle_s": float(s["cycle_time"]["seconds"])} if (s.get("cycle_time") or {}).get("seconds") is not None else {})}
         if ar is not None:
             segs = ar["segs"]
             kinds = {op["n"]: op for op in setup["ops"]}
