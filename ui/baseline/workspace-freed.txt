@@ -1,18 +1,18 @@
-cycle 1: resident 939.3 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2095400, py_objects 389301, qobjects 7401
-cycle 2: resident 969.0 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2122356, py_objects 402492, qobjects 7402
-cycle 3: resident 984.0 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2122879, py_objects 402496, qobjects 7402
-cycle 4: resident 984.4 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2123803, py_objects 402513, qobjects 7402
-cycle 5: resident 992.8 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2124114, py_objects 402518, qobjects 7402
-cycle 6: resident 993.1 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2124292, py_objects 402523, qobjects 7402
-cycle 7: resident 995.9 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2124583, py_objects 402534, qobjects 7402
-cycle 8: resident 997.7 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2124792, py_objects 402538, qobjects 7402
-cycle 9: resident 997.9 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2124976, py_objects 402543, qobjects 7402
-cycle 10: resident 1005.5 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2125153, py_objects 402548, qobjects 7402
-cycle 11: resident 996.0 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2125262, py_objects 402553, qobjects 7402
-cycle 12: resident 998.5 MB, 3148 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2125438, py_objects 402558, qobjects 7402
-growth of resident memory after the first two cycles: +1.66 MB a cycle, median of pairwise slopes over 10 cycles (least squares +1.77; 984.0 to 998.5 MB; at most 2.0)
-py_blocks after the first two cycles: +209.00 a cycle (2122879 to 2125438)
-py_objects after the first two cycles: +5.83 a cycle (402496 to 402558)
-qobjects after the first two cycles: +0.00 a cycle (7402 to 7402)
+cycle 1: resident 962.9 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2097416, py_objects 389690, qobjects 7630
+cycle 2: resident 979.7 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2124143, py_objects 402822, qobjects 7630
+cycle 3: resident 986.2 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2124801, py_objects 402828, qobjects 7630
+cycle 4: resident 991.7 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2125736, py_objects 402844, qobjects 7630
+cycle 5: resident 995.2 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2126041, py_objects 402850, qobjects 7642
+cycle 6: resident 996.2 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2126223, py_objects 402854, qobjects 7630
+cycle 7: resident 994.4 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2126521, py_objects 402864, qobjects 7630
+cycle 8: resident 992.9 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2126715, py_objects 402869, qobjects 7630
+cycle 9: resident 994.0 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2126930, py_objects 402874, qobjects 7630
+cycle 10: resident 994.8 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2127078, py_objects 402879, qobjects 7630
+cycle 11: resident 998.3 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2127192, py_objects 402884, qobjects 7630
+cycle 12: resident 995.2 MB, 3183 items in the window, workspaces alive 0; Homes alive in the design 0, on Home 1; Python objects QML made 242; py_blocks 2127372, py_objects 402889, qobjects 7630
+growth of resident memory after the first two cycles: +0.52 MB a cycle, median of pairwise slopes over 10 cycles (least squares +0.71; 986.2 to 995.2 MB; at most 2.0)
+py_blocks after the first two cycles: +213.75 a cycle (2124801 to 2127372)
+py_objects after the first two cycles: +5.83 a cycle (402828 to 402889)
+qobjects after the first two cycles: +0.00 a cycle (7630 to 7630)
 Python types grown from cycle 3 to 12: dict +22, list +20, SplitResult +9, QMetaObject +8, Counter +2, tuple +1
 QObject classes grown from cycle 3 to 12: none
