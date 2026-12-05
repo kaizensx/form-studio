@@ -190,7 +190,12 @@ class Tools(unittest.TestCase):
     def setUpClass(cls):
         from form import mcp_server
         cls.srv = mcp_server.build()
-        cls.st = mcp_server.studio()
+
+    @property
+    def st(self):
+        """The server's Studio as it is now: another module in the same run may have moved FORM_DATA since setUpClass."""
+        from form import mcp_server
+        return mcp_server.studio()
 
     def test_create_design_delivers_and_lists_files(self):
         r = tool(self.srv, "create_design", {"name": "Tool block", "source": BLOCK, "purpose": "model", "refine": "off",
