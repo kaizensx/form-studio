@@ -374,7 +374,8 @@
      "name": "SOURCE-OpenSCAD-2026.12.03-40f83a65.tar.gz",
      "sha256": "1f040d07054f91cc23ef4c36206ff949a8ceab1d171bceb1fb435d2f47e4eef3",
      "complete": {
-      "name": "SOURCE-OpenSCAD-2026.12.03-40f83a65-complete.tar.gz"
+      "name": "SOURCE-OpenSCAD-2026.12.03-40f83a65-complete.tar.gz",
+     "sha256": "7b591830190f995dec6def7415b6ce94d7182e266788b46040a454eb6c6d42d1"
      }
     }
    ]
