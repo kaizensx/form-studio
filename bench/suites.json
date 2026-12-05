@@ -268,10 +268,10 @@
      "group": "Euler buckling of a column",
      "item": "buckling load factor",
      "expected": 10.794879813691484,
-     "got": 10.814791598661502,
+     "got": 10.814791598494393,
      "unit": "",
      "tolerance": 0.02,
-     "error": 0.0018445582826002,
+     "error": 0.001844558267119806,
      "relative": true,
      "pass": true,
      "source": "Euler: pi^2 E I/(4 L^2) / P",
@@ -806,15 +806,15 @@
     "netgen-mesher": "6.2.2608"
    },
    "cases": 26,
-   "seconds": 99.35,
+   "seconds": 99.33,
    "python": "3.12.16",
    "passed": 61,
    "failed": 0,
-   "commit": "ff30a93fe3ab041718ba51c1583a920b7ed06b64",
+   "commit": "0cedb2cf0dd123a920e7a090fe0bb8249705c875",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
-   "date": "2026-12-04",
+   "date": "2026-12-05",
    "title": "Strength studies against textbook and NAFEMS cases"
   },
   "calculators": {
@@ -2070,15 +2070,15 @@
      "note": ""
     }
    ],
-   "seconds": 33.82,
+   "seconds": 33.32,
    "python": "3.12.16",
    "passed": 96,
    "failed": 0,
-   "commit": "ff30a93fe3ab041718ba51c1583a920b7ed06b64",
+   "commit": "0cedb2cf0dd123a920e7a090fe0bb8249705c875",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
-   "date": "2026-12-04",
+   "date": "2026-12-05",
    "title": "Calculators against published worked examples"
   },
   "dfm": {
@@ -3959,11 +3959,11 @@
    "python": "3.12.16",
    "passed": 138,
    "failed": 5,
-   "commit": "ff30a93fe3ab041718ba51c1583a920b7ed06b64",
+   "commit": "0cedb2cf0dd123a920e7a090fe0bb8249705c875",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
-   "date": "2026-12-04",
+   "date": "2026-12-05",
    "title": "Manufacturability rules at their thresholds"
   },
   "iso286": {
@@ -6823,11 +6823,11 @@
    "python": "3.12.16",
    "passed": 219,
    "failed": 0,
-   "commit": "ff30a93fe3ab041718ba51c1583a920b7ed06b64",
+   "commit": "0cedb2cf0dd123a920e7a090fe0bb8249705c875",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
-   "date": "2026-12-04",
+   "date": "2026-12-05",
    "title": "ISO 286 limits against the ISO 286-2 tables"
   },
   "recon": {
@@ -6845,7 +6845,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 71.5 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 71.9 s"
     },
     {
      "group": "bracket: stepped_bracket",
@@ -6858,7 +6858,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 195.1 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 197.2 s"
     },
     {
      "group": "flange: bolt_flange",
@@ -6871,7 +6871,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 21.7 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 21.9 s"
     },
     {
      "group": "turned shaft: turned_shaft",
@@ -6884,7 +6884,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 28.5 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 28.7 s"
     },
     {
      "group": "turned shaft: flanged_shaft",
@@ -6910,7 +6910,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 167.6 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 166.6 s"
     },
     {
      "group": "filleted block: filleted_block",
@@ -6923,7 +6923,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 75.55 %, editable 100.0 %, gates pass, 199.8 s"
+     "note": "B-rep 75.55 %, editable 100.0 %, gates pass, 198.2 s"
     },
     {
      "group": "scan artifacts: bolt_flange+noise",
@@ -6936,7 +6936,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 36.2 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 35.4 s"
     },
     {
      "group": "scan artifacts: bolt_flange+quantised",
@@ -6949,7 +6949,7 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 22.6 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 22.4 s"
     },
     {
      "group": "scan artifacts: bolt_flange+dropout",
@@ -6962,18 +6962,18 @@
      "relative": false,
      "pass": true,
      "source": "the input mesh",
-     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 22.7 s"
+     "note": "B-rep 100.0 %, editable 100.0 %, gates pass, 22.1 s"
     }
    ],
-   "seconds": 1011.62,
+   "seconds": 1010.11,
    "python": "3.12.16",
    "passed": 10,
    "failed": 0,
-   "commit": "ff30a93fe3ab041718ba51c1583a920b7ed06b64",
+   "commit": "0cedb2cf0dd123a920e7a090fe0bb8249705c875",
    "branch": "dev",
    "dirty": false,
    "machine": "x86_64, Linux 6.8.0-1073-azure, 4 cores",
-   "date": "2026-12-04",
+   "date": "2026-12-05",
    "title": "Mesh to editable CAD: deviation against tolerance"
   }
  }
