@@ -20,6 +20,15 @@ from pathlib import Path
 import numpy as np
 
 
+#: what every GLB Form Studio writes says about its units (asset.extras), and what a reply says of the exports
+#: (h2h 11_cnc: a GLB read as 0.12 across beside a 120 mm STEP looked like a unit error; it is the glTF rule)
+GLB_UNITS = {"units": "m", "up": "+Y", "source_units": "mm", "source_up": "+Z",
+             "note": "glTF 2.0 positions are metres, Y up: the part's millimetres × 0.001, turned from Z up"}
+UNITS_NOTE = ("STEP, STL, OBJ and 3MF are in millimetres, Z up; the GLB is in metres, Y up, as glTF 2.0 requires "
+              "(the same part: a 120 mm side reads 0.12 there, and viewers show it the right size); USDZ keeps "
+              "millimetres (metersPerUnit 0.001).")
+
+
 def read_stl(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """(vertices float64 (n, 3), faces int64 (m, 3)) from a binary or ASCII STL, welded."""
     data = Path(path).read_bytes()
@@ -72,7 +81,7 @@ def glb_bytes(stl_path: Path, name: str = "part") -> bytes:
     blob = pad(pos) + pad(nor) + pad(idx)
     o_nor, o_idx = len(pad(pos)), len(pad(pos)) + len(pad(nor))
     gltf = {
-        "asset": {"version": "2.0", "generator": "Form Studio"},
+        "asset": {"version": "2.0", "generator": "Form Studio", "extras": dict(GLB_UNITS)},
         "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": name}],
         "materials": [{"name": "Default", "pbrMetallicRoughness": {"baseColorFactor": [0.85, 0.83, 0.78, 1], "metallicFactor": 0,
                                                                    "roughnessFactor": 0.6}}],
@@ -231,7 +240,7 @@ def glb_scene(nodes: list[dict], materials: list[dict] | None = None, images: li
             g["emissiveTexture"] = {"index": int(m["emissive_tex"])}
             g["emissiveFactor"] = [1.0, 1.0, 1.0]
         gmats.append(g)
-    gltf = {"asset": {"version": "2.0", "generator": generator}, "scene": 0,
+    gltf = {"asset": {"version": "2.0", "generator": generator, "extras": dict(GLB_UNITS)}, "scene": 0,
             "scenes": [{"nodes": list(range(len(gnodes)))}], "nodes": gnodes, "meshes": meshes,
             "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accessors}
     if gmats:

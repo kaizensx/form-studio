@@ -73,10 +73,20 @@ def dialect_id(name) -> str:
     return s
 
 
+# what a controller's comment can hold for the signs and symbols plans write (h2h 11_cnc: "−Z", a Unicode minus,
+# came out as "?Z" in the setup 2 header); anything else is decomposed (é -> e) and only then dropped
+_ASCII = {"Ø": "D", "ø": "D", "×": "x", "°": " deg", "“": '"', "”": '"', "‘": "'", "’": "'", "—": "-", "–": "-",
+          "−": "-", "‐": "-", "‑": "-", "±": "+/-", "→": "->", "←": "<-", "↑": "up", "↓": "down", "≤": "<=", "≥": ">=",
+          "≈": "~", "≠": "!=", "…": "...", "²": "2", "³": "3", "µ": "u", "μ": "u", "·": ".", "•": "-", "√": "sqrt",
+          "π": "pi", "Δ": "d", "\u00a0": " ", "\u202f": " ", "\u2009": " "}
+
+
 def _ascii(s: str, upper: bool = False) -> str:
-    s = str(s).replace("Ø", "D").replace("×", "x").replace("°", " deg").replace("“", '"').replace("”", '"').replace("—", "-")
+    import unicodedata
+    s = "".join(_ASCII.get(c, c) for c in str(s))
     s = s.replace("(", "[").replace(")", "]").replace(";", ",").replace("%", " pct")
-    s = "".join(c if 32 <= ord(c) < 127 else "?" for c in s)
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(c for c in s if 32 <= ord(c) < 127)
     return s.upper() if upper else s
 
 

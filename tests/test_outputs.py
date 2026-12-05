@@ -84,6 +84,9 @@ class Folder(unittest.TestCase):
         self.assertEqual(dg["files"]["step"], str(d / cached.name), "get_project names the delivered copy")
         self.assertIn(str(d / cached.name), dg["output_files"]["files"])
         self.assertIn(str(d / cached.name), short(dg)["output_files"]["files"], "the short status lists them too")
+        if any(str(f).endswith(".glb") for f in dg["output_files"]["files"]):   # STEP in mm beside a GLB in metres: said
+            self.assertIn("metres", dg["output_files"]["units"])
+            self.assertEqual(short(dg)["output_files"]["units"], dg["output_files"]["units"])
 
         st.commit(p, {"w": 30}, "wider")                 # a new head: r01's files leave the folder at once
         p = st.load(p["id"])

@@ -335,6 +335,11 @@ class Posts(unittest.TestCase):
         self.assertFalse(same)
 
 
+class AsciiComments(unittest.TestCase):
+    def test_signs_become_ascii_never_question_marks(self):
+        self.assertEqual(posts._ascii("Setup 2 (−Z): Ø5.5 ± 0.1 → 90° café", True), "SETUP 2 [-Z]: D5.5 +/- 0.1 -> 90 DEG CAFE")
+
+
 class Feeds(unittest.TestCase):
     def test_every_row_names_its_source(self):
         t = feeds.table()
@@ -991,6 +996,48 @@ class Workholding(unittest.TestCase):
         plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061",
                                                     "stock": {"size": [120, 80, 12]}})
         self.assertTrue(any("1.00 mm under the part" in w for w in plan["warnings"]), plan["warnings"])
+
+    def test_program_says_what_it_cuts_in_ascii_and_spots_before_drilling(self):
+        """h2h 11_cnc: the G-code named the outline "CONTOUR WITH TABS" where the sheet said no tabs, the setup 2
+        header read "[?Z]" (a Unicode minus), and the Ø5.5 holes were drilled with no spot first."""
+        plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061", "origin": "center",
+                                                    "stock": {"margin_xy": 3}})
+        s1, s2 = plan["setups"]
+        kinds = [o["op"] for o in s1["ops"]]
+        self.assertLess(kinds.index("spot"), kinds.index("drill"))
+        sp = next(o for o in s1["ops"] if o["op"] == "spot")
+        self.assertEqual(sp["tool"], tools.make("6mm-chamfer-90").id)            # the pointed chamfer mill spots
+        self.assertEqual(len(sp["info"]["holes"]), 4)
+        self.assertAlmostEqual(sp["info"]["holes"][0]["spot_d_mm"], 0.9 * 5.5, 3)
+        con = next(o for o in s1["ops"] if o["op"] == "contour")
+        self.assertEqual(con["label"], "Contour, no tabs")
+        for s in (s1, s2):
+            g = cam.post_setup(plan, s, "haas")
+            text = g if isinstance(g, str) else g["text"]
+            text.encode("ascii")                                                  # every character a controller reads
+            self.assertNotIn("?", text)
+        g1 = cam.post_setup(plan, s1, "haas")
+        g1 = g1 if isinstance(g1, str) else g1["text"]
+        self.assertIn("CONTOUR, NO TABS", g1)
+        self.assertNotIn("WITH TABS", g1)
+        self.assertIn("SPOT DRILLING", g1)
+        g2 = cam.post_setup(plan, s2, "haas")
+        self.assertIn("SETUP 2 [-Z]", g2 if isinstance(g2, str) else g2["text"])
+        r = cam.simulate_setup(plan, s1, self.tri, cam.post_setup(plan, s1, "haas"), "haas")
+        self.assertEqual(r["verdict"], "pass", r["fails"])
+        self.assertEqual(r["gouge"]["gouged_samples"], 0)
+        # spot=false: no spot; one setup on tabs: the label counts them
+        off = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061", "stock": {"margin_xy": 3},
+                                                   "spot": False})
+        self.assertNotIn("spot", [o["op"] for o in off["setups"][0]["ops"]])
+        one = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061", "stock": {"margin_xy": 3},
+                                                   "workholding": "one"})
+        self.assertEqual(next(o for o in one["setups"][0]["ops"] if o["op"] == "contour")["label"], "Contour with 4 tabs")
+        # without a spotting tool the plan says the holes are drilled unspotted
+        bare = cam.make_plan(self.tri, self.holes, {"tools": ["12mm-flat", "6mm-flat", "5.5mm-drill"], "material": "6061",
+                                                    "stock": {"margin_xy": 3}})
+        self.assertNotIn("spot", [o["op"] for o in bare["setups"][0]["ops"]])
+        self.assertTrue(any("without a spot" in n for n in bare["setups"][0]["notes"] + bare["notes"]))
 
     def test_a_counterbore_is_not_reached_from_below_and_top_setups_come_first(self):
         plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061", "workholding": "one",

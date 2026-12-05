@@ -1417,7 +1417,7 @@ person last fetched (service_specs).
 ### `cam_plan`
 
 Plan the CNC machining of a design on a 3-axis mill or router. Operations come from the part's shape:
-facing, drilling (pecking when deep) and helical boring, adaptive clearing at constant engagement, 2.5D
+facing, spotting then drilling (pecking when deep) and helical boring, adaptive clearing at constant engagement, 2.5D
 finishing of floors and walls, 3D finishing (parallel and waterline, by drop-cutter), chamfering, and the
 outline. How the part is held (workholding): "auto" turns it over on a machining centre, a second setup
 facing its underside to thickness from a blank with a skin under the part (the outline is cut into the skin,
@@ -1438,9 +1438,10 @@ machine_assumed), workholding: auto|flip|one|tabs, stock: {margin_xy, margin_top
 is machined; {margin_xy: 0} only for a blank already cut to the part's size), setups: "auto" (from the
 manufacturability check's
 access analysis) or ["+Z", "-Z", ...], origin: corner|center, zero: top|bottom, ops: [{op: face|adaptive|
-finish|contour|drill|bore|chamfer|raster|waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge},
+finish|contour|spot|drill|bore|chamfer|raster|waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge},
 ...}], feeds: {tool_id or operation: {rpm, feed, plunge}} (the person's own numbers: specified), tolerance,
-leftover_tolerance, chamfer (mm), tabs, cutout}. Every key is read strictly: an unknown key, operation
+leftover_tolerance, chamfer (mm), tabs, cutout, spot: true (default: drilled holes are spotted first with a
+pointed chamfer mill or spot drill among the tools; false: no spot)}. Every key is read strictly: an unknown key, operation
 parameter, tool field or feeds key (a tool id of this plan or an operation), or a zero/origin/kind outside its
 values is refused with the accepted ones, never dropped. Clearing depth is held to the material and machine
 (half the diameter in steel, half again on a router; a deeper stepdown given is a warning that blocks a

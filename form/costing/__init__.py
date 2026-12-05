@@ -544,8 +544,16 @@ def drivers(D: Design, process: str, R) -> dict:
             hmax, _s = _measure(meas, "wall_max_mm")
             d["wall_max_mm"] = drv("wall_max_mm", hmax, "mm", "computed (B-rep)", f"{src}: the thickest wall", "Thickest wall")
             _dfm_verdict(D, d, "Moulding", res)
-            d["side_actions"] = drv("side_actions", len(data.get("side_actions") or []), "side actions",
-                                    "computed (B-rep)", src, "Side actions")
+            floor = R.get("im.undercut_min_mm2")
+            ta = models.tooling_actions(data.get("side_actions") or [], models.v(floor) if models._ok(floor) else 0.0)
+            d["side_actions"] = drv("side_actions", ta["count"], "side actions", "computed (B-rep)",
+                                    f"{src}: {ta['basis']}", "Side actions (slides, lifters)")
+            d["tooling"] = ta
+            if ta["ignored"]:
+                D.notes.append(f"Moulding: {len(ta['ignored'])} undercut region{'s' if len(ta['ignored']) != 1 else ''} "
+                               f"under {models.v(floor):g} mm² ({', '.join(f'{x:g}' for x in ta['ignored'][:6])} mm²) "
+                               "are not priced as side actions (im.undercut_min_mm2, assumed; 0 prices every region). "
+                               "manufacturability still lists them: remove them, or set the floor to 0 to pay for them.")
             pull = data.get("pull") or [0, 0, 1]
             ax = max(range(3), key=lambda i: abs(pull[i]))
             d["depth_mm"] = drv("depth_mm", D.size[ax], "mm", "computed (B-rep)", "bounding box along the pull", "Depth")

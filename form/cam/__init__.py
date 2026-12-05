@@ -6,7 +6,7 @@
     sim  = cam.simulate(st, p)                  # the same measurement again (cached while nothing changed)
 
 What a plan is. For each setup (a tool direction; the fewest come from Wave E's access analysis, form/dfm): the
-stock, the work zero, and the operations in order: facing, drilling and helical boring, adaptive clearing, 2.5D
+stock, the work zero, and the operations in order: facing, spotting, drilling and helical boring, adaptive clearing, 2.5D
 finishing of floors and walls, 3D finishing (parallel and waterline), chamfering and the outline with tabs. Each
 operation names its tool and its speed and feed with where each number came from (form/cam/feeds.py).
 
@@ -46,7 +46,7 @@ VERSION = 4              # 3: workholding (the part turned over and faced, no ta
 VIEW_FORMAT = "form-cam-view/1"
 LABEL = post_mod.LABEL
 PROVEN = "proven on a machine: a physical result is recorded"
-OP_COLOURS = {"face": "#8fb8de", "adaptive": "#e9b860", "finish": "#7bd389", "contour": "#c792ea", "drill": "#ff8a65",
+OP_COLOURS = {"face": "#8fb8de", "adaptive": "#e9b860", "finish": "#7bd389", "contour": "#c792ea", "spot": "#f06292", "drill": "#ff8a65",
               "bore": "#ffb74d", "chamfer": "#4dd0e1", "raster": "#81c784", "waterline": "#64b5f6", "rapid": "#8a8f98"}
 SETUP_UPS = {"+z": (0, 0, 1), "-z": (0, 0, -1), "+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0)}
 
@@ -117,7 +117,7 @@ def _setup_name(up) -> str:
 
 OPTION_KEYS = ("tools", "material", "origin", "zero", "cell", "sim_cell", "tolerance", "leftover_tolerance",
                "clearance", "through", "scallop", "chamfer", "machine", "stock", "setups", "ops", "feeds", "cutout",
-               "tabs", "coolant", "workholding", "face_mill")
+               "tabs", "coolant", "workholding", "face_mill", "spot")
 COOLANTS = ("auto", "flood", "mist", "off")
 FLOOD_MATERIALS = ("alumin", "steel", "stainless", "titanium", "copper", "inconel", "nickel")
 STOCK_KEYS = ("margin_xy", "margin_top", "margin_bottom", "size")
@@ -136,6 +136,7 @@ OP_KEYS = {"face": ("z", "stepover", "stepdown"),
            "adaptive": ("stepover", "stepdown", "radial_allowance", "axial_allowance", "levels"),
            "finish": ("stepover", "levels"),
            "contour": ("stepdown", "tabs", "tab_width", "tab_height", "clear_outside"),
+           "spot": ("holes",),
            "drill": ("holes", "match", "peck_over", "z", "peck"),
            "bore": ("holes",),
            "chamfer": ("width", "offset", "levels"),
@@ -193,6 +194,9 @@ def clean(options: dict | None) -> dict:
     for k in ("cutout", "tabs"):
         if k in o:
             out[k] = o[k]
+    if "spot" in o:                                   # spot the drilled holes first (default) or not
+        sp = o["spot"]
+        out["spot"] = sp if isinstance(sp, bool) else str(sp).strip().lower() not in ("false", "off", "no", "0")
     if "coolant" in o:
         out["coolant"] = strict_choice(str(o["coolant"]).strip().lower(), COOLANTS, "cam options coolant")
     if "face_mill" in o:
@@ -448,11 +452,25 @@ def auto_ops(job, tools: list, opts: dict, flip: str = "") -> list:
             return ops
     holes = paths.vertical_holes(job)
     drilled = set()
+    drill_ops, to_spot = [], []
     for t in drills:
         mine = [h for h in holes if abs(h["d"] - t.d) <= 0.011]
         if mine:
-            ops.append({"op": "drill", "tool": t.id})
+            drill_ops.append({"op": "drill", "tool": t.id})
             drilled |= {(h["x"], h["y"]) for h in mine}
+            to_spot += mine
+    if drill_ops:
+        # a spot before the drill, when the tools hold one (a pointed chamfer mill or a spot drill): spot=False skips it
+        spotter = next((t for t in sorted(tools, key=lambda t: (t.kind != "drill", -t.d))
+                        if paths.spot_tool_ok(t) and t.id not in {o["tool"] for o in drill_ops}), None)
+        if opts.get("spot", True) is False:
+            pass
+        elif spotter is not None:
+            ops.append({"op": "spot", "tool": spotter.id, "holes": to_spot})
+        else:
+            job.notes.append("holes are drilled without a spot first: no spot drill or pointed chamfer mill among the "
+                             "tools (add \"6mm-chamfer-90\" to spot them; spot=false says none is wanted)")
+        ops += drill_ops
     for t in flats:
         mine = [h for h in holes if (h["x"], h["y"]) not in drilled and t.d * 1.05 <= h["d"] <= t.d * 1.9]
         if mine:
@@ -698,7 +716,7 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
             res = paths.OPS[kind](job, tool, prm, fs)
             ev = res["events"]
             info = dict(res["info"])
-            rec = {"n": n, "op": kind, "label": paths.LABELS[kind], "tool": tool.id, "T": tool.number,
+            rec = {"n": n, "op": kind, "label": paths.op_label(kind, info), "tool": tool.id, "T": tool.number,
                    "feeds": fs, "info": info, "moves": len(ev), **({"stepdown": depth} if depth else {})}
             if info.get("tabs_dropped"):
                 plan["warnings"].append(f"operation {n} ({kind}): {info['tabs_dropped']}")
@@ -715,7 +733,7 @@ def make_plan(tri, holes: list | None = None, options: dict | None = None, name:
                     src = next((h for h in hw if abs(h["at"][0] - hd["at"][0]) < 2e-3 and abs(h["at"][1] - hd["at"][1]) < 2e-3), None)
                     if hd.get("through") and src is not None:
                         through_done.append({"d": src["d"], "at": src["design_at"]})
-            events.append(("op", n, f"{paths.LABELS[kind]}, {tool.id}"))
+            events.append(("op", n, f"{rec['label']}, {tool.id}"))
             if cur_tool != tool.number:
                 if cur_tool is not None:
                     if cool:

@@ -950,6 +950,14 @@ applies = "Dec 2003 = 100 to Oct 2026"
 quote = "2026-10-01 164.242 (Index Dec 2003=100)"
 
 [[rate]]
+id = "im.undercut_min_mm2"
+label = "Smallest undercut region priced as a side action (smaller: a sliver at the parting line or a bump-off)"
+value = 4
+unit = "mm²"
+assumed = true
+why = "No published figure. Manufacturability samples the surface, so a region of a few samples next to a parting line or a drafted hole is often no slide at all; set 0 to price every region it lists."
+
+[[rate]]
 id = "im.market.simple_low"
 label = "Published mould price, simple single-cavity aluminium tool: low end"
 value = 2000

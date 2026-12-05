@@ -140,6 +140,14 @@ class Meshes(Tmp):
         info, t = self.assertBox(p)
         self.assertEqual(t["facts"]["units"]["units"], "m")
         self.assertIn("Z up", t["facts"]["axes"])
+        # the file says so itself (h2h 11_cnc: a GLB 0.12 across beside a 120 mm STEP read as a unit error)
+        import json as _json
+        import struct as _struct
+        data = p.read_bytes()
+        n = _struct.unpack_from("<I", data, 12)[0]
+        asset = _json.loads(data[20:20 + n])["asset"]
+        self.assertEqual((asset["extras"]["units"], asset["extras"]["source_units"], asset["extras"]["up"]), ("m", "mm", "+Y"))
+        self.assertIn("metres, Y up, as glTF 2.0 requires", meshio.UNITS_NOTE)
 
     def _gltf_json(self, buffer_uri):
         P = (V @ meshformats.Y_UP_TO_Z_UP * 0.001).astype("<f4")      # mm Z up -> m Y up
