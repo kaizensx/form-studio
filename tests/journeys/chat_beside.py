@@ -90,10 +90,18 @@ def run(ui):
     ui.shot("chat-beside-selected")
     ut = ui.item("userText")
     ui.check(ut.property("readOnly") is True and ut.property("selectByMouse") is True, "a message the person sent is selectable too")
-    linked = [x for x in ui.find_all("userText", shown=False) if "https://example.com/spec" in (x.property("text") or "")]
-    ui.check(bool(linked) and 'href="https://example.com/spec"' in linked[0].property("text"), "a web address in a message is a link")
     ui.dclick(ut, 0.15, 0.5); ui.settle(200)
     ui.check(len(ut.property("selectedText") or "") > 0, "a double click selects a word of the message")
+    # the first message, scrolled back to as a person does (the feed makes only the blocks near the view, FeedView.qml:
+    # where the first message stands depends on how tall the replies under it are drawn, which the fonts decide)
+    def linked():
+        return [x for x in ui.find_all("userText", shown=False) if "https://example.com/spec" in (x.property("plain") or "")]
+    for _ in range(30):
+        if linked():
+            break
+        ui.wheel("talkFeed", 360); ui.settle(120)
+    found = linked()
+    ui.check(bool(found) and 'href="https://example.com/spec"' in found[0].property("text"), "a web address in a message is a link")
 
     # ── one switch hides and shows it; nothing of it stays under the part ──
     ui.click("talkToggle"); ui.settle(900)

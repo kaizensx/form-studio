@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from _lib import open_project, wait_job, click_stage
+from _lib import choose, open_project, wait_job, click_stage
 
 DATA = "fresh"
 S = {}
@@ -82,7 +82,7 @@ def journey_chain_moves_together(ui):
     ui.key("E")
     ui.wait_until(lambda: ui.js("Ws.tool") == "assembly", 5, "E to open Assembly")
     bar = ui.item("asmBar")
-    ui.click_text("Assembled", within=bar)
+    choose(ui, bar, "Assembled", "asmSeg", "asmPick")
     ui.wait_until(lambda: ui.store.get("asmMode") == "assembled", 3, "assembled mode")
     ui.settle(600)
     rest = {k: drawn(ui, k) for k in ("base", "arm", "cup", "pin")}
@@ -119,7 +119,7 @@ def journey_chain_moves_together(ui):
     ui.shot("chain-cup-turned")
 
     # exploded: each part separates from its parent, offsets add up the chain
-    ui.click_text("Exploded", within=bar)
+    choose(ui, bar, "Exploded", "asmSeg", "asmPick")
     ui.wait_until(lambda: ui.store.get("asmMode") == "exploded", 3, "exploded mode")
     ui.settle(800)
     f = ui.store.get("explode")
@@ -128,5 +128,5 @@ def journey_chain_moves_together(ui):
     want = M[:3, :3] @ rest["pin"] + M[:3, 3] + f * np.array([0, 15, 45])
     ui.check(np.allclose(drawn(ui, "pin"), want, atol=1e-3), f"the pin's exploded place follows the chain: {drawn(ui, 'pin')} vs {want}")
     ui.shot("chain-exploded")
-    ui.click_text("Print layout", within=bar)
+    choose(ui, bar, "Print layout", "asmSeg", "asmPick")
     ui.wait_until(lambda: ui.store.get("asmMode") == "print", 3, "print layout")

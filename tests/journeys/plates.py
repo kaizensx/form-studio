@@ -3,7 +3,7 @@ simulation switch between plates. Then Design only for this design, and slicing 
 
 Runs with whatever slicer the test gives it (tests/test_ui_journeys.py): a stand-in OrcaSlicer on every machine, and
 the slicer installed here when there is one (test_plates_real_slicer)."""
-from _lib import has_slicer, make, toasts_gone, wait_job, printing_on
+from _lib import choose, has_slicer, make, toasts_gone, wait_job, printing_on
 
 DATA = "fresh"
 S = {}
@@ -118,7 +118,7 @@ def journey_lying_down_assembly_rests_on_the_ground(ui):
     ui.eq(ui.js("Store.viewer.anchorId"), "base", "the base is the anchor")
     seen = {}
     for mode, label in (("assembled", "Assembled"), ("exploded", "Exploded")):
-        ui.click_text(label, within=bar)
+        choose(ui, bar, label, "asmSeg", "asmPick")
         ui.wait_until(lambda: ui.store.get("asmMode") == mode, 3, mode)
         ui.settle(900)                       # the parts glide to their places
         seen[mode] = {pid: drawn_box(ui, pid) for pid in ("base", "post")}
@@ -152,7 +152,7 @@ def journey_a_swung_lid_never_goes_under_the_ground(ui):
     click_stage(ui)
     ui.key("E")
     ui.wait_until(lambda: ui.js("Ws.tool") == "assembly", 5, "E to open Assembly")
-    ui.click_text("Assembled", within=ui.item("asmBar"))
+    choose(ui, "asmBar", "Assembled", "asmSeg", "asmPick")
     ui.wait_until(lambda: ui.store.get("asmMode") == "assembled", 3, "assembled")
     ui.settle(900)
     rest = drawn_box(ui, "box")
