@@ -1,4 +1,5 @@
 import QtQuick
+import FormNative
 
 // One agent on Settings › Agents (and in the launcher, Welcome.qml): an agent app (CLI), a model provider's API, or a
 // local model server, in the row grammar of StateRow. `a` is its entry from GET /chat (form/agents); `k` the state of
@@ -9,8 +10,10 @@ import QtQuick
 //                       Ready → Test (one short message);  Test failed → Test again, with the real error
 //   a provider's API    Needs a key → Add key;  Ready, the key stored privately or read from the environment
 //   a local server      Running, with its models;  Not running
-// Behind the chevron: Make default, its command and models, Sign in again, Remove key, and how to remove the app
-// (Form Studio never uninstalls another installer's program itself).
+// Behind the chevron: Make default, its command and models, Sign in again, Remove key, and How to remove, which folds
+// out the exact command for this computer's shell, selectable with Copy (Form Studio never uninstalls another
+// installer's program itself). A program an uninstall left behind (a launcher whose package is gone, a.leftover) is
+// Not installed: Install, and How to remove for the file left over.
 StateRow {
     id: ag
     property var a: ({})
@@ -30,6 +33,10 @@ StateRow {
     // installed (a.cli), not only available: an agent whose last run said "not signed in" is not available, and that
     // is exactly when Sign in is needed
     readonly property bool installed: !api && !!a.cli
+    readonly property bool leftover: !api && !installed && !!a.leftover
+    readonly property var un: a.uninstall || null
+    readonly property bool canRemove: (installed || leftover) && !!un && ((un.commands || []).length > 0 || !!un.url)
+    property bool removeOpen: false
     readonly property bool signedOut: installed && !!si && si.signed_in === false
     readonly property bool canSignIn: installed && ["claude", "codex", "gemini", "antigravity", "qwen", "opencode", "copilot", "cursor"].indexOf(a.id) >= 0
     readonly property bool untested: a.available && String(a.verified).indexOf("not run") === 0
@@ -74,14 +81,8 @@ StateRow {
     }
     lineColor: signedOut || keyBad ? Theme.amber : Theme.ink2
 
-    function howToRemove() {
-        var u = a.uninstall
-        if (!u) return
-        // Windows PowerShell 5 has no &&: its commands are joined with ;
-        if (u.commands && u.commands.length) { var cmd = u.commands.join(u.shell === "PowerShell" ? "; " : " && ")
-            Bridge.copy(cmd)
-            Store.toast("Copied: " + cmd, "Run it in " + (u.shell || "a terminal") + " to remove " + a.label + ".") }
-        else if (u.url) Bridge.openLink(u.url) }
+    // How to remove: the row opens and the box folds out under its buttons (never only a tooltip, never a toast)
+    function howToRemove() { if (!canRemove) return; open = true; removeOpen = !removeOpen }
 
     action: [
         Btn { objectName: "agentInstall"; readonly property string sid: ag.a.id || ""; small: true; text: "Install"
@@ -129,10 +130,9 @@ StateRow {
     // Claude Code's own command, when it is not on the PATH (studio.toml chat.cli)
     SettingsRows { visible: ag.a.id === "claude" && !!ag.sheet && rows.length > 0; sheet: ag.sheet
         rows: ag.a.id === "claude" && ag.sheet ? ag.sheet.rowsOf("chat", function (x) { return x.key === "chat.cli" }) : [] }
-    Txt { width: parent ? parent.width : 0; kind: "fine"; tone: 2; visible: ag.installed && !!ag.a.uninstall
-        text: "Installed by you or its own installer. Form Studio does not remove it." }
-    Row { spacing: 8
-        Txt { visible: ag.isDefault; kind: "fine"; tone: 2; text: "New conversations use it."; anchors.verticalCenter: parent.verticalCenter }
+    // the row's quieter actions wrap onto a second line rather than cut a label short
+    Flow { width: parent ? parent.width : 0; spacing: 8
+        Txt { visible: ag.isDefault; kind: "fine"; tone: 2; text: "New conversations use it."; height: 24; verticalAlignment: Text.AlignVCenter; wrapMode: Text.NoWrap }
         Btn { objectName: "agentMakeDefault"; readonly property string sid: ag.a.id || ""; visible: !!ag.a.available && !ag.isDefault; small: true; kind: "quiet"
             icon: "pin"; text: "Make default"
             onClicked: Store.post("/chat/defaults", { agent: ag.a.id, model: ag.a.last_model || "default", effort: "" }).then(function () { Store.reloadStudio() }, Store.fail) }
@@ -141,7 +141,13 @@ StateRow {
         Btn { objectName: "secretRemove"; visible: !!ag.k && ag.k.set; small: true; kind: "quiet"; icon: "trash_2"; text: "Remove key"
             tip: "Deletes the key Form Studio kept for it"; onClicked: { kf.text = ""; ag.clearKey() } }
         Btn { visible: !!ag.k && ag.k.set; small: true; kind: "quiet"; text: "Replace key"; onClicked: ag.keying = true }
-        Btn { objectName: "agentRemove"; readonly property string sid: ag.a.id || ""; visible: ag.installed && !!ag.a.uninstall; small: true; kind: "quiet"; icon: "info"
-            text: "How to remove"; tip: "Copies the command that removes " + (ag.a.label || "it") + "; Form Studio never uninstalls another installer's program itself"
+        Btn { objectName: "agentRemove"; readonly property string sid: ag.a.id || ""; visible: ag.canRemove; small: true; kind: "quiet"
+            icon: ag.removeOpen ? "chevron_up" : "trash_2"; text: ag.leftover ? "How to delete what is left" : "How to remove"; active: ag.removeOpen
             onClicked: ag.howToRemove() } }
+    RemoveHow { objectName: "agentRemoveHow"; sid: ag.a.id || ""; visible: ag.removeOpen && ag.canRemove; label: ag.a.label || ""
+        lead: ag.leftover ? "Nothing of " + (ag.a.label || "it") + " works here any more: " + ag.a.leftover.path + " was left behind ("
+                            + ag.a.leftover.why + "). Install it again, or delete it" + ((ag.un.commands || []).length ? " in " + (ag.un.shell || "a terminal") + ":" : ".") : ""
+        commands: ag.un ? ag.un.commands || [] : []; shell: ag.un ? ag.un.shell || "" : ""
+        note: ag.un ? ag.un.note || "" : ""; url: ag.un ? ag.un.url || "" : ""
+        onClose: ag.removeOpen = false }
 }

@@ -58,12 +58,17 @@ Item {
     property string tab: Pages.resolve(props.tab || "general", Store.printOn)
     property bool modulesMade: false              // Modules was opened once: its page is kept (see its Loader)
     onTabChanged: { if (tab === "software") modulesMade = true; pane._anchor = null; pane._watch(null); pane.contentY = 0; pane._keepY = 0
-        if (tab) Store.useNote({ event: "panel", item: "settings_" + tab }) }       // pages opened (form/usage_app.py)
+        if (tab) Store.useNote({ event: "panel", item: "settings_" + tab })        // pages opened (form/usage_app.py)
+        if (tab === "chat") lookAtAgents() }
+    // Agents shows what is installed now: each opening looks again (an agent installed or removed while Form Studio
+    // ran, a file an uninstall left behind), not what the last look found
+    function lookAtAgents() { if (!Store.agentsChecking) Store.refreshAgents() }
     // opened again (a link from a toast, the palette, or after it was closed: the sheet is kept between openings):
     // that page, at that row, fresh; closed, it goes back to General so the page in front is made anew next time
     onPropsChanged: {
         if (props.anchor) jump(props.tab, props.anchor)
         else { search.text = ""; st.query = ""; st.tab = Pages.resolve(props.tab || "general", Store.printOn) }
+        if (st.tab === "chat") lookAtAgents()          // opened again on the same page: no tab change, still a fresh look
     }
     property string query: ""                  // the search: settings, modules, agents, groups and actions
     property var edits: ({})                   // key → new value, not yet saved
@@ -112,6 +117,7 @@ Item {
         if (!Store.setup) Store.checkSetup(); if (!Store.connectInfo) Store.loadConnect()
         st.loadKeys(); st.loadProviders(); st.loadGenerators(); Store.loadSetupPlan()
         if (props.addProvider) st.editingProvider = null
+        if (st.tab === "chat") st.lookAtAgents()
         if (props.anchor) st.jump(st.tab, props.anchor) }
 
     // API keys: kept by Form Studio in a private file, never shown back; only "set" or "not set" comes from the engine

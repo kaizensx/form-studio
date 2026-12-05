@@ -788,6 +788,9 @@ class Journeys(unittest.TestCase):
     def test_api_agents(self):
         self.journey("agents.py", env_extra={"FORM_UITEST_API_AGENTS": "1"})
 
+    def test_agents_remove(self):             # How to remove folds out with the command (select, Copy); a leftover; the log copies
+        self.journey("agents_remove.py")
+
     def test_custom_providers(self):          # a provider added by address, and a model menu with hundreds of models
         self.journey("providers.py", env_extra={"FORM_UITEST_API_AGENTS": "1"})
 

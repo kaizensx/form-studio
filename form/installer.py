@@ -50,6 +50,8 @@ from .isolation import host_home
 from typing import Callable
 
 CLAUDE_DOCS = "https://code.claude.com/docs/en/setup"       # the official install page (docs.claude.com redirects here)
+AGY_DOCS = "https://antigravity.google/docs/getting-started?tab=cli"      # Antigravity CLI: install per OS
+QWEN_ASSETS = "https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/installation"   # Qwen Code's standalone installers
 MCP_DOCS = "https://github.com/kaizensx/form-studio/blob/main/docs/MCP.md"   # adding Form Studio's tools to an agent by hand
 PARTS_PINS = ("bd_warehouse==0.4.0", "py_gearworks==0.0.24")  # the same pins as the [parts] extra in pyproject.toml
 KERNEL_PIN = "build123d==0.13.0"
@@ -280,6 +282,10 @@ def _d_claude(cfg, ctx) -> Found:
     exe = find_claude(cfg)
     if not exe:
         return Found("missing", "Not found. Chat can run Claude Code on your own account, or any other agent you choose.")
+    from .agents.base import leftover
+    dead = leftover(exe)
+    if dead:                                         # what an uninstall left behind is not an install
+        return Found("missing", f"Not installed: {exe} is left over from an uninstall ({dead}).")
     code, out = _run([exe, "--version"], timeout=20)
     v = out.splitlines()[0].strip() if code == 0 and out else ""
     note = path_note(exe, "claude")
@@ -430,12 +436,23 @@ def _m_parts(platform, ctx) -> list[Method]:
             Method("pip", "pip", commands=[f"{_q(sys.executable, platform)} -m pip install {pins}"], needs=("#pip",))]
 
 
+def ps_command(url: str) -> str:
+    """A publisher's PowerShell installer as its page gives it (`irm <url> | iex`), started so it runs from any shell:
+    Form Studio runs install commands through cmd.exe, and the execution policy of the person's PowerShell does not
+    stop a script that is read and run in memory. (Antigravity's CMD installer refuses to start when its own command
+    line holds & or |, which the one-line `curl … && install.cmd` always does in cmd /c: it failed at once on Windows.)"""
+    return f'powershell -NoProfile -ExecutionPolicy Bypass -Command "irm {url} | iex"'
+
+
+def _m_ps(url: str, mid: str = "script", note: str = "") -> Method:
+    return Method(mid, "Official installer (PowerShell)", commands=[ps_command(url)], needs=("powershell",),
+                  note=(note + " " if note else "") + "It installs for this user; no administrator rights needed.")
+
+
 def _m_claude(platform, ctx) -> list[Method]:
     # The commands on the official setup page (CLAUDE_DOCS), unchanged.
     if platform == "windows":
-        return [Method("native", "Official installer",
-                       commands=["curl -fsSL https://claude.ai/install.cmd -o install.cmd && install.cmd && del install.cmd"],
-                       needs=("curl",), note="Anthropic's installer for Windows CMD. No administrator rights needed."),
+        return [_m_ps("https://claude.ai/install.ps1", "native", "Anthropic's installer for Windows."),
                 Method("winget", "winget", commands=["winget install Anthropic.ClaudeCode"], needs=("winget",)),
                 _open(CLAUDE_DOCS, "Open the install guide")]
     out = [Method("native", "Official installer", commands=["curl -fsSL https://claude.ai/install.sh | bash"],
@@ -493,6 +510,10 @@ def _d_cli(cli: str, label: str):
             exe = ad.executable(cfg) if ad else shutil.which(cli)
         if not exe:
             return Found("missing", f"Not found. Form Studio works without it; {label} is one more agent to choose in chat.")
+        from .agents.base import leftover
+        dead = leftover(exe)
+        if dead:                                     # what an uninstall left behind: install it again, or delete it
+            return Found("missing", f"Not installed: {exe} is left over from an uninstall ({dead}).")
         code, out = _run([exe, "--version"], timeout=30)
         v = out.strip().splitlines()[-1].strip() if code == 0 and out.strip() else ""
         note = path_note(exe, (ad.cli if ad else "") or cli)
@@ -517,10 +538,13 @@ def _npm_on_path(cli: str) -> bool:
     return True
 
 
-def _m_npm_cli(package: str, brew_cask: str, docs: str):
-    """The publisher's npm package (and a Homebrew cask where the publisher's package is one)."""
+def _m_npm_cli(package: str, brew_cask: str, docs: str, win_ps: str = ""):
+    """The publisher's npm package (and a Homebrew cask where the publisher's package is one; on Windows the
+    publisher's PowerShell installer first, where there is one)."""
     def methods(platform, ctx) -> list[Method]:
         out = []
+        if platform == "windows" and win_ps:
+            out.append(_m_ps(win_ps, note="The publisher's installer for Windows."))
         if platform == "darwin" and brew_cask:
             out.append(Method("brew", "Homebrew", commands=[f"brew install --cask {brew_cask}"], needs=("brew",)))
         out.append(Method("npm", "npm", commands=[f"npm install -g {package}"], needs=("npm",),
@@ -574,9 +598,17 @@ def uninstall_hint(sid: str, exe: str | None, platform: str | None = None) -> di
     if winget and "winget" in p:
         return {"commands": [winget.replace("winget install", "winget uninstall", 1)], "shell": shell}
     url = next((m.url for m in meths if m.kind == "open" and m.url), "") or sw.homepage
+    home = Path.home()
+    # Qwen Code's standalone installer has its own uninstaller (the launcher in ~/.local/bin or
+    # %LOCALAPPDATA%\qwen-code\bin, the runtime beside it); it keeps ~/.qwen, the settings
+    if sid == "qwen" and ("/qwen-code/" in p or (home / ".local" / "lib" / "qwen-code").is_dir()):
+        return {"commands": [f"irm {QWEN_ASSETS}/uninstall-qwen-standalone.ps1 | iex" if win
+                             else f"curl -fsSL {QWEN_ASSETS}/uninstall-qwen-standalone.sh | bash"],
+                "shell": shell, "url": "https://qwenlm.github.io/qwen-code-docs/en/users/support/Uninstall/"}
+    if sid == "opencode":                                # OpenCode removes itself (its CLI reference: `opencode uninstall`)
+        return {"commands": ["opencode uninstall"], "shell": shell, **({"url": url} if url else {})}
     script = any(any(("install.sh" in c or "install.cmd" in c or "install.ps1" in c) for c in (m.commands or []))
                  for m in meths)
-    home = Path.home()
     exe_p = Path(exe)
     under_home = str(exe_p).replace("\\", "/").lower().startswith(str(home).replace("\\", "/").lower())
     if script and under_home:
@@ -589,7 +621,10 @@ def uninstall_hint(sid: str, exe: str | None, platform: str | None = None) -> di
             share = home / ".local" / "share" / "claude"
             if share.is_dir():
                 cmds.append(rm(share, True))
-        return {"commands": cmds, "shell": shell, **({"url": url} if url else {})}
+        # Anthropic's setup page gives these two; the other publishers document no uninstall for their installer
+        note = "" if sid == "claude" else (f"{sw.label}'s publisher documents no uninstall command; this deletes the "
+                                           "program its installer put there. Your settings are kept.")
+        return {"commands": cmds, "shell": shell, **({"url": url} if url else {}), **({"note": note} if note else {})}
     return {"url": url} if url else None
 
 
@@ -631,23 +666,30 @@ def _m_gemini_signin(platform, ctx) -> list[Method]:
 
 # ---- more agent CLIs (chat workstream): install commands as each publisher documents them -------------------------
 
-def _m_agent_cli(npm: str = "", brew: str = "", curl: str = "", winget: str = "", docs: str = "", win_cmd: str = ""):
+def _m_agent_cli(npm: str = "", brew: str = "", curl: str = "", winget: str = "", docs: str = "", win_ps: str = "",
+                  brew_cask: str = "", win_none: str = ""):
+    """Each OS gets only the commands its publisher documents for it: `curl` (a bash script) never on Windows,
+    `win_ps` (the publisher's PowerShell installer, run as its page says) and winget only there. `win_none`: the
+    publisher documents no way to install it on Windows; that OS gets its page, with this said."""
     def methods(platform, ctx) -> list[Method]:
         out = []
         if curl and platform != "windows":
             out.append(Method("script", "Official installer", commands=[curl], needs=("curl", "bash"),
                               note="The publisher's install script. It installs into your home folder; no password needed."))
-        if win_cmd and platform == "windows":
-            out.append(Method("script", "Official installer", commands=[win_cmd], needs=("curl",),
-                              note="The publisher's installer for Windows CMD. No administrator rights needed."))
+        if win_ps and platform == "windows":
+            out.append(_m_ps(win_ps, note="The publisher's installer for Windows."))
         if brew and platform == "darwin":
             out.append(Method("brew", "Homebrew", commands=[f"brew install {brew}"], needs=("brew",)))
+        if brew_cask and platform == "darwin":
+            out.append(Method("brew", "Homebrew", commands=[f"brew install --cask {brew_cask}"], needs=("brew",)))
         if winget and platform == "windows":
             out.append(Method("winget", "winget", commands=[f"winget install {winget}"], needs=("winget",)))
-        if npm:
+        if npm and not (win_none and platform == "windows"):
             out.append(Method("npm", "npm", commands=[f"npm install -g {npm}"], needs=("npm",),
                               note="Needs Node.js. Installs for this user."))
-        if docs:
+        if win_none and platform == "windows":
+            out.append(Method("download", "Open the install guide", kind="open", url=docs, note=win_none))
+        elif docs:
             out.append(_open(docs, "Open the install guide"))
         return out
     return methods
@@ -688,24 +730,26 @@ AGENT_CLIS = [
     ("antigravity", "Antigravity CLI", "Google's agent (it replaced Gemini CLI for personal Google accounts). Pick it per "
      "conversation; it runs on your own Google account, a Google AI Pro or Ultra plan included.",
      _m_agent_cli(curl="curl -fsSL https://antigravity.google/cli/install.sh | bash",
-                  win_cmd="curl -fsSL https://antigravity.google/cli/install.cmd -o install.cmd && install.cmd && del install.cmd",
-                  docs="https://antigravity.google/docs/cli/getting-started"),
-     "Press Sign in: a terminal window runs `agy`, which opens Google's sign-in in your browser.",
-     "https://antigravity.google/docs/cli/getting-started"),
+                  win_ps="https://antigravity.google/cli/install.ps1", docs=AGY_DOCS),
+     "Press Sign in: a terminal window runs `agy`, which opens Google's sign-in in your browser.", AGY_DOCS),
     ("cursor", "Cursor CLI", "Cursor's agent. Pick it per conversation; it runs on your own Cursor account.",
-     _m_agent_cli(curl="curl https://cursor.com/install -fsS | bash", docs="https://cursor.com/docs/cli/headless"),
+     _m_agent_cli(curl="curl https://cursor.com/install -fsS | bash", docs="https://cursor.com/docs/cli/headless",
+                  win_none="Cursor documents no Windows installer for its CLI on its current pages. Install it by "
+                           "hand from Cursor's page if it offers one, then press Look again."),
      "Run `cursor-agent login` once in a terminal, or set CURSOR_API_KEY.", "https://cursor.com/docs/cli/headless"),
     ("opencode", "OpenCode", "An open-source agent that works with many model providers. Pick it per conversation.",
      _m_agent_cli(npm="opencode-ai", brew="opencode", curl="curl -fsSL https://opencode.ai/install | bash",
                   docs="https://opencode.ai/docs/"),
      "Run `opencode auth login` once in a terminal to connect a provider.", "https://opencode.ai/docs/config"),
     ("qwen", "Qwen Code", "Qwen's agent. Pick it per conversation; it runs on your own API key.",
-     _m_agent_cli(npm="@qwen-code/qwen-code@latest", brew="qwen-code", docs="https://github.com/QwenLM/qwen-code"),
+     _m_agent_cli(npm="@qwen-code/qwen-code@latest", brew="qwen-code", docs="https://github.com/QwenLM/qwen-code",
+                  curl=f"curl -fsSL {QWEN_ASSETS}/install-qwen-standalone.sh | bash",
+                  win_ps=f"{QWEN_ASSETS}/install-qwen-standalone.ps1"),
      "Run `qwen` once in a terminal to choose how it signs in, or set an API key (for example DASHSCOPE_API_KEY).",
      "https://github.com/QwenLM/qwen-code"),
     ("copilot", "GitHub Copilot CLI", "GitHub's agent. Pick it per conversation; it needs a GitHub Copilot plan.",
-     _m_agent_cli(npm="@github/copilot", brew="copilot-cli", winget="GitHub.Copilot",
-                  docs="https://github.com/github/copilot-cli"),
+     _m_agent_cli(npm="@github/copilot", brew_cask="copilot-cli", winget="GitHub.Copilot",
+                  docs="https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli"),
      "Run `copilot` once in a terminal and use /login, or set COPILOT_GITHUB_TOKEN.",
      "https://github.com/github/copilot-cli"),
 ]
@@ -887,7 +931,8 @@ REGISTRY: list[Software] = [
     Software("agent.claude", "Form Studio tools in Claude Code", "Lets Claude Code call Form Studio (design, check, slice) from chat and from a terminal.",
              "recommended", "ai", _d_agent("agent.claude", "Claude Code"), _m_agent("agent.claude"), needs=("claude",)),
     Software("codex", "Codex", "OpenAI's agent. Pick it per conversation; it runs on your own OpenAI account.",
-             "optional", "agents", _d_cli("codex", "Codex"), _m_npm_cli("@openai/codex", "codex", "https://developers.openai.com/codex/cli"),
+             "optional", "agents", _d_cli("codex", "Codex"), _m_npm_cli("@openai/codex", "codex", "https://developers.openai.com/codex/cli",
+                                                                win_ps="https://chatgpt.com/codex/install.ps1"),
              size="about 90 MB", homepage="https://developers.openai.com/codex/cli"),
     Software("codex.signin", "Codex sign-in", "Codex answers only when it is signed in or has an API key.",
              "optional", "agents", _d_agent_signin("codex", "Codex"),

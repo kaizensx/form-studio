@@ -61,10 +61,16 @@ Column {
                     : "Installed " + lg.done + " of " + lg.steps.length + (lg.skippedN ? " · " + lg.skippedN + " skipped" : "") }
             // the clock counts only the time Form Studio itself works: it stops while only the person can move the setup on
             Txt { kind: "fine"; mono: true; anchors.verticalCenter: parent.verticalCenter; visible: !!lg.job; text: lg.job ? Math.round(lg.job.seconds) + " s" + (lg.onlyYou ? " · paused" : "") : "" }
-            Tag { visible: !!lg.job && lg.job.fake; text: "simulated"; kind: "simulated"; anchors.verticalCenter: parent.verticalCenter } }
-        Btn { small: true; kind: "quiet"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            icon: lg.open ? "chevron_up" : "chevron_down"; text: (lg.open ? "Hide the log" : "Show the log") + " · " + lg.lines.length
-            onClicked: Store.installLogOpen = !Store.installLogOpen } }
+            Tag { visible: !!lg.job && !!lg.job.fake; text: "simulated"; kind: "simulated"; anchors.verticalCenter: parent.verticalCenter } }
+        Row { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 4
+            Btn { objectName: "installLogCopy"; small: true; kind: "quiet"; visible: lg.lines.length > 0
+                readonly property int st: lg.copied
+                icon: st === 1 ? "check" : "copy"; text: st === 1 ? "Copied" : st === -1 ? "Select and copy" : "Copy log"
+                tip: st === -1 ? "The system did not take it: the log is open and selected, press " + (Bridge.platform === "darwin" ? "⌘C" : "Ctrl+C") : "Copies every line of the log"
+                onClicked: lg.copyLog() }
+            Btn { objectName: "installLogToggle"; small: true; kind: "quiet"
+                icon: lg.open ? "chevron_up" : "chevron_down"; text: (lg.open ? "Hide the log" : "Show the log") + " · " + lg.lines.length
+                onClicked: Store.installLogOpen = !Store.installLogOpen } } }
     // What did not install, each with why and what to do: Retry, its download page, the command to run by hand. A
     // failure never pauses setup: the rest finished, and nothing here holds Form Studio up.
     Rectangle { objectName: "installFailed"; visible: !lg.running && lg.failedSteps.length > 0; width: parent.width
@@ -150,14 +156,49 @@ Column {
     Txt { visible: !lg.open && lg.lines.length > 0; width: parent.width; mono: true; font.pixelSize: 11; tone: 3
         elide: Text.ElideRight; wrapMode: Text.NoWrap
         text: lg.lines.length ? (lg.lines[lg.lines.length - 1].kind === "cmd" ? "$ " : "") + lg.lines[lg.lines.length - 1].text : "" }
-    Rectangle { visible: lg.open; width: parent.width; height: 168; radius: Theme.rMd; color: Theme.glassWell; border.color: Theme.rule; clip: true
-        ListView {
-            id: list; anchors.fill: parent; anchors.margins: 8; model: lg.lines; clip: true; boundsBehavior: Flickable.StopAtBounds
-            ScrollBar.vertical: ScrollBar { width: 6 }
-            onCountChanged: Qt.callLater(positionViewAtEnd)
-            onVisibleChanged: if (visible) Qt.callLater(positionViewAtEnd)
-            delegate: Txt { required property var modelData
-                width: list.width - 8; mono: true; font.pixelSize: 11; wrapMode: Text.WrapAnywhere
-                text: (modelData.kind === "cmd" ? "$ " : "") + modelData.text
-                color: modelData.kind === "cmd" ? Theme.ink : modelData.kind === "err" ? Theme.signal : modelData.kind === "note" ? Theme.amber : Theme.ink3 } } }
+    // the whole log: text a person can select and copy (a line, a few, or all of it with Copy log), never pictures of
+    // lines. One TextEdit, so a selection runs across lines; it follows the newest line unless the person scrolled up
+    // to read or is selecting.
+    function plain() { return lg.lines.map(function (l) { return (l.kind === "cmd" ? "$ " : "") + l.text }).join("\n") }
+    function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+    readonly property string rich: lg.lines.map(function (l) {
+        var c = l.kind === "cmd" ? Theme.ink : l.kind === "err" ? Theme.signal : l.kind === "note" ? Theme.amber : Theme.ink3
+        return "<span style=\"color:" + c + "\">" + lg.esc((l.kind === "cmd" ? "$ " : "") + l.text) + "</span>" }).join("<br>")
+    Rectangle { objectName: "installLogBody"; visible: lg.open; width: parent.width; height: 168; radius: Theme.rMd; color: Theme.glassWell; border.color: Theme.rule; clip: true
+        Flickable {
+            id: list; objectName: "installLogScroll"; anchors.fill: parent; anchors.margins: 8; anchors.rightMargin: 4; clip: true
+            boundsBehavior: Flickable.StopAtBounds; contentWidth: width; contentHeight: logText.implicitHeight
+            interactive: false                                      // a drag selects text; the wheel and the bar scroll
+            readonly property bool atEnd: contentY >= contentHeight - height - 24
+            property bool follow: true
+            WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: function (e) {
+                    var d = e.pixelDelta.y !== 0 ? e.pixelDelta.y : e.angleDelta.y / 3
+                    list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY - d))
+                    list.follow = list.atEnd } }
+            function toEnd() { if (follow && !logText.selectedText) contentY = Math.max(0, contentHeight - height) }
+            onContentHeightChanged: Qt.callLater(toEnd)
+            onVisibleChanged: if (visible) { follow = true; Qt.callLater(toEnd) }
+            ScrollBar.vertical: ScrollBar { width: 6; onPressedChanged: if (!pressed) list.follow = list.atEnd }
+            TextEdit {
+                id: logText; objectName: "installLogText"
+                width: list.width - 8
+                readOnly: true; selectByMouse: true; persistentSelection: true
+                textFormat: TextEdit.RichText; wrapMode: TextEdit.WrapAnywhere
+                text: lg.rich
+                font.family: Theme.mono; font.pixelSize: 11
+                color: Theme.ink3; selectionColor: Theme.alpha(Theme.datum, 0.35); selectedTextColor: Theme.ink
+                renderType: Theme.textRender
+                Accessible.role: Accessible.StaticText
+                Accessible.name: lg.plain()
+            } }
+    }
+    property int copied: 0
+    function copyLog() {
+        var ok = Bridge.copy(lg.plain())
+        lg.copied = ok ? 1 : -1
+        copiedT.restart()
+        if (!ok) { Store.installLogOpen = true; Qt.callLater(function () { logText.selectAll() }) }   // ready for Ctrl/Cmd+C
+        return ok }
+    Timer { id: copiedT; interval: 1800; onTriggered: lg.copied = 0 }
 }

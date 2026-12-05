@@ -265,6 +265,48 @@ class _Held(QObject):
         return False
 
 
+def os_copy(text: str, platform: str | None = None, run=None) -> bool:
+    """The clipboard through the operating system's own command: PowerShell's Set-Clipboard on Windows (UTF-8 on its
+    stdin, so any character survives), pbcopy on macOS, wl-copy, xclip or xsel on Linux. True when one of them took it."""
+    platform = platform or sys.platform
+    run = run or subprocess.run
+    if platform.startswith("win"):
+        tries = [["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                  "[Console]::InputEncoding = [Text.Encoding]::UTF8; Set-Clipboard -Value ([Console]::In.ReadToEnd())"]]
+    elif platform == "darwin":
+        tries = [["pbcopy"]]
+    else:
+        tries = [["wl-copy"], ["xclip", "-selection", "clipboard"], ["xsel", "--clipboard", "--input"]]
+    for argv in tries:
+        if not shutil.which(argv[0]):
+            continue
+        try:
+            r = run(argv, input=text.encode("utf-8"), capture_output=True, timeout=10,
+                    env=dict(os.environ, LANG=os.environ.get("LANG") or "en_US.UTF-8"),
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if r.returncode == 0:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            continue
+    return False
+
+
+def copy_text(text: str) -> bool:
+    """Text on the clipboard, checked: Qt, then the system's tool, then Qt again after a moment."""
+    cb = QGuiApplication.clipboard()
+
+    def there() -> bool:
+        return (cb.text() or "").replace("\r\n", "\n") == text.replace("\r\n", "\n")
+    cb.setText(text)
+    if there():
+        return True
+    time.sleep(0.05)                     # the program holding it open lets go within moments, mostly
+    cb.setText(text)
+    if there():
+        return True
+    return os_copy(text)
+
+
 class Bridge(QObject):
     reply = Signal(int, bool, "QVariant")
     keyHeld = Signal(str, bool)                # (key, down): X and Space on the stage (_Held)
@@ -658,9 +700,12 @@ class Bridge(QObject):
             style = style.toVariant()
         return to_html(text, style if isinstance(style, dict) else None)
 
-    @Slot(str)
-    def copy(self, text: str):
-        QGuiApplication.clipboard().setText(text)
+    @Slot(str, result=bool)
+    def copy(self, text: str) -> bool:
+        """Put text on the clipboard and say whether it is there. Qt's clipboard first; read back, because on Windows
+        another program holding the clipboard open (a clipboard manager, a remote desktop) makes the write fail without
+        a word ("pressing it copies nothing"). Then the system's own tool (os_copy), then Qt once more."""
+        return copy_text(text)
 
     @Slot(result=str)
     def clipboardText(self) -> str:

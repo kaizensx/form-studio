@@ -226,7 +226,8 @@ def known_dirs(platform: str | None = None, home: Path | None = None, env: dict 
             out.append(Path(appdata) / "npm")
         if local:
             lp = Path(local)
-            out += [lp / "agy" / "bin", lp / "Programs" / "Ollama", lp / "Microsoft" / "WinGet" / "Links",
+            out += [lp / "agy" / "bin", lp / "qwen-code" / "bin", lp / "Programs" / "OpenAI" / "Codex" / "bin",
+                    lp / "Programs" / "Ollama", lp / "Microsoft" / "WinGet" / "Links",
                     lp / "Volta" / "bin", lp / "pnpm"]
         out += [home / ".bun" / "bin", home / ".cargo" / "bin", home / "scoop" / "shims"]
     else:

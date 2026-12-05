@@ -176,6 +176,15 @@ def make_handler(st: Studio):
                 if q.get("refresh"):                        # agents workstream: look for providers and local servers again
                     from .agents import providers as _prov
                     _prov.forget()
+                    from .agents import base as _agent_base     # and each agent app: installed or removed since
+                    _agent_base.forget_leftovers()
+                    from .agents.claude import Claude as _Claude
+                    _Claude._AUTH.clear()
+                    from . import userpath as _userpath         # a program installed since: its folder on the PATH
+                    try:
+                        _userpath.widen_process_path(force=True)
+                    except Exception:                          # noqa: BLE001 (looking again never fails on this)
+                        pass
                 return self._json(st.chat.status())
             if path.startswith("/api/conversations"):       # saved conversations (chat workstream)
                 return self._conv_get(path, q)

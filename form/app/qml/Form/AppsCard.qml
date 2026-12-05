@@ -1,4 +1,5 @@
 import QtQuick
+import FormNative
 
 // Settings › Agents › Connected apps: Form Studio's tools inside the apps found on this computer (Cursor, Claude
 // Desktop, VS Code, Antigravity, Windsurf and the agent CLIs, over MCP; the same tools, the full set). Each app is one
