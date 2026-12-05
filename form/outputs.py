@@ -188,7 +188,8 @@ def _publish(st, p: dict, files: dict, kind: str, rev, source: str, replace_kind
 def document(st, p: dict, kind: str, data, ext: str = "json", source: str = "", rev: int | None = None,
              also: dict | None = None) -> dict:
     """Write a tool's result as a document in the outputs folder: <id>_rNN_<kind>.<ext>, and `also` ({ext: data})
-    beside it (a CSV with the JSON, a Markdown summary). data: a dict or list (written as JSON for ext json, else as
+    beside it (a CSV with the JSON, a Markdown summary). An `also` key may carry a name before its extension
+    ("curve.png" is written as <id>_rNN_<kind>.curve.png). data: a dict or list (written as JSON for ext json, else as
     Markdown for md), str, bytes or a path. Returns {ext: absolute path}."""
     rev = int(p["head"] if rev is None else rev)
     stem = f"{p['id']}_r{rev:02d}_{safe(kind)}"
@@ -199,7 +200,7 @@ def document(st, p: dict, kind: str, data, ext: str = "json", source: str = "", 
             x = json.dumps(x, indent=1, default=str) if e == "json" else to_markdown(kind.replace("_", " ").capitalize(), x)
         files[f"{stem}.{e}"] = x if not isinstance(x, Path) else str(x)
     pub = publish(st, p, files, kind=f"doc:{kind}", rev=rev, source=source)
-    return {Path(k).suffix.lstrip("."): v for k, v in pub.items()}
+    return {k[len(stem) + 1:]: v for k, v in pub.items()}          # "json", "md", "csv", "curve.png", ...
 
 
 def sync_pipeline(st, pid: str) -> dict:

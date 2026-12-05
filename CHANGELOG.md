@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Cost comparison: every material priced, today's mould prices, a chart and what moves the numbers
+
+- Each common material of each process has its own price, read from a public page with the date: PLA, PETG, ABS, ASA, TPU, nylon, carbon-fibre nylon and PC filament; 7075 aluminium, mild steel, 304 stainless, brass and acetal stock for CNC; PC, acetal, PA6 and polystyrene granulate for moulding. Choose the material with `options` (for example PETG for FDM, 6061 for CNC), and the cost line names it, such as "Filament (PETG)". A price you give for a material that is not being costed now changes nothing and the notes say so, instead of being shown under another material's name.
+- Filament prices now share one basis: the price Prusa's store shows without EU VAT. PLA moved from 32.99 to 23.17 EUR/kg as a result.
+- The mould estimate is now in today's prices. The textbook model is multiplied by the change in the US producer price index for industrial moulds since 2003 (× 1.64). Next to it you get the low, typical and high tool price that moulding services publish for a part like yours, by complexity, size and cavities, converted with the dated ECB rate. You can also price the tool from that range.
+- `cost_compare` now writes a cost-per-part curve against quantity (CSV and a PNG chart with the crossovers marked and the published mould range shaded) and a sensitivity table. The table shows which rates and estimates move the cost per part and the crossovers most. These files go into the design's outputs folder with the report.
+- When a part fails the moulding checks, the result lists what to change: core out thick sections to the resin's wall, add draft, remove undercuts. It shows how much shorter the cooling would be, but it does not price a part that does not exist. Once the changed part is designed, `variants` costs it from its own geometry on the same curve.
+
 ### Settings › Agents: installing and removing agent apps, on every system
 
 - How to remove now opens a box under the agent's row, with the exact command for your system (PowerShell on Windows, a terminal elsewhere). You can select the text with the mouse, and Copy says "Copied" on the button itself. Before, the button's label was cut off ("How to remo…"), the help was only in a tooltip, and pressing it copied nothing. Several Settings rows were missing the link to the app's clipboard and links, so their Copy and Open page buttons did nothing: Connected apps, model generators and Live remedies are fixed too. Your own programs on Settings › Modules get the same box instead of a toast.

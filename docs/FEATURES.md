@@ -791,8 +791,12 @@ unfold's flat area, cut length and bends. Moulding follows Boothroyd, Dewhurst a
 fill, cooling and resetting times, mould base and cavity hours. Every rate is published, cited and dated, or a
 process parameter labelled assumed; money is never assumed, and a line nobody priced is left out and says what to
 set. Cost per part against quantity, the cheapest process at each quantity and where one process overtakes another
-("Injection moulding costs less per part than FDM printing from about 628 parts"), each with its arithmetic. Your
-shop's rates and currency in Settings › Costs. `form cost`; MCP `estimate_cost`, `cost_compare`, `cost_rates`; the
+("Injection moulding costs less per part than FDM printing from about 628 parts"), each with its arithmetic. Each
+common material of each process has its own dated price (PETG, ASA, TPU, nylon, PC filament; 7075, steel, stainless,
+brass, acetal stock; PC, acetal, PA6 granulate), and the mould is priced today, beside the range moulding services
+publish. The comparison is delivered as a cost curve (CSV and a chart with the crossovers marked), a sensitivity
+table of what moves the numbers most, and a report; a part that fails moulding gets the changes to make, and the
+changed design is costed on the same curve. Your shop's rates and currency in Settings › Costs. `form cost`; MCP `estimate_cost`, `cost_compare`, `cost_rates`; the
 Bench's Cost per process. See [COST.md](COST.md).
 
 ## Lattices and TPMS infill

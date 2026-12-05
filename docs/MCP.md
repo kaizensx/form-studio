@@ -2992,19 +2992,27 @@ built from its drivers, as fixed lines (tooling, setups, programming) and per-pa
 formula and the evidence of every input, and the cost per part at each of `quantities` (default 1, 10, 100,
 1000, 10000). FDM uses the slicer's grams and hours when sliced; CNC the current CAM simulation's cycle time
 and the setups manufacturability counts; moulding follows Boothroyd-Dewhurst-Knight (clamp from projected
-area, cycle = fill + cooling h²/(π²α)·ln(4/π·(Ti−Tm)/(Tx−Tm)) + resetting, mould base and cavity points);
+area, cycle = fill + cooling h²/(π²α)·ln(4/π·(Ti−Tm)/(Tx−Tm)) + resetting, mould base and cavity points in
+the book's dollars × the US producer price index for industrial moulds since then; `mould_range` gives the
+low/typical/high tool price moulding services publish for the part's class, converted with a dated rate);
 sheet metal the unfold's flat area, cut length and bends; purchased parts the parts list at prices the person
 gave. Rates come from a table where each is sourced (published, cited, dated) or an assumed process parameter;
 money is never assumed. `shop` picks one of the person's shops (their rates, specified); `currency` converts
 with the ECB reference rate or the shop's own; `rates` overrides rates for this call ({"labour": 45}): each id
 one the models read (cost_rates lists them) or a material price (fdm.material.<KEY>, cnc.stock.<KEY>,
-im.resin.<KEY>, lpbf.powder.<KEY>, sheet.material.<KEY>), each a number >= 0, else refused; `options` per
-process, the whole list: {"cnc": {"tool_d", "axes", "material"}, "injection": {"resin", "cavities" (whole,
->= 1), "pull", "resin_price"}, "sheet_metal": {"sheet": flat_pattern options}}; other processes take none, and
-a flat option ({"resin": "PC"}) or an unknown key is refused. Sheet metal is priced by the design's own metal
+im.resin.<KEY>, lpbf.powder.<KEY>, sheet.material.<KEY>), each a number >= 0, else refused; a rate no line
+read is named in the notes (a PETG price under fdm.material.PLA changes nothing: cost in PETG with
+options.fdm.material). `options` per process, the whole list: {"fdm": {"material": PLA, PETG, ABS, ASA, TPU,
+PA, PA-CF, PC, ...}, "cnc": {"tool_d", "axes", "material" ("metal"/"plastic" or a stock), "stock": AL-6061,
+AL-7075, STEEL, STAINLESS, BRASS, POM, PEEK, ...}, "injection": {"resin", "cavities" (whole, >= 1), "pull",
+"resin_price", "mould": "model" (default) | "low" | "typical" | "high" (the published range)}, "sheet_metal":
+{"sheet": flat_pattern options}}; other processes take none, and a flat option ({"resin": "PC"}) or an unknown
+key is refused. The table prices each common material of each process (cost_rates lists them, each sourced
+and dated); a material without a published price is not counted and says what to set. Sheet metal is priced by the design's own metal
 (aluminium grades, steel; any other metal only at your shop's sheet.material.<KEY>, else not counted).
 A line without a value has amount null and `needs`: it is left out of the totals (not_counted), never
-guessed. full=true returns every input with its source.
+guessed. `sensitivity` ranks the inputs that move cost per part most. full=true returns every input with its
+source.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3031,7 +3039,16 @@ moulding, plus sheet metal for a sheet part. Returns the cheapest process at eac
 the cheapest changes, e.g. "Injection moulding costs less per part than FDM printing from about 628 parts")
 and every pairwise crossover, each with its arithmetic (ΔF / ΔV) and the evidence of the lines it rests on.
 Crossovers use counted lines only; a process with lines not counted says which. Purchased parts are listed
-apart. Same rates, shops and options as estimate_cost. A quote-style estimate, not a quote.
+apart. Same rates, shops and options as estimate_cost (options.fdm.material, options.cnc.stock,
+options.injection.resin cost each process in the material asked). A quote-style estimate, not a quote.
+Also returns `sensitivity` (each rate and estimated driver moved by a span set by its evidence, the mould by
+the published range; which inputs change cost per part and the crossovers most) and writes, in the design's
+outputs folder: the report (.md), the lines (.csv), the cost-per-part curve (curve.csv, and curve.png with
+the crossovers marked and the published mould range as a band) and the sensitivity table (sensitivity.csv).
+When the part fails moulding checks, `redesign` says what to change (core thick sections to an even wall,
+draft, undercuts) and how to cost the changed part: build it as its own design (you design it), then
+`variants`: ["<design id>"] (or [{"project": id, "processes": [...]}]) costs it on the same curve, keyed
+"<process>@<id>", with its crossovers against this part's processes.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3042,6 +3059,7 @@ apart. Same rates, shops and options as estimate_cost. A quote-style estimate, n
 | `shop` | string |  |
 | `currency` | string |  |
 | `rates` | object \| null |  |
+| `variants` | array \| null |  |
 | `full` | boolean |  |
 
 ### `cost_rates`

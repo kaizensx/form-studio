@@ -91,6 +91,8 @@ PROBES = {
     "apply_lighter.changes": {"project": FIXTURE, "changes": {BOGUS: 1.0}},
     "freecad_partdesign.edit": {"project": FIXTURE, "edit": {BOGUS: 1.0}},
     "mass_properties.pose": {"project": FIXTURE, "pose": {BOGUS: 1.0}},
+    # a variant is another design's id: refused, named, before anything is costed
+    "cost_compare.variants": {"project": FIXTURE, "variants": [BOGUS]},
 }
 
 # tool (every argument) or tool.arg -> the written reason it cannot be read strictly. Empty: every argument is strict.

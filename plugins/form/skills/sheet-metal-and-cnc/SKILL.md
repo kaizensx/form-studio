@@ -37,8 +37,11 @@ The process shapes the part from the first feature. Rules per process, the calls
    below the blank); one setup with tabs only when asked (`workholding="one"`) or when the part cannot be held
    turned over, and then name the plate or spoilboard under it and how deep the cuts go into it. Quote the
    machine the cycle time used (`machine_assumed` when none was named).
-7. **Cost when asked:** `cost_compare(project, quantities=[1, 10, 100, 1000])` says which process is cheapest at
-   each quantity and where they cross; every rate is sourced, the person's or assumed.
+7. **Cost when asked:** `cost_compare(project, quantities=[1, 10, 100, 1000], options={"fdm": {"material": "PETG"},
+   "cnc": {"stock": "AL-6061"}, "injection": {"resin": "ABS"}})` says which process is cheapest at each quantity and
+   where they cross, in the materials asked; every rate is sourced, the person's or assumed. Hand over its files (the
+   curve chart, the curve and sensitivity CSVs, the report). When moulding fails its checks, `redesign` says what to
+   change: design that variant yourself, then cost it with `variants=["<id>"]`; never price a variant by hand.
 
 Say what each result is: a check is computed on the model, a CAM run is "simulated, not proven on a machine", a
 cost is a quote-style estimate and not a quote. Nothing is uploaded or ordered.

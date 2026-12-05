@@ -89,8 +89,9 @@ def fdm(d: dict, R) -> dict:
     """material (grams × price/kg) + machine (hours × (printer price / life hours)) + electricity + labour."""
     L = Ledger("fdm", R.currency)
     g, h = d.get("grams"), d.get("hours")
-    price = d.get("price_per_kg") or R.material("fdm.material.", d.get("material_key") or "PLA")
-    L.add("Filament", "part", v(g) / 1000 * v(price), f"{_f(v(g))} g / 1000 × {_f(v(price))} {R.currency}/kg", [g, price])
+    key = d.get("material_key") or "PLA"
+    price = d.get("price_per_kg") or R.material("fdm.material.", key)
+    L.add(f"Filament ({key})", "part", v(g) / 1000 * v(price), f"{_f(v(g))} g / 1000 × {_f(v(price))} {R.currency}/kg", [g, price])
     pp, life = R.get("fdm.printer_price"), R.get("fdm.life_h")
     L.add("Printer time (write-off)", "part", v(h) * v(pp) / v(life),
           f"{_f(v(h))} h × {_f(v(pp))} {R.currency} / {_f(v(life))} h", [h, pp, life])
@@ -102,7 +103,7 @@ def fdm(d: dict, R) -> dict:
     else:
         _labour(L, R, "fdm.post_min", "Labour per part (supports, check)")
     _setup(L, R, "print.setup_min", "Build job setup")
-    return L.result()
+    return L.result({"material": key})
 
 
 def _labour(L, R, rid: str, item: str, hours_key: bool = False):
@@ -187,9 +188,10 @@ def cnc(d: dict, R) -> dict:
     """stock + setups × setup time + cycle time × (machine + operator) + tool wear; programming once."""
     L = Ledger("cnc", R.currency)
     box, dens = d["stock_mm3"], d["density_g_cm3"]
-    sp = d.get("stock_price") or R.material("cnc.stock.", d.get("material_key"))
+    key = d.get("material_key")
+    sp = d.get("stock_price") or R.material("cnc.stock.", key)
     kg = v(box) / 1000 * v(dens) / 1000
-    L.add("Stock", "part", kg * v(sp), f"{_f(v(box) / 1000)} cm³ × {_f(v(dens))} g/cm³ = {_f(kg)} kg × {_f(v(sp))} {R.currency}/kg",
+    L.add(f"Stock ({key})" if key else "Stock", "part", kg * v(sp), f"{_f(v(box) / 1000)} cm³ × {_f(v(dens))} g/cm³ = {_f(kg)} kg × {_f(v(sp))} {R.currency}/kg",
           [box, dens, sp])
     cyc, mach, lab = d["cycle_s"], R.get("cnc.machine_per_h"), R.get("labour")
     run = v(cyc) / 3600 * (v(mach) + v(lab))
@@ -202,7 +204,7 @@ def cnc(d: dict, R) -> dict:
           f"{_f(v(n))} setups × {_f(v(ld))} min / 60 × ({_f(v(mach))} + {_f(v(lab))}) {R.currency}/h", [n, ld, mach, lab])
     _setup(L, R, "cnc.setup_min", "Setups", d["setups"])
     _setup(L, R, "cnc.program_min", "Programming (once)")
-    return L.result()
+    return L.result({"material": key})
 
 
 # ---- injection moulding -----------------------------------------------------------------------------------------
@@ -304,10 +306,16 @@ def injection(d: dict, R, resins: dict, machines: list) -> dict:
     sg = drv("sg", rz["sg"] if rz else d.get("density_g_cm3", {}).get("value") if d.get("density_g_cm3") else None,
              "g/cm³", "sourced" if rz else (d.get("density_g_cm3") or {}).get("evidence", "missing"),
              "BDK Table 8.5" if rz else (d.get("density_g_cm3") or {}).get("source", ""), "Specific gravity")
-    L.add("Resin", "part", v(vol) / 1000 * v(sg) / 1000 * v(rp),
+    L.add(f"Resin ({resin_id})", "part", v(vol) / 1000 * v(sg) / 1000 * v(rp),
           f"{_f(v(vol) / 1000)} cm³ × {_f(v(sg))} g/cm³ / 1000 × {_f(v(rp))} {R.currency}/kg", [vol, sg, rp])
     L.notes.append("Runner material is taken as reground; scrap, colourant and packing are not counted.")
-    # mould
+    # mould: BDK's estimate from the geometry, in the book's dollars escalated to today by the US producer price
+    # index for industrial moulds, beside the price range published by moulding services today
+    esc = R.get("im.mould_escalation")
+    rng = mould_range(R, n, sides, size)
+    out["mould_range"] = rng
+    basis = str(d.get("mould_basis") or "model")
+    model_total = None
     if _ok(Ap, depth) and size:
         a, b, cols, rows = plate(size[0] / 10, size[1] / 10, n, sides)
         Ac, hp = a * b, v(depth) / 10 + 15
@@ -315,8 +323,7 @@ def injection(d: dict, R, resins: dict, machines: list) -> dict:
         out["mould_base"] = {"plate_cm": [round(a, 2), round(b, 2)], "grid": [cols, rows], "Ac_cm2": round(Ac, 2),
                              "hp_cm": round(hp, 2), "usd": round(cb, 2)}
         base_d = drv("im.mould_base", cb, "USD", "computed (BDK Eq. 8.8)",
-                     f"1000 + 0.45 × {_f(Ac)} cm² × {_f(hp)}^0.4 cm = {_f(cb)} USD", "Mould base")
-        L.add("Mould base", "fixed", cb * usd if usd else None, f"{_f(cb)} USD × {_f(usd)} {R.currency}/USD", [base_d, usd_d])
+                     f"1000 + 0.45 × {_f(Ac)} cm² × {_f(hp)}^0.4 cm = {_f(cb)} USD (book date)", "Mould base")
         apc = v(Ap) / 100
         faces = d.get("faces")
         X = 0.01 * v(faces) if _ok(faces) else float("nan")
@@ -333,14 +340,73 @@ def injection(d: dict, R, resins: dict, machines: list) -> dict:
                     f"{_f(v(faces))} faces, estimated); area 5 + 0.085 × {_f(apc)}^{_f(v(ex))} = {_f(mpo)}; side-pulls 65 × "
                     f"{sides}; finish {_f(v(fin))} × ({_f(mx)} + {_f(mpo)})", "Cavity and core hours")
         mm, mexp = R.get("im.mould_maker_per_h"), R.get("im.multicavity_m")
-        L.add("Cavities and cores", "fixed", v(pts_d) * v(mm) * n ** v(mexp),
-              f"{_f(v(pts_d))} h × {_f(v(mm))} {R.currency}/h × {n}^{_f(v(mexp))}", [pts_d, faces, mm, mexp, ex, fin])
+        base_amt = cb * usd * v(esc) if usd else None
+        cav_amt = v(pts_d) * v(mm) * n ** v(mexp) * v(esc)
+        if math.isfinite(cav_amt) and base_amt is not None:
+            model_total = base_amt + cav_amt
+        if basis == "model":
+            L.add("Mould base", "fixed", base_amt,
+                  f"{_f(cb)} USD × {_f(usd)} {R.currency}/USD × {_f(v(esc))} (price change since the book)",
+                  [base_d, usd_d, esc])
+            L.add("Cavities and cores", "fixed", cav_amt,
+                  f"{_f(v(pts_d))} h × {_f(v(mm))} {R.currency}/h × {n}^{_f(v(mexp))} × {_f(v(esc))} (price change since the book)",
+                  [pts_d, faces, mm, mexp, ex, fin, esc])
         L.notes.append("Complexity counts every B-rep face as one surface patch (X = 0.01 per face); holes and "
-                       "depressions are not counted apart. Mould costs are in the book's dollars, not adjusted for inflation.")
-    else:
+                       "depressions are not counted apart. The mould is Boothroyd-Dewhurst-Knight's estimate in the "
+                       f"book's dollars × {_f(v(esc))}, the change in the US producer price index for industrial moulds "
+                       "(Dec 2003 = 100 to Oct 2026); moulding-machine rates stay in the book's dollars.")
+    elif basis == "model":
         L.add("Mould", "fixed", None, "mould base + cavities and cores", [Ap, depth],
               needs="the projected area and depth (manufacturability for injection)")
+    if basis != "model":
+        amt = rng.get(basis)
+        L.add(f"Mould (published price, {basis})", "fixed", amt,
+              f"{rng['class']} tool: {rng['formula'][basis]}", rng["inputs"],
+              needs=None if amt is not None else "an exchange rate for the published US dollar prices")
+    out["mould"] = {"basis": basis, "model": None if model_total is None else round(model_total, 2),
+                    "low": rng.get("low"), "typical": rng.get("typical"), "high": rng.get("high"), "currency": R.currency}
+    if model_total is not None and rng.get("low") is not None:
+        if model_total < rng["low"] or model_total > rng["high"]:
+            L.notes.append(f"The geometry model's mould ({model_total:,.0f} {R.currency}) is "
+                           f"{'below' if model_total < rng['low'] else 'above'} the {rng['class']} tool range moulding "
+                           f"services publish ({rng['low']:,.0f} to {rng['high']:,.0f} {R.currency}); "
+                           "options.injection.mould = \"typical\" (or low, high) prices the tool from that range.")
     return L.result(out)
+
+
+def mould_range(R, cavities: int, side_actions: int, plan_mm) -> dict:
+    """What moulding services publish a tool costs today, low / typical / high, in the shop's currency: a simple
+    aluminium tool for a small part, plus each side action, or a complex tool when the part needs more than two side
+    actions or is over 250 mm across; times n^m for n cavities (BDK Eq. 8.16). The class rule is Form Studio's."""
+    big = bool(plan_mm) and max(plan_mm) > 250
+    cls = "complex" if side_actions > 2 or big else "simple"
+    usd, how = R.fx("USD")
+    m = R.get("im.multicavity_m")
+    k = max(1, int(cavities)) ** v(m)
+    ids = {b: R.get(f"im.market.{cls}_{b}") for b in ("low", "typical", "high")}
+    sa = {"low": R.get("im.market.side_action_low"), "high": R.get("im.market.side_action_high")}
+    sides = side_actions if cls == "simple" else 0
+    out = {"class": cls, "currency": R.currency, "cavities": int(cavities), "side_actions": int(side_actions),
+           "why": (f"{'more than two side actions' if side_actions > 2 else 'over 250 mm across'}: a complex tool"
+                   if cls == "complex" else f"a simple single-cavity aluminium tool"
+                   + (f" with {side_actions} side action{'s' if side_actions != 1 else ''}" if side_actions else "")),
+           "rule": "simple: no more than two side actions and under 250 mm across (Form Studio's rule); each side "
+                   "action adds its published price; n cavities × n^0.7 (BDK Eq. 8.16)",
+           "formula": {}, "inputs": [ids["low"], ids["typical"], ids["high"], sa["low"], sa["high"], m]}
+    for b in ("low", "typical", "high"):
+        base = v(ids[b])                                   # already in the shop's currency (converted by get)
+        add = 0.0
+        if sides:
+            add_lo, add_hi = v(sa["low"]), v(sa["high"])
+            add = sides * {"low": add_lo, "typical": (add_lo + add_hi) / 2, "high": add_hi}[b]
+        val = (base + add) * k
+        out[b] = round(val, 2) if math.isfinite(val) else None
+        out["formula"][b] = (f"({_f(base)}" + (f" + {sides} × {_f(add / sides)}" if sides else "") + f") {R.currency}"
+                             + (f" × {int(cavities)}^{_f(v(m))}" if cavities > 1 else "") + f" = {_f(val)} {R.currency}"
+                             + (" (typical side action: the middle of the published range)" if sides and b == "typical" else ""))
+    if usd is None:
+        out["needs"] = (how or {}).get("needs")
+    return out
 
 
 # ---- sheet metal ------------------------------------------------------------------------------------------------
