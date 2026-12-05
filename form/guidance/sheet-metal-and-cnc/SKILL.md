@@ -36,9 +36,8 @@ The process shapes the part from the first feature. Rules per process, the calls
    centre the default turns the part over and faces its underside to thickness (two setups, no tabs, nothing cut
    below the blank); one setup with tabs only when asked (`workholding="one"`) or when the part cannot be held
    turned over, and then name the plate or spoilboard under it and how deep the cuts go into it. Quote the
-   machine the cycle time used (`machine_assumed` when none was named). The blank is oversize by default (the
-   outline is machined); plan an exact-size blank only when the person says their blank is cut to size. Wide
-   faces get a face mill: give the person's own, or say the library's is assumed.
+   machine the cycle time used (`machine_assumed` when none was named). The blank is oversize by default; plan an
+   exact-size blank only when asked. Say a library face mill is assumed, or give the person's own.
 7. **Cost when asked:** `cost_compare(project, quantities=[1, 10, 100, 1000], options={"fdm": {"material": "PETG"},
    "cnc": {"stock": "AL-6061"}, "injection": {"resin": "ABS"}})` says which process is cheapest at each quantity and
    where they cross, in the materials asked; every rate is sourced, the person's or assumed. Hand over its files (the
