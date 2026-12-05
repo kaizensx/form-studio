@@ -181,15 +181,14 @@ def game_asset(st, project: str, action: str = "build", preset: str = "gltf", bu
         last.write_text(json.dumps({"geometry": keys["geometry"], "key": key}), encoding="utf-8")
     except OSError:
         pass
-    try:                                          # the asset's files in the design's outputs folder (form/outputs.py)
-        from .. import outputs
-        sub = f"game/{outputs.safe(rep['preset'].get('id', preset) if isinstance(rep.get('preset'), dict) else preset)}"
-        pub = outputs.publish(st, p, {f"{sub}/{f}": out / f for f in rep.get("files", []) if (out / f).is_file()},
-                              f"game:{sub}", source=f"game_asset {key}")
-        if pub:
-            res["output_files"] = {"folder": str(outputs.folder(st, project) / sub), "files": sorted(pub.values())}
-    except Exception as e:                        # noqa: BLE001 - the asset stands in the cache; the reason is kept
-        res["output_files_error"] = f"{type(e).__name__}: {e}"[:200]
+    from .. import outputs                        # the asset's files in the design's outputs folder (form/outputs.py)
+    pid = outputs.safe(rep['preset'].get('id', preset) if isinstance(rep.get('preset'), dict) else preset)
+    got = outputs.deliver_files(st, project, f"game_{pid}", {f: out / f for f in rep.get("files", [])},
+                                subdir=f"game/{pid}", source=f"game_asset {key}", keep_names=True)
+    if isinstance(got, dict):                     # names kept: a glTF finds its buffers and textures beside it
+        res["output_files"] = res["delivered"] = got
+    else:
+        res["output_files_error"] = res["delivered"] = got
     return res
 
 

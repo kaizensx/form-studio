@@ -1553,7 +1553,8 @@ def main(argv=None):
                 _print(out)
             else:
                 p = st.load(args[0])
-                _print(board_api.fab_files(st, p, [k for k in a.kinds.split(",") if k] or None))
+                from . import outputs as _outs        # the fab files in the design's outputs folder too
+                _print(_outs.deliver_result(st, p["id"], "board", board_api.fab_files(st, p, [k for k in a.kinds.split(",") if k] or None)))
         elif a.cmd == "bom":
             from . import bom as bm
             args = list(a.args)
@@ -1602,6 +1603,8 @@ def main(argv=None):
                 elif a.action == "post":
                     out = cam.post(st, p, a.machine or None, opts, a.units or None, a.wcs or None, inc, a.line_numbers,
                                    a.cell, a.force)
+                    from . import outputs as _outs    # the G-code and setup sheet in the design's outputs folder
+                    _outs.deliver_result(st, p["id"], "cam", out, source="form cam post")
                     if a.out:
                         import shutil as _sh
                         _sh.copyfile(out["programs"][0]["file"], a.out)
@@ -1649,6 +1652,8 @@ def main(argv=None):
                     out = _dr.set_dimension(st, p, args[1], float(args[2]), a.expect_head, a.rev)
                 else:
                     out = _dr.build(st, p, a.rev, sheet=a.sheet, projection=a.projection, prove=not a.no_prove)
+                    from . import outputs as _outs    # the sheets in the design's outputs folder
+                    _outs.deliver_result(st, p["id"], "drawing", out, source="form drawing")
                     if a.out:
                         if "pdf" not in out["paths"]:
                             raise StudioError("No PDF: " + out.get("not_written", {}).get("pdf", "not written"),
@@ -1662,6 +1667,8 @@ def main(argv=None):
             from . import instructions
             import shutil as _sh
             out = instructions.build(st, st.load(a.project), a.rev, style=a.style)
+            from . import outputs as _outs
+            _outs.deliver_result(st, a.project, "assembly_instructions", out, source="form instructions")
             if a.out:
                 _sh.copyfile(out["pdf_path"], a.out)
                 out["pdf_path"] = str(Path(a.out).resolve())
@@ -1729,6 +1736,8 @@ def main(argv=None):
             r = robot.write(st, st.load(a.project), collision=a.collision, assume_material=a.assume, limits=lim,
                             samples=a.samples, rev=a.rev)
             r["headline"] = robot.headline(r)
+            from . import outputs as _outs
+            _outs.deliver_result(st, a.project, "robot", r, source="form robot")
             _print({"file": r["paths"][a.cmd], **r})
         elif a.cmd == "sequence":
             from . import sequence

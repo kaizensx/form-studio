@@ -1344,6 +1344,18 @@ def main_report(argv=None) -> int:
 
 
 # ---- MCP -------------------------------------------------------------------------------------------------------------
+def _delivered(st, project: str, kind: str, res: dict, folder, names) -> dict:
+    """The report's files delivered into the design's outputs folder (form/outputs.py deliver), as <id>_rNN_<kind>
+    with the file's own extension (the checklist keeps its name)."""
+    from . import outputs
+    d = Path(folder)
+    files = {}
+    for n in names:
+        ext = Path(n).suffix
+        files[f"{'_checklist' if 'CHECKLIST' in n else ''}{ext}"] = d / n
+    return outputs.deliver(st, project, kind, res, files, source=kind)
+
+
 def register_mcp(mcp, get_studio, run) -> None:
     from mcp.types import ToolAnnotations
     rw = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -1356,16 +1368,18 @@ def register_mcp(mcp, get_studio, run) -> None:
         class where it states one, else ISO 2768-1 m), readings, and when it passes; a load test quotes the strength
         study's converged displacement. Writes TEST_PLAN.pdf, TEST_PLAN.md and TEST_CHECKLIST.csv (copied to out_dir if given).
         Results go in with record_physical_result(kind="test", test=<id>, values=[...] or result="pass"|"fail",
-        instrument=...), only for what the person measured."""
+        instrument=...), only for what the person measured. "delivered": the same files in the design's outputs
+        folder (the head's only), the paths to name in the reply."""
         st = get_studio()
 
         def go():
             w = write_plan(st, st.load(project), Path(out_dir) if out_dir else None)
             pl = w["plan"]
-            return {"files": w["files"], "rev": pl["rev"], "key": pl["key"], "counts": pl["counts"], "required": pl["required"],
+            return _delivered(st, project, "test_plan", {"files": w["files"], "rev": pl["rev"], "key": pl["key"], "counts": pl["counts"], "required": pl["required"],
                     "tests": [{k: t.get(k) for k in ("id", "group", "title", "limits", "tolerance", "instrument", "samples",
                                                      "input", "criterion", "source", "required")} for t in pl["tests"]],
-                    "not_tested": pl["not_tested"], "rule": pl["rule"], "general_tolerance": pl["general_tolerance"]}
+                    "not_tested": pl["not_tested"], "rule": pl["rule"], "general_tolerance": pl["general_tolerance"]},
+                              w["dir"], PLAN_FILES)
         return await run(go)
 
     async def results_report(project: str, out_dir: str | None = None) -> dict:
@@ -1373,16 +1387,17 @@ def register_mcp(mcp, get_studio, run) -> None:
         study with its evidence class and stated error, the physical results recorded against the test plan, open
         items and a verdict. PASS only when every required test is measured within limits and nothing is open;
         anything unchecked is NOT A PASS; a measured failure is FAIL. Writes RESULTS_REPORT.pdf and .md (copied to
-        out_dir if given). Report the verdict as it is."""
+        out_dir if given). Report the verdict as it is. "delivered": the same files in the design's outputs folder
+        (the head's only), the paths to name in the reply."""
         st = get_studio()
 
         def go():
             w = write_report(st, st.load(project), Path(out_dir) if out_dir else None)
             r = w["report"]
-            return {"files": w["files"], "verdict": r["verdict"], "verdict_line": r["verdict_line"], "counts": r["counts"],
+            return _delivered(st, project, "results_report", {"files": w["files"], "verdict": r["verdict"], "verdict_line": r["verdict_line"], "counts": r["counts"],
                     "open": r["open"], "failures": r["failures"], "hashes": r["hashes"], "rev": r["rev"],
                     "tests": [{k: t.get(k) for k in ("id", "title", "status", "limits", "median", "values", "result", "instrument")}
-                              for t in r["tests"]]}
+                              for t in r["tests"]]}, w["dir"], REPORT_FILES)
         return await run(go)
 
     for fn in (test_plan, results_report):

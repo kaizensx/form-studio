@@ -396,6 +396,22 @@ def _doc(st: Studio, project: str, kind: str, result, **kw):
     return outputs.attach(st, project, kind, result, **kw)
 
 
+def _deliver_result(st: Studio, project: str, what: str, result, **kw):
+    """The take-away files of a result of form/outputs.py SETS delivered the same way the CLI and the app do."""
+    from . import outputs
+    return outputs.deliver_result(st, project, what, result, **kw)
+
+
+def _deliver(st: Studio, project: str, kind: str, result, files, **kw):
+    """A tool's take-away files delivered into the design's outputs folder (form/outputs.py deliver); their paths in
+    result["delivered"]. A dict result gets the key; for any other result the delivered dict (or why not) is
+    returned."""
+    from . import outputs
+    if isinstance(result, dict):
+        return outputs.deliver(st, project, kind, result, files, **kw)
+    return outputs.deliver_files(st, project, kind, files, **kw)
+
+
 def _made(pid: str | None, tool: str, role: str = "made", group: str | None = None, family: bool = True,
           deliver: bool = True) -> None:
     """Record a design this tool made, picked, copied or reconstructed in the conversation this server works for
@@ -2287,11 +2303,18 @@ def build() -> MCPServer:
         """Export one part of an assembly: its STEP and STL (as built, in the design's frame), in seconds, without
         the whole design's pipeline. part: a part id, its label or its number (1 = first); empty: the list of parts
         (with how many identical copies each has), nothing written. For a large assembly whose full export or checks
-        did not finish, or to hand over a single part. The paths are in the result."""
+        did not finish, or to hand over a single part. The paths are in the result; "delivered": the same files in the
+        design's outputs folder (outputs/parts/, the head's only), the paths to name in the reply."""
         st = studio()
         def go():
             p = st.load(project)
-            return st.export_part(p, part, rev)
+            res = st.export_part(p, part, rev)
+            files = [res[k] for k in ("step", "stl") if isinstance(res.get(k), str)]
+            if part and files:
+                from . import outputs
+                _deliver(st, project, f"part_{outputs.safe(res.get('part') or res.get('label') or part)}", res, files,
+                         subdir="parts", source="export_part")
+            return res
         res = await _run(go)
         if part:
             act(project, "export", f"Exported part {res.get('label') or part} (STEP, STL)", None)
@@ -2404,7 +2427,8 @@ def build() -> MCPServer:
         """Animate a design. Make motion from real geometry. kind="turntable" spins the head revision. kind="morph" builds every in-between
         design from from_rev (default: head) to to_rev or to_values, so you can show how a change transforms the part.
         kind="motion" plays the mechanism (motion_study's default driver, loops solved) as an MP4 film (ffmpeg; frames
-        is the frame count). Returns the file path and a still. fmt: gif or webp (turntable and morph)."""
+        is the frame count). Returns the file path and a still, and the copy delivered to the design's outputs folder
+        (outputs/images/). fmt: gif or webp (turntable and morph)."""
         st = studio()
         def go():
             from . import animate as anim
@@ -2445,9 +2469,15 @@ def build() -> MCPServer:
             im.seek(min(im.n_frames - 1, im.n_frames // 3))
             im.convert("RGB").save(still)
             return info, still
+        def kept(info):                               # the film where the person finds it (outputs/images/)
+            from . import outputs
+            f = Path(info["file"])
+            return outputs.delivered_line(_deliver(st, project, f"animate_{kind}", None, {f.suffix: f},
+                                                   subdir="images", source=f"animate ({kind})"))
         info, still = await _run(go)
+        line = await _run(kept, info)
         return [Image(path=still), f"{info['kind']}: {info['file']} ({info['frames']} frames, {info['bytes'] // 1024} kB)"
-                + (f". Frames that did not build: {info['skipped']}" if info.get("skipped") else "")]
+                + (f". Frames that did not build: {info['skipped']}" if info.get("skipped") else "") + f". {line}"]
 
     @mcp.tool(annotations=RO)
     async def compare_revisions(project: str, a: int, b: int) -> dict:
@@ -2698,14 +2728,16 @@ def build() -> MCPServer:
         result is "simulated, not proven on a machine". include=true asks for the program to go into the next
         release: that needs a current simulation with no gouge or collision, no assumed tool, speed or feed, and
         the person's approval (request_release). options: plan first with these (as cam_plan). Returns the files,
-        the first lines, the simulation and the release status."""
+        the first lines, the simulation and the release status; "delivered": the G-code (one file per setup) and the
+        setup sheet in the design's outputs folder (outputs/cam/), the paths to name in the reply."""
         st = studio()
         def go():
             from . import cam
             if options:
                 cam.clean(options)                    # read strictly before the project is opened
             p = st.load(project)
-            return cam.post(st, p, machine or None, options, units or None, wcs or None, include, line_numbers)
+            res = cam.post(st, p, machine or None, options, units or None, wcs or None, include, line_numbers)
+            return _deliver_result(st, project, "cam", res, source=f"cam_post ({res.get('post')})")
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -3252,13 +3284,16 @@ def build() -> MCPServer:
         pdf|gerberx2|ps|dxf|svg, "gerber_precision": 5|6}, "pos": {"side": front|back|both, "format": csv|ascii|gerber,
         "units": mm|in, "bottom_negate_x", "use_drill_file_origin", "smd_only", "exclude_th", "exclude_dnp"}} pass
         straight to kicad-cli's own flags (the switches take true or false); defaults: drill excellon with a PDF map,
-        pos CSV in mm for both sides. An option, a value or a kind kicad-cli does not take is refused and named."""
+        pos CSV in mm for both sides. An option, a value or a kind kicad-cli does not take is refused and named.
+        "delivered": the files made, and the Gerbers with the drill files as one zip for a fab, in the design's
+        outputs folder (outputs/board/), the paths to name in the reply."""
         st = studio()
         from .board import kicad_cli
         kicad_cli.check_options(options)
         def go():
             from .board import api
-            return api.fab_files(st, st.load(project), kinds, schematic=schematic or None, options=options)
+            res = api.fab_files(st, st.load(project), kinds, schematic=schematic or None, options=options)
+            return _deliver_result(st, project, "board", res, source="board_fab")
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -3450,14 +3485,18 @@ def build() -> MCPServer:
     async def turntable(project: str, fmt: str = "webp", frames: int = 36, elevation: float = 24) -> list:
         """Render a turntable of the head revision from the kernel's mesh. fmt: webp or gif (one animated file), png (a
         numbered PNG sequence, zipped), mp4 (H.264; needs ffmpeg installed, refused with the reason otherwise). Returns a
-        still and the file path."""
+        still and the file path, and the copy delivered to the design's outputs folder (outputs/images/)."""
         st = studio()
         def go():
             from . import animate as anim
-            return anim.export(st, st.load(project), fmt, frames, elevation)
-        info = await _run(go)
+            from . import outputs
+            info = anim.export(st, st.load(project), fmt, frames, elevation)
+            d = _deliver(st, project, f"turntable_{info['fmt']}", None, {f".{Path(info['file']).name.split('.', 1)[-1]}": info["file"]},
+                         subdir="images", source="turntable")
+            return info, outputs.delivered_line(d)
+        info, line = await _run(go)
         return [Image(path=info["still"]), f"turntable ({info['fmt']}): {info['file']} ({info['frames']} frames, "
-                f"{info['seconds']} s at {info['fps']} fps, {info['bytes'] // 1024} kB)"]
+                f"{info['seconds']} s at {info['fps']} fps, {info['bytes'] // 1024} kB). {line}"]
 
     @mcp.tool(annotations=RW)
     async def remove_text(project: str, mark_id: str, expect_head: int | None = None) -> dict:
@@ -3474,14 +3513,16 @@ def build() -> MCPServer:
         one page per part going on (in the declaration's parent order, at its explode offset, with arrows; after
         assembly_sequence, in the computed order with each arrow along the proved insertion direction). Step text is
         the part's note, or what the declaration says. Returns the PDF path, page images and the steps. A design without
-        an assembly() has none."""
+        an assembly() has none. "delivered": the PDF in the design's outputs folder (the head's only), the path to
+        name in the reply."""
         st = studio()
         def go():
             from . import instructions
             p = st.load(project)
             out = instructions.build(st, p, rev)
             d = Path(out["pdf_path"]).parent
-            return {**out, "page_images": [str(d / x) for x in out["pages"]]}
+            res = {**out, "page_images": [str(d / x) for x in out["pages"]]}
+            return _deliver_result(st, project, "assembly_instructions", res)
         return await _run(go)
 
     # -- engineering drawings, PMI and drawing checks (form/drawing) ------------------------------------------
@@ -3521,7 +3562,8 @@ def build() -> MCPServer:
         minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
         sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
         it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
-        written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG."""
+        written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG. "delivered": the
+        sheets in the design's outputs folder (outputs/drawing/), the paths to name."""
         st = studio()
         def go():
             from . import drawing as D
@@ -3552,6 +3594,9 @@ def build() -> MCPServer:
             except D.DrawingError as e:
                 raise StudioError(str(e), e.hint)
         out = await _run(go)
+        out = dict(out)                               # the cached result is not changed in place
+        await _run(lambda: _deliver_result(st, project, "drawing" if kind == "part" else "drawing_assembly", out,
+                                           source=f"drawing ({kind})"))   # the sheets in outputs/drawing/
         sheet = (out.get("report") or {}).get("sheet") or sheet or ""
         if kind == "part":
             act(project, "make", f"Drawing, {sheet}: {out['report']['completeness']['text']}", None)
@@ -3566,14 +3611,17 @@ def build() -> MCPServer:
         tolerance (fits as limits), the datums and the geometric tolerances (each frame's datums in order, with their
         M/L modifiers), written through OCCT's XCAF document. The file is read back and each annotation compared
         with what was written (PASS/FAIL per row, on the same faces). omitted lists the drawing's sizes the file does
-        not carry (overall extents, hole pitches) and why; drawing_dimensions is how many the drawing has."""
+        not carry (overall extents, hole pitches) and why; drawing_dimensions is how many the drawing has.
+        "delivered": the STEP in the design's outputs folder (the head's only), the path to name in the reply."""
         st = studio()
         def go():
             from . import drawing as D
             try:
-                return D.export_pmi(st, st.load(project), rev)
+                p = st.load(project)
+                res = D.export_pmi(st, p, rev)
             except D.DrawingError as e:
                 raise StudioError(str(e), e.hint)
+            return _deliver_result(st, project, "pmi", res, rev=st.rev(p, rev)["n"], source="export_pmi (AP242)")
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -3583,14 +3631,16 @@ def build() -> MCPServer:
         render with the measured feature lit. A PDF text layer and DXF dimensions are read exactly; for an image or a
         scan, read it with drawing_views and read_document(region=...) and pass rows=[{"text": "Ø8 H7", "box": [x0, y0, x1, y1] (page fractions from
         the top left), "page": 1, "unsure": false}]. Mark a row unsure whenever you are not certain of a digit; never
-        guess. The verdict is computed here (ISO 286 classes, written limits, or the sheet's ISO 2768 class)."""
+        guess. The verdict is computed here (ISO 286 classes, written limits, or the sheet's ISO 2768 class).
+        "document": the check as JSON and Markdown in the design's outputs folder (for the head)."""
         st = studio()
         def go():
             from .drawing import check
             try:
-                return check.run(st, st.load(project), source, rows, rev)
+                res = check.run(st, st.load(project), source, rows, rev)
             except (FileNotFoundError, ValueError, RuntimeError) as e:
                 raise StudioError(str(e), "Give a local PDF, DXF, PNG, JPEG or WebP (fetch_link downloads one).")
+            return _doc(st, project, "drawing_check", res, source="check_drawing")
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -3731,15 +3781,17 @@ def build() -> MCPServer:
         """Cut a thin ring through the fit interface of this revision and slice it, so a cheap test print can check the fit
         before the whole part. A design that defines no test_piece gets a thin horizontal band of the part where its
         section has the most outline for its area (slots, clips, holes). Returns its STL path and simulated time and
-        material."""
+        material; "delivered": the STL and G-code in the design's outputs folder."""
         _need_printing()
         st = studio()
         def go():
             p = st.load(project)
             info = st.side_slice(p, "test_piece")
             d = st.dir(p["id"]) / "artifacts" / "side" / info["key"]
-            return {"piece": info["piece"]["label"], "stl": str(d / info["stl"]), "gcode": str(d / info["gcode"]),
-                    "time_min": round(info["time_s"] / 60) if info.get("time_s") is not None else None, "filament_g": info["filament_g"], "evidence": "simulated slice"}
+            res = {"piece": info["piece"]["label"], "stl": str(d / info["stl"]), "gcode": str(d / info["gcode"]),
+                   "time_min": round(info["time_s"] / 60) if info.get("time_s") is not None else None, "filament_g": info["filament_g"], "evidence": "simulated slice"}
+            return _deliver(st, project, "test_piece", res, {".stl": res["stl"], ".gcode": res["gcode"]},
+                            source="slice_test_piece (a simulated slice)")
         return await _run(go)
 
     @mcp.tool(annotations=RW)
@@ -3851,15 +3903,19 @@ def build() -> MCPServer:
         that printer's bed, never off it: Bambu Studio, OrcaSlicer and the Orca forks get one project with every plate,
         each sliced by the program (plates[]: time and grams per plate, read from its own slice_info); PrusaSlicer and
         its forks get one project per plate, each opened in its own window, plus one 3MF of all plates for PrusaSlicer
-        2.9+. A part larger than the plate however it lies is left out and listed in too_big with what would fit it."""
+        2.9+. A part larger than the plate however it lies is left out and listed in too_big with what would fit it.
+        "delivered": the project 3MF(s) in the design's outputs folder (outputs/slicer/)."""
         from . import slicer_open
         slicer_open.clean_settings(settings)          # read strictly before the printing gate (run reads it again)
         _need_printing()
         st = studio()
         act(project, "look", "Choosing print settings and opening the design in the slicer", ctx)
         def go():
-            return slicer_open.run(st, st.load(project), printer or None, open_app=open_app, copies=copies,
-                                   settings=settings)
+            res = slicer_open.run(st, st.load(project), printer or None, open_app=open_app, copies=copies,
+                                  settings=settings)
+            files = list(res.get("files") or []) + list(res.get("all_plates_files") or [])
+            return _deliver(st, project, "slicer", res, [f for f in files if isinstance(f, str)], subdir="slicer",
+                            source=f"open_in_slicer ({res.get('slicer')})")
         return await _run(go)
 
     @mcp.tool(annotations=OPEN)
@@ -4171,15 +4227,19 @@ def build() -> MCPServer:
     @mcp.tool(annotations=RO)
     async def freecad_macro(project: str) -> dict:
         """Write a FreeCAD macro (.FCMacro) next to the current STEP export. Run it in FreeCAD to rebuild the part
-        from the STEP (hash-checked) with a spreadsheet of FORM's parameters and their provenance. Not for mesh designs."""
+        from the STEP (hash-checked) with a spreadsheet of FORM's parameters and their provenance. Not for mesh designs.
+        "delivered": the macro in the design's outputs folder, beside the head's STEP."""
         st = studio()
         def go():
             p = st.load(project)
             fname, text = st.freecad_macro(p)
             out = st.apath(p, "exports", st.keys(p)["exports"]) / fname
             out.write_text(text, encoding="utf-8")
-            return {"macro": str(out), "step": str(out.with_name(st.read(p, "exports", st.keys(p)["exports"])["files"]["step"]["name"])),
-                    "note": "The spreadsheet records values; the STEP is a frozen solid. Edit the design in Form Studio and export again."}
+            step = out.with_name(st.read(p, "exports", st.keys(p)["exports"])["files"]["step"]["name"])
+            res = {"macro": str(out), "step": str(step),
+                   "note": "The spreadsheet records values; the STEP is a frozen solid. Edit the design in Form Studio and export again."}
+            # beside the delivered STEP of the same name, so the macro finds it there too
+            return _deliver(st, project, "freecad_macro", res, {Path(fname).suffix: out}, source="freecad_macro")
         return await _run(go)
 
     @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True,
@@ -4217,11 +4277,20 @@ def build() -> MCPServer:
         solid, each step measured against what it changes, so a small feature on a large body cannot hide; the parameters bound to cells; volume, bounding box and face count
         parity. FreeCAD's topological naming is still fragile (read the toponaming note). It builds the design again
         and runs FreeCAD twice: a design of many parts takes minutes, and an agent runs the changing calls it sends
-        with it one after another, so send quick ones (backup, export_project) before it, not after."""
+        with it one after another, so send quick ones (backup, export_project) before it, not after. "delivered": the
+        .FCStd, its script and the saved states in the design's outputs folder (outputs/freecad/)."""
         st = studio()
         from . import partdesign
         res = await _run(lambda: partdesign.export(st, st.load(project), out or None, edit or None, strict=strict,
                                                    states=states or None))
+
+        def kept():                                   # the file and its script where the person finds them (outputs/freecad/)
+            files = [res.get("fcstd"), res.get("script")] + [x.get("file") for x in res.get("states") or []
+                                                            if isinstance(x, dict)]
+            return _deliver(st, project, "freecad", res, [f for f in files if isinstance(f, str)], subdir="freecad",
+                            keep_names=True, source="freecad_partdesign", rev=res.get("revision"))
+        if res.get("fcstd"):
+            res = await _run(kept)
         act(project, "look", f"Exported a FreeCAD PartDesign tree: {len(res['editable'])} editable feature(s), "
                              f"{len(res['non_parametric'])} non-parametric", ctx)
         return res
@@ -4265,11 +4334,19 @@ def build() -> MCPServer:
         PartDesign export's feature analysis. A feature with no Fusion operation here is imported from its STEP file
         inside the script and listed as "not native"; one that changes no solid is "not mapped"; nothing is dropped.
         out: the folder to write the script folder in (default: the project's fusion folder). Fusion is not run
-        here: the result always says "script not run in Fusion: unverified". Autodesk Fusion is Autodesk's trademark;
+        here: the result always says "script not run in Fusion: unverified". "delivered": the script folder in the
+        design's outputs folder (outputs/fusion/). Autodesk Fusion is Autodesk's trademark;
         Form Studio is not endorsed by Autodesk."""
         st = studio()
         from . import fusion
         res = await _run(lambda: fusion.export(st, st.load(project), out or None))
+
+        def kept():                                   # the script folder where the person finds it (outputs/fusion/)
+            d = Path(res["folder"])
+            files = {f"{d.name}/{f.relative_to(d).as_posix()}": f for f in sorted(d.rglob("*")) if f.is_file()}
+            return _deliver(st, project, "fusion", res, files, subdir="fusion", source="fusion_script",
+                            rev=res.get("revision"))
+        res = await _run(kept)
         act(project, "look", f"Wrote a script for Autodesk Fusion: {len(res['native'])} native feature(s), "
                              f"{len(res['not_native'])} not native (unverified)", ctx)
         return res
@@ -4372,7 +4449,7 @@ def build() -> MCPServer:
         clearance between every pair moving relative to each other at every frame, with the minimum gap, its time and
         pair, the first contact, and the intervals between frames proven free or only sampled; holding torque on each
         driven joint under gravity (virtual work; needs materials, or assume_material for a labelled what-if).
-        video=True also renders an MP4 (ffmpeg; never a GIF). Evidence: computed (kinematics), computed (mesh distance),
+        video=True also renders an MP4 (ffmpeg; never a GIF), delivered to the design's outputs folder. Evidence: computed (kinematics), computed (mesh distance),
         computed (virtual work, quasi-static, gravity only). Stored by geometry key and inputs."""
         st = studio()
         def go():
@@ -4382,6 +4459,10 @@ def build() -> MCPServer:
                            clearance_check=clearance, torque_check=torque, video=video, budget_s=budget_s,
                            assume=assume_material, gravity=gravity, rev=rev)
             r["headline"] = motion.headline(r)
+            v = r.get("video") or {}
+            if v.get("file"):                         # the film where the person finds it (outputs/images/)
+                _deliver(st, project, "motion_study", r, {".mp4": v["file"]}, subdir="images", source="motion_study",
+                         rev=st.rev(p, rev)["n"])
             return r
         return await _run(go)
 
@@ -4402,7 +4483,8 @@ def build() -> MCPServer:
         inequality, mesh paths, unit joint axes, one tree, no self-collision at the zero pose. The files are then loaded
         by yourdfpy or urdfpy and MuJoCo where installed (here or the robot.mujoco engine; the MJCF also stepped 1 s,
         simulated), else validated structurally, and the result says which. Returns the file paths, checks and
-        validation."""
+        validation; "delivered": the URDF, SRDF, MJCF and their meshes/ in the design's outputs folder (outputs/robot/,
+        the head's only), the paths to name in the reply."""
         st = studio()
         def go():
             from . import robot
@@ -4410,7 +4492,7 @@ def build() -> MCPServer:
             r = robot.write(st, p, collision=collision, assume_material=assume_material, limits=limits, samples=samples,
                             rev=rev)
             r["headline"] = robot.headline(r)
-            return r
+            return _deliver_result(st, project, "robot", r, source="robot_files")
         return await _run(go)
 
     @mcp.tool(annotations=RO)
@@ -4674,11 +4756,11 @@ def build() -> MCPServer:
             extra = {}
             if write_3mf:
                 out["export"] = plates.write_3mf(st, p, st.dir(project) / "artifacts" / "side" / "plates-3mf", max(1, copies))
-                from . import outputs                 # the plates' 3MF beside the plan in the outputs folder
                 fs = [Path(f) for f in (out["export"] or {}).get("files") or [] if Path(f).is_file()]
-                pub = outputs.publish(st, p, {f"plates/{f.name}": f for f in fs}, "plates", source="plate_plan 3MF")
-                if pub:
-                    out["export"]["output_files"] = sorted(pub.values())
+                got = _deliver(st, project, "plates", None, fs, subdir="plates", source="plate_plan 3MF",
+                               rev=int(p["head"]))         # the plates' 3MF beside the plan in the outputs folder
+                if isinstance(got, dict):
+                    out["export"]["output_files"] = got["files"]
             return _doc(st, project, "plate_plan", out, extra=extra)
         return await _run(go)
 
@@ -4733,13 +4815,18 @@ def build() -> MCPServer:
         layer_lines draws faint lines at the slicer's layer height when a process preset is selected.
         fast=True uses EEVEE instead of Cycles. Without a GPU (a VM, a software display adapter) it renders with
         Cycles on the CPU, and a crash on the GPU renders again on the CPU; the result's device says which.
-        Cached per geometry and settings. This is an illustration with
+        Cached per geometry and settings; the render is delivered to the design's outputs folder (outputs/images/),
+        one file per view, preset and material. This is an illustration with
         invented light and material, not a photo of a print: never present it as evidence of anything."""
         st = studio()
         from . import photo
         m = await _run(lambda: photo.render(st, st.load(project), preset, material, color, fast, layer_lines,
                                             view=view, azimuth=azimuth, elevation=elevation, use_zones=zones))
         f = st.dir(project) / "artifacts" / "photo" / m["file"]
+        from . import outputs                         # the render where the person finds it (outputs/images/)
+        look = "_".join(str(x) for x in (m.get("view") or view, preset, material))
+        got = await _run(lambda: _deliver(st, project, f"photo_{outputs.safe(look)}", None, {f.suffix: f},
+                                          subdir="images", source="render_photo (Blender)", rev=m.get("rev")))
         act(project, "look", f"Rendered in Blender ({m['preset_label']}, {m['finish_label']})", ctx)
         lh = m["layer"]
         caption = (f"{m['label']}. r{m['rev']:02d}, {m['preset_label']} · {m['finish_label']} {m['color']}, "
@@ -4748,7 +4835,8 @@ def build() -> MCPServer:
                    + f", view {m.get('view', 'iso')}"
                    + ("; zones " + ", ".join(f"{'+'.join(z['features'][:3])}: {z['finish'] or material}"
                                              for z in m["zones"]) if m.get("zones") else "")
-                   + (" (cached)" if m.get("cached") else f", {m['seconds']:.0f} s") + f". File: {f}")
+                   + (" (cached)" if m.get("cached") else f", {m['seconds']:.0f} s") + f". File: {f}. "
+                   + outputs.delivered_line(got))
         return [Image(path=f), caption]
 
     # ---- design tools: variants, share card, revision history (form/variants.py, form/share.py) ----
@@ -4779,13 +4867,18 @@ def build() -> MCPServer:
         """Make a share card image. A 1600 x 900 share image of the head revision: the part with dimension lines, its name, size and volume
         (computed), print time and grams (simulated; only if the slice is current), checks, the revision and
         "Designed with FORM". picture: "model" (kernel geometry) or "photo" (the newest current Blender render, an
-        illustration). The card states only what FORM knows; it is not evidence of a print."""
+        illustration). The card states only what FORM knows; it is not evidence of a print. The card is delivered to
+        the design's outputs folder (outputs/images/)."""
         st = studio()
         from . import share
         c = await _run(lambda: share.card(st, st.load(project), picture=picture))
+        from . import outputs                         # the card where the person finds it (outputs/images/)
+        got = await _run(lambda: _deliver(st, project, "share_card", None, {Path(c["file"]).suffix: c["file"]},
+                                          subdir="images", source="share_card", rev=c.get("rev")))
         act(project, "look", "Made the share card", ctx)
         rows = "; ".join(f"{r['k']}: {r['v']}" + (f" [{r['tag']}]" if r["tag"] else "") for r in c["facts"]["rows"])
-        return [Image(path=c["file"]), f"Share card for {c['facts']['name']} r{c['rev']:02d}. {rows}. File: {c['file']}"]
+        return [Image(path=c["file"]), f"Share card for {c['facts']['name']} r{c['rev']:02d}. {rows}. File: {c['file']}. "
+                + outputs.delivered_line(got)]
 
     # ---- project housekeeping: rename, duplicate, delete (Studio.rename_project and friends) ----
     @mcp.tool(annotations=RW)

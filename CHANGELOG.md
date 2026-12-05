@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Every file you take away is in the design's outputs folder
+
+- CNC programs are where you look for them. cam_post now copies the G-code of every setup (and the per-tool files for a machine without a tool changer) and the setup sheet into the design's `outputs/cam/` folder, named `<design>_rNN_...`. Before, they stayed in an internal cache folder, so the files the reply named were hard to find.
+- The same now holds for every tool that writes something you hand on: drawings (PDF, SVG, DXF, PNG, DWG) in `outputs/drawing/`, the STEP with PMI, board fab files in `outputs/board/` with the Gerbers and drill files also as one zip for the fab, robot files (URDF, SRDF, MJCF and their meshes) in `outputs/robot/`, renders, turntables, animations, motion films and the share card in `outputs/images/`, assembly instructions, the test plan and results report, a single part's STEP and STL, the FreeCAD macro and PartDesign file, the Autodesk Fusion script folder, the slicer project 3MF and the fit test piece. A drawing check is kept as a document too.
+- Each tool's result lists the delivered files with their full paths under `delivered`, and verify and get_project list them with the other files of the current revision. Making the files again replaces the earlier set; files of an older revision move to `outputs/history/`. Files made for a revision that is not the current one are not delivered, and the result says so.
+- The command line (`form cam post`, `form drawing`, `form instructions`, `form urdf` and `form mjcf`, `form board fab`) and the app's own drawing and instructions views deliver the same files to the same place.
+
 ### Settings › Agents: installing and removing agent apps, on every system
 
 - How to remove now opens a box under the agent's row, with the exact command for your system (PowerShell on Windows, a terminal elsewhere). You can select the text with the mouse, and Copy says "Copied" on the button itself. Before, the button's label was cut off ("How to remo…"), the help was only in a tooltip, and pressing it copied nothing. Several Settings rows were missing the link to the app's clipboard and links, so their Copy and Open page buttons did nothing: Connected apps, model generators and Live remedies are fixed too. Your own programs on Settings › Modules get the same box instead of a toast.
