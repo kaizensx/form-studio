@@ -177,7 +177,7 @@ class Mesh:
                     r = np.sqrt(np.maximum(A * t * t + Bq * t + C0, 0.0))
                     return p0[:, 2] + t * dd[:, 2] - tool.profile(np.minimum(r, R))
                 z = np.maximum(val(t0), val(t1))
-                if tool.kind == "flat":
+                if tool.kind in ("flat", "face"):
                     pass                                   # level underside: the height along the edge is linear
                 elif tool.kind == "ball":
                     # d/dt [t·dz + sqrt(R² − (A t² + B t + C0))] = 0  →  a quadratic in t

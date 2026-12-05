@@ -12,6 +12,9 @@ Drills have rows of their own: one SFM per material and the feed per revolution 
     RPM  = 3.82 × SFM / D[in]          (an HSS drill at half the SFM, as the source says)
     feed = RPM × feed per rev [in/rev] (× 25.4 for mm/min); the plunge of a drill is its feed
 
+Face mills and shell mills have rows of their own: one surface speed and one feed per insert per material (Haas
+Tooling's shell-mill sheet, the low end of each range), RPM from the cutter's diameter and feed = RPM × fz × inserts.
+
 Chamfer mills run at their effective diameter, (major + minor) / 2 of the cone (Harvey Tool's chamfer cutter
 sheets): from the chamfer rows where the material has one, else as an end mill of that diameter from the end mill
 rows (the same source's general rule).
@@ -34,7 +37,7 @@ import tomllib
 from functools import lru_cache
 from pathlib import Path
 
-VERSION = 2                 # 2: drills and chamfer mills from their own sourced rows
+VERSION = 3                 # 2: drills and chamfer mills from their own sourced rows; 3: face mills
 SFM_FACTOR = 3.82
 
 
@@ -77,6 +80,11 @@ def drill_row(material_id: str | None) -> dict | None:
 
 def chamfer_row(material_id: str | None) -> dict | None:
     return next((r for r in table().get("chamfers", []) if r["material"] == material_id), None)
+
+
+def face_row(material_id: str | None) -> dict | None:
+    """The face-mill row for a material id, or None when no source here covers face milling it."""
+    return next((r for r in table().get("face_mills", []) if r["material"] == material_id), None)
 
 
 def effective_d(tool) -> float:
@@ -157,7 +165,23 @@ def for_op(tool, material_name: str | None, machine: dict, given: dict | None = 
     ipr_mm = None
     drow = drill_row(m["id"]) if m and tool.kind == "drill" else None
     crow = chamfer_row(m["id"]) if m and tool.kind == "chamfer" else None
-    if drow:
+    frow = face_row(m["id"]) if m and tool.kind == "face" else None
+    if frow:
+        src = table()["sources"][frow["source"]]
+        sfm = float(frow["sfm"])
+        rpm = SFM_FACTOR * sfm / (tool.d / 25.4)
+        calc.append(f"RPM = 3.82 × {sfm:g} SFM / {tool.d / 25.4:.4f} in = {rpm:.0f} (face mill)")
+        prov["rpm"] = "computed"
+        if max_rpm and rpm > max_rpm:
+            calc.append(f"limited to the machine's {max_rpm:.0f} RPM")
+            rpm = max_rpm
+        cl = float(frow["fz_in"])
+        feed = rpm * cl * tool.flutes * 25.4
+        cl_mm = cl * 25.4
+        calc.append(f"feed per insert {cl:g} in (the low end of the source's range)")
+        calc.append(f"feed = {rpm:.0f} × {cl:g} × {tool.flutes} inserts = {feed / 25.4:.2f} in/min = {feed:.0f} mm/min")
+        prov["feed"] = "computed"
+    elif drow:
         src = table()["sources"][drow["source"]]
         sfm = float(drow["sfm"])
         if str(getattr(tool, "material", "carbide")).lower() in ("hss", "cobalt", "hss-co"):

@@ -4,6 +4,8 @@
 # per tooth for each cutter diameter the source lists (chipload_in, keyed by the diameter in inches). Nothing here is
 # interpolated by hand: form/cam/feeds.py interpolates between the listed diameters and says so.
 #
+# Face mills and shell mills (`face_mills`: surface speed and feed per insert by material, Haas Tooling's sheet).
+#
 # Drills are rows of their own (`drills`: surface speed and feed per revolution by drill diameter), and so are chamfer
 # mills in the materials their source covers (`chamfers`: surface speed and chip load by effective diameter); a chamfer
 # mill in another material is taken as an end mill of its effective diameter (`effective` below).
@@ -47,6 +49,15 @@ published = "2017-10-02, updated 2025-02-14"
 read = "2026-12-05"
 formula = "effective cutter diameter = the average diameter along the chamfer, used for all speeds and feeds calculations"
 note = "A chamfer mill in a material with no chamfer row is run as an end mill of its effective diameter from the end mill table."
+
+[sources.haas_shell]
+title = "Shell Mills, HRPP, Speeds and Feeds, Inch"
+publisher = "Haas Automation (Haas Tooling)"
+url = "https://haascnc.com/content/dam/haascnc/ecommerce-assets/linedrawings/milling/shell_mill_bodies/speeds-n-feeds/Shell%20Mills,%20HRPP,%20Speeds%20and%20Feeds,%20Inch.pdf"
+published = "undated"
+read = "2026-12-05"
+formula = "n = vc x 12 / (pi x D); vf = fz x n x Z"
+note = "Cutting conditions by ISO workpiece group: vc (sfm) range, fz (ipt) range, ap and ae (0.7D to 0.1D). The start is the low end of vc and the low end of fz."
 
 [[materials]]
 id = "aluminum_wrought"
@@ -269,3 +280,69 @@ sfm = 500
 chipload_in = { "0.015" = 0.00014, "0.031" = 0.00029, "0.047" = 0.00044, "0.062" = 0.00058, "0.078" = 0.00073, "0.093" = 0.00086, "0.125" = 0.00116, "0.187" = 0.00174, "0.25" = 0.00233, "0.312" = 0.00290, "0.375" = 0.00349, "0.5" = 0.00465 }
 source = "harvey_chamfer"
 quote = "Brass (Copper Zinc alloys, C2xxxx, C3xxxx, C4xxxx, C66400-C69800) | 500; Full Chamfer (>= 25°) | .00014 | .00029 | .00044 | .00058 | .00073 | .00086 | .00116 | .00174 | .00233 | .00290 | .00349 | .00465"
+
+# ---- face mills and shell mills (indexable inserts; Haas Tooling's sheet, by ISO workpiece group) --------------------
+# sfm: the low end of the sheet's range; fz_in: the low end of its feed per tooth (insert), inches.
+
+[[face_mills]]
+material = "aluminum_wrought"
+sfm = 984
+fz_in = 0.012
+source = "haas_shell"
+quote = "N | Aluminum | - | HN25A | 984~2,625 | 0.024~0.012 | 0.012~0.236 | 0.7D~0.1D"
+
+[[face_mills]]
+material = "aluminum_cast"
+sfm = 984
+fz_in = 0.012
+source = "haas_shell"
+quote = "N | Aluminum | - | HN25A | 984~2,625 | 0.024~0.012 | 0.012~0.236 | 0.7D~0.1D"
+
+[[face_mills]]
+material = "steel_low_alloy"
+sfm = 328
+fz_in = 0.005
+source = "haas_shell"
+quote = "P | Low carbon steel | HB80~180 | HU40 | 328~820 | 0.028~0.005 | 0.012~0.236 | 0.7D~0.1D"
+
+[[face_mills]]
+material = "tool_steel"
+sfm = 164
+fz_in = 0.012
+source = "haas_shell"
+quote = "P | High alloy steel | Under HRC27 | HU30 | 164~492 | 0.020~0.012 | ~0.020 | 0.7D~0.1D"
+
+[[face_mills]]
+material = "steel_high_strength"
+sfm = 164
+fz_in = 0.012
+source = "haas_shell"
+quote = "P | High alloy steel | Under HRC27 | HU30 | 164~492 | 0.020~0.012 | ~0.020 | 0.7D~0.1D"
+
+[[face_mills]]
+material = "stainless_austenitic"
+sfm = 328
+fz_in = 0.008
+source = "haas_shell"
+quote = "M | Stainless steel | Under HB270 | HU30 / HU40 | 328~492 | 0.024~0.008 | 0.012~0.236 | 0.7D~0.1D"
+
+[[face_mills]]
+material = "stainless_free_machining"
+sfm = 328
+fz_in = 0.008
+source = "haas_shell"
+quote = "M | Stainless steel | Under HB270 | HU30 / HU40 | 328~492 | 0.024~0.008 | 0.012~0.236 | 0.7D~0.1D"
+
+[[face_mills]]
+material = "stainless_ph"
+sfm = 328
+fz_in = 0.008
+source = "haas_shell"
+quote = "M | Stainless steel | Under HB270 | HU30 / HU40 | 328~492 | 0.024~0.008 | 0.012~0.236 | 0.7D~0.1D"
+
+[[face_mills]]
+material = "cast_iron_gray"
+sfm = 394
+fz_in = 0.008
+source = "haas_shell"
+quote = "K | Gray cast iron, Ductile cast iron | Under 350MPa | HU30 | 394~689 | 0.024~0.008 | 0.012~0.236 | 0.7D~0.1D"
