@@ -3571,7 +3571,8 @@ LODs are automatic retopology), UVs (region seams or Smart UV, packed), material
 Cycles-baked base colour, normal, ORM and AO maps (texture_px 1024|2048|4096; bake fast|quality), convex-hull
 collision per part (collision="coacd" when CoACD is installed), pivot and scale.
 preset: gltf | godot (GLB, metres, +Y up) | unity (FBX metres) | unreal (FBX cm, Z up; collision hulls
-UCX_<asset>_LOD0_NN, named after the LOD0 render mesh as Unreal pairs them).
+UCX_<asset>_LOD0_NN, named after the LOD0 render mesh as Unreal pairs them). Left out: gltf for a build; an
+export lists the asset built last (another preset named is built for that engine).
 formats: extra fbx/usd. action: build | validate (re-check the GLB) | export (list every file).
 budgets: four triangle ceilings, LOD0 first (default 12000, 6000, 2500, 800).
 materials: {region or zone name | "default": {material, tint "#rrggbb", grain_mm, wear 0..1, roughness,
@@ -3585,7 +3586,7 @@ Reads the project, never changes it. Every check is computed from the written GL
 |---|---|---|
 | `project` | string | yes |
 | `action` | string |  |
-| `preset` | string |  |
+| `preset` | string \| null |  |
 | `budgets` | array \| null |  |
 | `texture_px` | integer |  |
 | `bake` | string |  |
