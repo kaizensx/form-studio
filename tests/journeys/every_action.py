@@ -324,9 +324,20 @@ def do_strength_setup(ui, name, pid):
             ui.click("strengthMaterial")
             ui.wait_until(lambda: ui.exists(text="PETG", exact=False), 4, "the materials")
             ui.click_text("PETG", exact=False)
-            ui.settle(200)
+            # what the material still lacks is read from the materials catalogue, which may be reloading: wait until
+            # the setup has its material and its ask has held still for a moment, then answer what it asks
+            setup = ui.item("strengthSetup")
+            ui.wait_until(lambda: setup.property("material") != "", 5, "the material to be set")
+            seen = [None, 0]
+
+            def settled():
+                now = (setup.property("needPoisson"), setup.property("needE"))
+                seen[1] = seen[1] + 1 if now == seen[0] else 0
+                seen[0] = now
+                return seen[1] >= 4
+            ui.wait_until(settled, 6, "the setup's ask to hold still")
             # no source in the library gives PETG's Poisson's ratio: the setup asks for it, with where it is from
-            if ui.item("strengthSetup").property("needPoisson"):
+            if setup.property("needPoisson"):
                 ui.fill("strengthPoissonValue", "0.38")
                 ui.fill("strengthPoissonFrom", "journey test value")
                 ui.settle(150)
