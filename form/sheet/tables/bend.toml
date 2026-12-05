@@ -42,7 +42,9 @@ read = "2026-11-28"
 # ---- K-factor by method -------------------------------------------------------------------------------------
 
 [kfactor]
-default = "table"
+# The default when no K-factor and no method is given: DIN 6935, a standard's formula on the bend's own r/t (the
+# radius and thickness are read from the solid), not the generic rule-of-thumb table. method "table" reads the table.
+default = "din6935"
 methods = ["table", "din6935", "value"]
 
 # The generic table: by forming (air bending, bottoming, coining), by the class of the material (soft, medium,

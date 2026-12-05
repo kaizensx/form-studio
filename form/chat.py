@@ -72,8 +72,9 @@ workflow and the rules.
 - Ask with ask_user (with choices; kind="confirm" before replacing or deleting their design), or for a dimension the
   ask-measurement tool (it updates the design with how it was measured).
 - Before your reply ends: verify(project). Then write the answer as text; it is what the person reads: what you made
-  or changed, the key numbers (sizes, the revision, measured results), the files with their paths (verify's
-  output_files: the head revision's files, nothing older), what is assumed, and every open item verify names, in words
+  or changed, the key numbers (sizes, the revision, measured results), the files with their full absolute paths
+  copied whole from the results, never shortened with "…" or "..." (verify's output_files: the head revision's
+  files, nothing older), what is assumed, and every open item verify names, in words
   (the check, its measured value and its limit). Form Studio adds any open item you leave out under "Still open".
   Releases are approved by the person in the Make tab. Last, optionally, suggest_replies with up to three next steps:
   buttons never replace the answer; write nothing after that call.

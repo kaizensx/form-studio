@@ -44,8 +44,8 @@ BA = θ · (r + K · t). The K-factor of each bend is chosen in this order and r
 | Method | K | Source | Evidence |
 |---|---|---|---|
 | `k` given | your shop's value | — | specified |
-| `table` (default) | air bending, bottoming or coining; soft, medium or hard; r/t ≤ 1, ≤ 3, > 3 (e.g. air, medium: 0.38, 0.43, 0.50) | Wikipedia, *Bending (metalworking)*, table *Generic K-factors* (last edited 2026-09-06; read 2026-11-28). The page calls it a rule of thumb and gives no primary source for the table. | rule; the material's column is Form Studio's reading (assumed) |
-| `din6935` | (0.65 + 0.5 · log10(r/t)) / 2, kept within 0 and 0.5 | DIN 6935 as reproduced in *Blech biegen*, a cad.de forum upload (undated; read 2026-11-28). DIN 6935 itself was not read; the cap at 0.5 is unsourced. | rule |
+| `table` | air bending, bottoming or coining; soft, medium or hard; r/t ≤ 1, ≤ 3, > 3 (e.g. air, medium: 0.38, 0.43, 0.50) | Wikipedia, *Bending (metalworking)*, table *Generic K-factors* (last edited 2026-09-06; read 2026-11-28). The page calls it a rule of thumb and gives no primary source for the table. | rule; the material's column is Form Studio's reading (assumed) |
+| `din6935` (default) | (0.65 + 0.5 · log10(r/t)) / 2 on each bend's own r/t, kept within 0 and 0.5; a K chosen by default says so (`chosen`), and for a material other than steel the note says DIN 6935 is written for steel | DIN 6935 as reproduced in *Blech biegen*, a cad.de forum upload (undated; read 2026-11-28). DIN 6935 itself was not read; the cap at 0.5 is unsourced. | rule |
 
 The default inside radius is the thickness (Fractory, *Sheet Metal Bending*, updated 2026-09-21). Tables:
 `form/sheet/tables/bend.toml`.
@@ -82,11 +82,19 @@ neither on the sheet nor square to it, two thicknesses, a flat that overlaps its
 ## The DXF
 
 Millimetres (`$INSUNITS` 4). Layers: `CUT` (each contour one closed LWPOLYLINE with its arcs as bulges, holes as
-CIRCLE: nothing for the shop's CAM to join), `BEND_UP` and `BEND_DOWN` (bend centre lines, seen from the flat's +Z),
+CIRCLE: nothing for the shop's CAM to join; a straight run along a flange, a bend zone and the next flange is one
+segment, with no vertex at the zone's ends), `BEND_UP` and `BEND_DOWN` (bend centre lines, seen from the flat's +Z),
+`BEND_ZONE` (each bend's two tangent lines, BA apart; read back as reference lines, never as bend lines),
 `ETCH` (the label as outlines, never TEXT, sized so every point of it lies on the blank and clear of the bends),
-`NOTES` (per bend: B1, B2 …, direction, angle, inside radius, K, allowance; under the blank: thickness, material,
-blank size, K with its source, what UP means and the bend order from the brake model; TEXT for people, not cut).
+`NOTES` (per bend: B1, B2 …, direction, angle, inside radius, K, allowance BA and deduction BD = 2 (r + t) tan(θ/2)
+− BA; under the blank: thickness, material, blank size, K with its method and source, BA and BD per bend, what UP and
+BEND_ZONE mean and the bend order from the brake model; TEXT for people, not cut).
 Read back with ezdxf, the outline's area equals the unfold's to 1e-6 mm².
+
+A proven flat pattern also comes as a STEP solid: the cut contours extruded by t (z = 0 to t, in the DXF's x and y),
+its volume checked against the flat's area × t before it is kept. flat_pattern returns its path as `step` and puts
+it, with the DXF and the picture, in the design's outputs folder (`document`). Every path a result carries is whole
+and absolute; the MCP result budget never shortens one.
 
 ## The cut-file check
 

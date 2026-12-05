@@ -16,7 +16,8 @@ Not lifted, and why (said on the feature's card, form/codeops.py): 0 (no offset)
 v["w"]), the halving and doubling of a value (/ 2, * 2, ** 2), a multiple of another value (4 * v["t"]: a ratio,
 not a size), signs (the ±1 of a mirror or a corner list), quarter turns that only set which way a primitive faces
 (Rot(90, 0, 0)), the small overcut that lets a cutting tool go through (Cylinder(r, t + 2), Pos(0, 0, -1) on a
-cut), tolerances under 0.05 mm, loops over one or two sides (range(2)), colours, numbers in a test (if, while,
+cut) and the small allowance that lets a trimming tool reach past the part it trims (Box(v["L"] + 2, ...) on either
+side of an intersection &), tolerances under 0.05 mm, loops over one or two sides (range(2)), colours, numbers in a test (if, while,
 comparisons), defaults of v.get, tolerances and budgets (tol=, budget=), strings (text is edited in place, not as a
 number), and numbers outside feature methods (module-level helpers have no values to read). What stays is the
 design's own numbers: sizes, positions, counts and angles, each named after the call and argument it sits in or the
@@ -37,6 +38,7 @@ SKIP_KW = {"tol", "tolerance", "budget", "seed", "quality", "max_solids", "min_s
 COLOUR = re.compile(r"colou?r|rgba?$|^alpha$|opacity")
 ROTATING = {"Rot", "Rotation", "rotate", "Location"}
 CUTTERS = {"safe_cut", "cut", "finish_cut"}
+TRIMMERS = {"intersect", "safe_intersect"}   # either operand of an intersection trims the other
 OVERCUT = 2.0           # mm: an allowance this small on a cutting tool is there to cut through, not a design size
 TINY = 0.05             # mm: below this a number is a tolerance
 OVERLAP = 0.5           # mm: an added part made this much longer is there to fuse with the body
@@ -195,6 +197,38 @@ def _in_cutter(n, parents, fn) -> bool:
     return False
 
 
+def _in_trim(n, parents, fn) -> bool:
+    """Whether a literal is part of a shape that trims another by intersection: either side of a &, a &= ,
+    an argument of intersect(), or a variable that is."""
+    x = n
+    while x is not None and x is not fn:
+        up = parents.get(x)
+        if isinstance(up, ast.BinOp) and isinstance(up.op, ast.BitAnd) and \
+                isinstance(x, (ast.Call, ast.BinOp)) and _is_shape_expr(x):
+            return True
+        if isinstance(up, ast.AugAssign) and isinstance(up.op, ast.BitAnd) and up.value is x and _is_shape_expr(x):
+            return True
+        if isinstance(up, ast.Call) and _name(up.func) in TRIMMERS and x in up.args:
+            return True
+        if isinstance(up, ast.Assign) and up.value is x and _is_shape_expr(x) and fn is not None:
+            names = {t.id for t in up.targets if isinstance(t, ast.Name)}
+            return bool(names) and any(_names_in(c) & names for c in _trim_operands(fn))
+        x = up
+    return False
+
+
+def _trim_operands(fn) -> list:
+    out = []
+    for x in ast.walk(fn):
+        if isinstance(x, ast.BinOp) and isinstance(x.op, ast.BitAnd):
+            out += [x.left, x.right]
+        elif isinstance(x, ast.AugAssign) and isinstance(x.op, ast.BitAnd):
+            out.append(x.value)
+        elif isinstance(x, ast.Call) and _name(x.func) in TRIMMERS:
+            out.extend(x.args)
+    return out
+
+
 def _in_union(n, parents, fn) -> bool:
     """Whether a literal is part of a shape that is added to the body: either side of a + of shapes, an argument of
     safe_union, a += , or a variable that is."""
@@ -293,6 +327,9 @@ def _why_not(n, val, parents, fn) -> str:
             (isinstance(p, ast.BinOp) and isinstance(p.op, (ast.Add, ast.Sub)))
             or (call is not None and _name(call.func) in ("Pos", "Location", "Vector") and abs(val) <= 1)):
         return "an overcut so the cutting tool goes through, not a design size"
+    if 0 < val <= OVERCUT and isinstance(p, ast.BinOp) and isinstance(p.op, ast.Add) and _reads_value(p) \
+            and _in_trim(n, parents, fn):
+        return "an allowance so the trimming tool reaches past the part it trims, not a design size"
     for x in (p, parents.get(p)):
         if isinstance(x, (ast.Assign, ast.AnnAssign)):
             t = x.targets[0] if isinstance(x, ast.Assign) else x.target

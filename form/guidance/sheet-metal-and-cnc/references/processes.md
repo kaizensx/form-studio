@@ -104,9 +104,12 @@ SHEET METAL
     as what cannot be unfolded.
   Check and make
     flat_pattern(project, options={"material": "al_5052_h32" | "al_6061_t6" | "steel_mild" | "steel_304" | "copper"})
-      unfolds with a bend allowance from a sourced K-factor table (k= for the shop's own value), folds it back and
-      compares with the solid (verify.max_mm against 0.01 mm), and writes the DXF: CUT, BEND_UP, BEND_DOWN, ETCH,
-      NOTES. kind="profile" with kerf= is the outline of a flat part for laser, waterjet or router.
+      unfolds with a bend allowance whose K-factor is DIN 6935 from each bend's r/t by default (k= for the shop's
+      own value; method="table" for the generic table, a rule of thumb), folds it back and compares with the solid
+      (verify.max_mm against 0.01 mm), and writes the DXF (CUT, BEND_UP, BEND_DOWN, BEND_ZONE tangent lines, ETCH,
+      NOTES with K, its source, BA and BD per bend) and the flat blank as STEP, both also in the design's outputs
+      folder ("document"). Quote their paths whole. kind="profile" with kerf= is the outline of a flat part for
+      laser, waterjet or router.
     manufacturability(project, process="sheet_metal", options={"material": ...})   unfold, fold back, flange length,
       hole to edge and to bend, hems.
     bend_order(project)        an order a press brake can form, with a stated tool model; its limits: a 2D
@@ -195,6 +198,6 @@ DRAWING AND HAND-OFF
 
 SAY IT RIGHT
   "CNC check with a 6 mm cutter: all corner and access rules pass; one warn, hole depth 4.4 x diameter."
-  "Flat pattern 74.2 x 30 mm, folded back within 0.01 mm (computed); K-factor from a generic table, your shop's
-  value would replace it."     "Program simulated on grbl: no gouge or collision; not proven on a machine."
+  "Flat pattern 74.2 x 30 mm, folded back within 0.01 mm (computed); K = 0.325 from DIN 6935 at r/t = 1, your
+  shop's value would replace it."     "Program simulated on grbl: no gouge or collision; not proven on a machine."
   Never "ready to machine", "the shop will accept it" or a price as a fact.

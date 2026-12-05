@@ -4,6 +4,7 @@ planar part with optional kerf compensation, and text turned into outlines.
 Kernel ops (form/kernel.py OPS):
     sheet_unfold   key, recipe_id, values, k (the bend table choice), label -> the flat pattern (form/sheet/unfold.py)
     sheet_profile  key, recipe_id, values, kerf, label                 -> the cut profile of a flat part
+    sheet_flat_step entities, t, path                                  -> the flat blank as a STEP solid
 """
 from __future__ import annotations
 
@@ -238,4 +239,79 @@ def op_sheet_profile(key, recipe_id, values, kerf=0.0, label=None, label_at=None
     return res
 
 
-KERNEL_OPS = {"sheet_unfold": op_sheet_unfold, "sheet_profile": op_sheet_profile}
+def _loop_edges(entities: list, items: list):
+    """The build123d edges of one closed loop of geom2d entities, walked in order, each one starting where the last
+    ended (the chain's points, joined within its tolerance), so the wire closes exactly."""
+    from build123d import Edge, Plane
+    if len(items) == 1 and entities[items[0][0]]["t"] == "circle":
+        e = entities[items[0][0]]
+        c = e["c"]
+        return [Edge.make_circle(float(e["r"]), Plane(origin=(float(c[0]), float(c[1]), 0.0)))]
+    if len(items) == 1 and entities[items[0][0]]["t"] == "poly":
+        P = [tuple(map(float, q)) for q in entities[items[0][0]]["pts"]]
+        P = P + [P[0]] if P[0] != P[-1] else P
+        return [Edge.make_line((a[0], a[1], 0), (b[0], b[1], 0)) for a, b in zip(P, P[1:])
+                if math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-9]
+    starts = []
+    for k, rev in items:
+        A, B = geom2d.ends(entities[k])
+        starts.append(B if rev else A)
+    out = []
+    for n, (k, rev) in enumerate(items):
+        e = entities[k]
+        a, b = starts[n], starts[(n + 1) % len(items)]
+        A3, B3 = (float(a[0]), float(a[1]), 0.0), (float(b[0]), float(b[1]), 0.0)
+        if e["t"] == "line":
+            if math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-9:
+                out.append(Edge.make_line(A3, B3))
+        elif e["t"] == "arc":
+            c, r = e["c"], float(e["r"])
+            mid = math.radians(float(e["a0"]) + geom2d.sweep(e) / 2)
+            M3 = (float(c[0]) + r * math.cos(mid), float(c[1]) + r * math.sin(mid), 0.0)
+            out.append(Edge.make_three_point_arc(A3, M3, B3))
+        else:
+            P = [tuple(map(float, q)) for q in e["pts"]]
+            if rev:
+                P = P[::-1]
+            P = [tuple(a)] + P[1:-1] + [tuple(b)]
+            out += [Edge.make_line((p[0], p[1], 0), (q[0], q[1], 0)) for p, q in zip(P, P[1:])
+                    if math.hypot(q[0] - p[0], q[1] - p[1]) > 1e-9]
+    return out
+
+
+def flat_solid(entities: list, t: float):
+    """The flat blank as a solid: every outer contour of the cut entities a face with its holes, extruded t (the
+    blank lies on z = 0 to t, in the flat pattern's own x and y, as the DXF draws it)."""
+    from build123d import Compound, Face, Wire, extrude
+    loops, opens = geom2d.chain(entities, 1e-3)
+    if opens:
+        raise ValueError(f"{len(opens)} contour(s) of the flat do not close")
+    geom2d.nest(loops)
+    wires = {i: Wire(_loop_edges(entities, lp["items"])) for i, lp in enumerate(loops)}
+    solids = []
+    for i, lp in enumerate(loops):
+        if lp["depth"] % 2:
+            continue
+        holes = [wires[j] for j, q in enumerate(loops) if q.get("parent") == i]
+        solids.append(extrude(Face(wires[i], holes), amount=float(t)))
+    if not solids:
+        raise ValueError("no closed outline")
+    return solids[0] if len(solids) == 1 else Compound(solids)
+
+
+def op_sheet_flat_step(entities, t, path):
+    """Write the flat blank (flat_solid) as STEP at path; its volume, so the caller can check it against area x t."""
+    from pathlib import Path
+
+    from build123d import export_step
+    solid = flat_solid(entities, float(t))
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    tmp = Path(str(path) + ".tmp.step")
+    export_step(solid, str(tmp))
+    tmp.replace(path)
+    bb = solid.bounding_box()
+    return {"path": str(path), "volume_mm3": float(solid.volume), "valid": bool(solid.is_valid() if callable(solid.is_valid) else solid.is_valid),
+            "size_mm": [round(bb.size.X, 6), round(bb.size.Y, 6), round(bb.size.Z, 6)]}
+
+
+KERNEL_OPS = {"sheet_unfold": op_sheet_unfold, "sheet_profile": op_sheet_profile, "sheet_flat_step": op_sheet_flat_step}

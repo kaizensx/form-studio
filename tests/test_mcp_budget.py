@@ -60,6 +60,19 @@ class Budget(unittest.TestCase):
         self.assertIn(f"get_result(id='{s['result_id']}', path='frames')", text)
         self.assertEqual(s["frames"][-1]["all_counted"], {"status": {"FAIL": 429, "PASS": 2571}})   # how many failed
 
+    def test_an_absolute_path_is_never_shortened(self):
+        # 10_sheetmetal: a reply quoted the flat pattern's DXF as ".../data/...": a path cut short names no file
+        deep = "/private/tmp/" + "/".join(["a-long-folder-name-%d" % i for i in range(9)]) + "/flat-1cc2fc1dad441f80.dxf"
+        win = "C:\\Users\\x\\" + "\\".join(["folder-%d" % i for i in range(30)]) + "\\flat.step"
+        full = {"verdict": "PASS", "dxf": deep, "step": win, "note": "x" * 900,
+                "rows": [{"i": i, "text": "y" * 300, "file": deep} for i in range(400)]}
+        s = mcp_budget.over(full, name="flat_pattern")
+        self.assertLessEqual(len(mcp_budget.compact(s)), mcp_budget.CAP)
+        self.assertEqual((s["dxf"], s["step"]), (deep, win))
+        self.assertTrue(all(r["file"] == deep for r in s["rows"] if isinstance(r, dict) and "file" in r))
+        self.assertLess(len(s["note"]), 900)                               # ordinary text is still shortened
+        self.assertFalse(mcp_budget.is_path("see /tmp/x"))
+
     def test_pager_round_trip_reads_the_whole_result_back(self):
         full = big_result()
         s = mcp_budget.over(full)

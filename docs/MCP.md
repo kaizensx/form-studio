@@ -106,6 +106,7 @@ texture, assembly, makers, export, project (knowledge, releases, setup).
 
 Rules:
 - Units: mm, degrees, grams. Pass expect_head.
+- File paths in your reply: the full absolute path as a result gives it, never shortened ("…/data/..." names no file).
 - Provenance is evidence: "measured" only for a number the user measured and gave. Never invent physical results;
   physical results are recorded only as the user reports them. A slice is a simulation; fit yield is a model.
 - You cannot approve a release: it returns a link for the user. Nothing here starts a print.
@@ -275,7 +276,7 @@ of asking the agent to change its input.
 | [`geometry_diff`](#geometry_diff) | changes | Diff the geometry of two revisions. |
 | [`manufacturability`](#manufacturability) | changes | Check a design for a manufacturing process. |
 | [`apply_fix`](#apply_fix) | changes | Fix a manufacturability finding and prove it. |
-| [`flat_pattern`](#flat_pattern) | changes | Lay a part flat for cutting and write the DXF. |
+| [`flat_pattern`](#flat_pattern) | changes | Lay a part flat for cutting and write the DXF and the flat blank as STEP. |
 | [`cut_file_check`](#cut_file_check) | read-only | Check a DXF before a shop cuts it, or a design's own flat pattern or profile (written to DXF and read back). |
 | [`bend_order`](#bend_order) | changes | Find an order in which a press brake can form every bend of a sheet-metal part, with a stated tool model: a V-die of 8 × t (Bystronic's rule, cited), an 88° groove, a gooseneck punch of stated dimensions sectioned to the bend's length, the part air-bent and checked at 25, 50, 75 and 100 % of each bend against punch, ram, die and bed, turned end for end when that helps. |
 | [`service_preflight`](#service_preflight) | read-only | Check a part's flat pattern or DXF against a cut service's dated rule tables before a person sends it: material and thickness offered, part size per material and thickness, bending offered, bend angle, the service's bend radius and K-factor, minimum flange, bend length, smallest hole, hole to edge, and the cut-file rules. |
@@ -1322,17 +1323,21 @@ after the preview. Pass the same options as manufacturability and expect_head.
 
 ### `flat_pattern`
 
-Lay a part flat for cutting and write the DXF. kind "flat" (a bent sheet-metal part): the solid's skin
-recognised (flat faces and cylindrical bends of one thickness), unfolded with a bend allowance θ·(r + K·t)
-whose K-factor comes from a sourced table (options: material al_5052_h32|al_6061_t6|steel_mild|steel_304|
-copper, method table|din6935, forming air|bottoming|coining, or k for your shop's own value, recorded as
-specified), then folded back from the flat pattern's own numbers and compared with the solid (verify.max_mm
-against 0.01 mm). The DXF has CUT (closed contours), BEND_UP and BEND_DOWN (centre lines), ETCH (label as
-outlines: options.label) and NOTES (angle, radius, K, allowance per bend). What cannot be unfolded is named
-with the face and why (a louvre, an edge round, two thicknesses). kind "profile" (any flat part for laser,
-waterjet or router): the outline of its largest flat face, with kerf (mm) offsetting the cutter's path half
-the kerf away from the material. "auto": flat when the part has bends, else profile. Returns the summary,
-the bends, the verification, dxf and png paths. out: write the DXF there too. options keys: k, method,
+Lay a part flat for cutting and write the DXF and the flat blank as STEP. kind "flat" (a bent sheet-metal
+part): the solid's skin recognised (flat faces and cylindrical bends of one thickness), unfolded with a bend
+allowance θ·(r + K·t) whose K-factor is by default DIN 6935 from each bend's own r/t, its source named in
+the result and the DXF (options: k for your shop's own value, recorded as specified; method table for the
+generic table by material al_5052_h32|al_6061_t6|steel_mild|steel_304|copper and forming
+air|bottoming|coining), then folded back from the flat pattern's own numbers and compared with the solid
+(verify.max_mm against 0.01 mm). The DXF has CUT (closed contours, no split straight runs), BEND_UP and
+BEND_DOWN (centre lines), BEND_ZONE (each bend's two tangent lines), ETCH (label as outlines:
+options.label) and NOTES (angle, radius, K and its source, allowance BA and deduction BD per bend). What
+cannot be unfolded is named with the face and why (a louvre, an edge round, two thicknesses). kind "profile"
+(any flat part for laser, waterjet or router): the outline of its largest flat face, with kerf (mm)
+offsetting the cutter's path half the kerf away from the material. "auto": flat when the part has bends, else
+profile. Returns the summary, the bends (allowance_mm, deduction_mm, tangents, k_source), the verification,
+and full absolute paths: dxf, step (the flat blank, volume checked against area x t), png, and "document"
+(the same files in the design's outputs folder); quote paths whole. out: write the DXF there too. options keys: k, method,
 material, forming, label, label_at; any other is refused. kerf is for a profile: with a bent part it is
 refused (the flat pattern's DXF is the part's true outline; the shop applies its kerf). A flat pattern that is
 not proven (it does not fold back to the solid, or overlaps itself) writes no DXF (dxf null, dxf_withheld
