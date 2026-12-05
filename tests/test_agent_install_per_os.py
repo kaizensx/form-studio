@@ -6,6 +6,7 @@ import re
 import stat
 import sys
 import tempfile
+import importlib.util
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -150,6 +151,7 @@ class Clipboard(unittest.TestCase):
                 bad.append(p.name)
         self.assertEqual(bad, [])
 
+    @unittest.skipUnless(importlib.util.find_spec("PySide6"), "the app's bridge needs PySide6")
     def test_the_system_copy_per_os(self):
         from form.app.bridge import os_copy
         seen = []
