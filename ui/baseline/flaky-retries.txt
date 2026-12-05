@@ -1,0 +1,1 @@
+flaky retry: test_click_paths (click_paths.py) passed on the retry; the first run: 
