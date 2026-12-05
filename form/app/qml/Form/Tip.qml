@@ -37,6 +37,12 @@ Item {
                 property bool warm: false
                 property real dropY: 0           // how much further down it stands to clear the ribbon
                 timeout: 8000; padding: 0; margins: 6
+                // a tip never takes the pointer: it stands over the control above the one it explains (the row above
+                // in a list), and a press there went to the tip, fading or not, instead of to that control. The
+                // overlay keeps a press that lands inside a popup's item (QQuickPopupPrivate::blockInput asks its
+                // contains()), so the item contains no point at all
+                QtObject { id: noHit; function contains(point: point): bool { return false } }
+                Component.onCompleted: if (background && background.parent) background.parent.containmentMask = noHit
                 y: t.below ? t.height + 6 + dropY : -implicitHeight - 6; x: Math.round((t.width - implicitWidth) / 2)
                 transformOrigin: t.below ? Popup.Top : Popup.Bottom
                 contentItem: Row { padding: 7; leftPadding: 10; rightPadding: 10; spacing: 8
