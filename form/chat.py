@@ -1704,7 +1704,14 @@ class Chat:
                     if not new:
                         continue
                     ev = dict(ev, text=new)
-                if job.after_buttons and self._gate_on() and reply_mod.closing(str(ev.get("text", ""))):
+                if job.after_buttons and self._gate_on() and not job.gating:
+                    # after the buttons, a second copy of the answer already given is kept for the record, not shown
+                    said = [str(e.get("text", "")) for e in job.events if e.get("t") == "text" and not e.get("stub")]
+                    if said and reply_mod.repeats(str(ev.get("text", "")), said):
+                        ev = dict(ev, stub=True)
+                if ev.get("stub"):
+                    pass
+                elif job.after_buttons and self._gate_on() and reply_mod.closing(str(ev.get("text", ""))):
                     ev = dict(ev, stub=True)        # "I've added buttons below": kept for the record, never the reply
                 else:
                     for pid in job.said_since:

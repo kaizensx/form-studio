@@ -134,6 +134,23 @@ def fresh(text: str, earlier: list[str]) -> str:
     return "\n\n".join(b.strip("\n") for b in keep).strip()
 
 
+def repeats(text: str, earlier: list[str], ratio: float = 0.8) -> bool:
+    """The text is the answer given earlier in the turn again, reworded a little (an agent writing its whole answer a
+    second time after the buttons): nothing new in it, or 80 % or more the same as one earlier text of similar length."""
+    import difflib
+    if not fresh(text, earlier):
+        return True
+    a = _norm(text)
+    if len(a) < 200:
+        return False
+    for t in earlier:
+        b = _norm(t)
+        if len(b) >= 0.6 * len(a) and difflib.SequenceMatcher(None, a, b, autojunk=False).quick_ratio() >= ratio \
+                and difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() >= ratio:
+            return True
+    return False
+
+
 def compose(facts: dict) -> str:
     """An answer from the turn's results when the agent gave none twice: the design, its revision, what the checks
     and the proof say, the files, and what is open. Every line is read from a result; nothing is invented."""

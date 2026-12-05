@@ -5023,9 +5023,10 @@ def build() -> MCPServer:
         key numbers, the files, what is open), then call this at most once, last, and write nothing after it."""
         from . import ask as ask_mod
         opts = ask_mod.clean_suggestions(options)
-        return {"shown": opts, "note": "Shown as buttons under your reply when this runs in Form Studio's chat. They do "
-                "not answer anything: if your reply has not yet said what you made, the key numbers and what is open, "
-                "write that now. Do not write a line about the buttons."}
+        return {"shown": opts, "note": "Shown as buttons under your reply when this runs in Form Studio's chat. If your "
+                "answer is already written above, you are done: write nothing more (no second copy of it, no summary, "
+                "no line about the buttons). Only if you have not yet said what you made, the key numbers and what is "
+                "open, write that now, once."}
 
     @mcp.tool(annotations=RO)
     async def get_result(id: str, path: str = "", offset: int = 0, limit: int = 20000) -> dict:

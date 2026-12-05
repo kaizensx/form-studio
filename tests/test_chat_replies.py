@@ -293,5 +293,24 @@ class ApiAgent(unittest.TestCase):
             self.assertEqual(shown, ["I thickened the walls to 2.4 mm (r02); every check passes and the STEP is current."])
 
 
+
+class SecondCopy(unittest.TestCase):
+    """An answer written a second time after the buttons (reworded a little) is kept for the record, not shown."""
+
+    def test_a_reworded_second_copy_repeats(self):
+        from form import reply
+        first = ("I've modelled the clamp block. The checks prove all 4 of its required dimensions, and I've run the cost "
+                 "comparison. Two numbers in the comparison needed hand corrections, explained below.\n\n## The part\n"
+                 "- Block: 40 x 20 x 15 mm, volume 11.06 cm3.\n- Cable groove: an 8 mm half-round groove across the "
+                 "underside, along the 20 mm width.")
+        again = ("I've modelled the clamp block, and the checks prove all 4 of its required dimensions. I also ran the cost "
+                 "comparison; two numbers in it needed hand corrections, explained below.\n\n## The part\n"
+                 "- Block: 40 x 20 x 15 mm, volume 11.06 cm3.\n- Cable groove: an 8 mm half-round groove across the "
+                 "underside, along the 20 mm width.")
+        self.assertTrue(reply.repeats(again, [first]))
+        other = ("The lid now has a 0.25 mm locating lip all round and two snap hooks sized for PETG at 0.8 % strain; "
+                 "the wall check passes at 2.0 mm and the files are in the outputs folder under r04.") * 2
+        self.assertFalse(reply.repeats(other, [first]))
+
 if __name__ == "__main__":
     unittest.main()
