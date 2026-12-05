@@ -73,23 +73,43 @@ chapter 8. The chapter was read in the MIT 2.810 course copy, which is a scan.
   - Cavity cost: the hours × the mould maker's rate ($40 per hour, the textbook point system's rate as Boothroyd
     Dewhurst Inc. states it).
   - More cavities: × n^0.7 (Eq. 8.16).
+  - Today's prices: the mould base and the cavities are multiplied by the change in the US producer price index for
+    industrial moulds (BLS series PCU333511333511 on FRED): 164.242 in October 2026 against 100 in December 2003, so
+    × 1.642. The index starts in December 2003 and the book is dated 2002, so this slightly understates the change.
+- **Published tool prices:** beside the model, `mould_range` gives what moulding services publish a tool costs today,
+  low, typical and high, converted to your currency with the ECB rate:
+  - a simple single-cavity aluminium tool: 2,000 to 5,000 USD, 3,000 USD in the mid-volume example (Formlabs guide),
+    up to 12,000 USD for a consumer-sized part (LAN PDT, 29 Aug 2026);
+  - each side action or lifter: 800 to 2,500 USD (LAN PDT) or 1,000 to 3,000+ USD (RapidDirect, 30 Mar 2026);
+    800 and 3,000 are used, the middle for typical;
+  - a complex tool (more than two side actions, or a part over 250 mm across): 5,000 to 100,000 USD, 20,000 USD in the
+    high-volume example (Formlabs);
+  - n cavities: × n^0.7. The class rule is Form Studio's own.
+  When the model's number falls outside the range the notes say so. `options.injection.mould` = `typical`, `low` or
+  `high` prices the tool from the range instead of the model.
+- **When the part fails the moulding checks** (no draft, walls thicker than the resin's recommended maximum,
+  undercuts), the result's `redesign` lists what to change, from the part's own measurements: core out to an even wall,
+  add draft, remove undercuts. It also gives the cooling time at today's wall and at the recommended one. It does not
+  price a part that does not exist. Build the changed part as a design of its own, then
+  `cost_compare(project, variants=["<id>"])` costs it from its own geometry on the same curve
+  (key `injection@<id>`).
 - **Checks against the book's own worked numbers** (tests/test_costing.py):
   - fill: 1.09 s
   - resetting: 12.0 s and 9.2 s
   - mould base: about $9,500
   - six 15 cm disks need the 8,500 kN machine
-- **Not adjusted for inflation:** the mould and machine dollars are the book's. Set your own `im.mould_maker_per_h`,
-  `im.k1` or a shop rate to use today's prices.
+- **Machine rates are not escalated:** the moulding machine's hourly rate stays in the book's dollars; no index for
+  moulding-machine hours was used. Set `im.k1` or a shop rate to use your own.
 
 ## Rates and their sources
 
-The table is `form/costing/rates.toml`. All of its sources were read on 2026-11-28.
+The table is `form/costing/rates.toml`. Its sources were read on 2026-11-28 or 2026-12-05; each says which.
 
 | Rate | Value | Source |
 |---|---|---|
 | Labour | 40.3 EUR/h (euro area, industry, 2025) | Eurostat, Hourly labour costs |
 | Electricity | 0.18 EUR/kWh (EU non-household, 2026-H1) | Eurostat news, 4 Nov 2026 |
-| PLA filament | 32.99 EUR/kg (list, incl. VAT) | Prusament PLA price page |
+| Filament per kg: PLA, PETG 23.17; ASA 27.21; ABS 22.31; TPU 95A 51.56; PA11 93.96; PA11-CF 140.49; PC Blend 30.43 EUR | Prusa store pages, shown for delivery to Switzerland (no EU VAT), 5 Dec 2026 |
 | FDM printer | 1,349 EUR, 90 W printing PLA | Prusa CORE One+ product page |
 | SLA resin, printer | 79 USD/L; 2,625 USD | Formlabs Grey V5 and Form 4 pages |
 | SLS powder, printer | 99 USD/kg; 24,649 USD | Formlabs Nylon 12 and Fuse 1+ 30W pages |
@@ -99,7 +119,11 @@ The table is `form/costing/rates.toml`. All of its sources were read on 2026-11-
 | 316L powder | 13.56 EUR/kg | Qualloy price page |
 | Milling machine | 8.28 EUR/h without labour | Bareth et al. 2026 |
 | 6061 aluminium stock | 36.74 USD/kg (24.00 USD for a 1.44 lb plate) | Speedy Metals price page |
-| ABS, PP, HDPE granulate | 1.99, 1.321, 1.312 EUR/kg | PlasticPortal.eu, week 42/2026 |
+| Stock per kg: 7075 47.77; A-36 steel 6.47; 304 stainless 21.02; CA 260 brass 88.19; acetal (POM) 49.75 USD | Speedy Metals, 1/2 in plate and 2 in rod pages, 5 Dec 2026 (price / listed weight) |
+| ABS, PP, HDPE, GPPS, HIPS granulate | 1.99, 1.321, 1.312, 1.717, 1.871 EUR/kg | PlasticPortal.eu, week 42/2026 |
+| PC, POM, PA6 granulate | 3.57, 2.31, 3.03 EUR/kg | PlasticPortal.eu monthly averages, November 2026 |
+| Mould price change | × 1.642 (Oct 2026 / Dec 2003) | US PPI, industrial mould manufacturing (FRED) |
+| Published tool prices | see Injection moulding | Formlabs, LAN PDT, RapidDirect, Xometry guides |
 | Moulding machines, resins | Tables 8.4 and 8.5 | Boothroyd, Dewhurst and Knight |
 | Mould making | 40 USD/h | Boothroyd Dewhurst Inc., Structural Foam Molding Cost |
 | Steel | 0.748 EUR/kg (HRC index; cut sheet costs more) | EUROMETAL / Fastmarkets |
@@ -107,7 +131,7 @@ The table is `form/costing/rates.toml`. All of its sources were read on 2026-11-
 | Laser cutter | 27.55 EUR/h | An anonymous, undated document (a weak source, labelled so) |
 | USD per EUR | 1.0957 (27 Nov 2026) | ECB reference rate |
 
-**No published rate was found** for an MJF machine hour or a press-brake hour. Until you set them, those lines are
+**No published rate was found** for an MJF machine hour, a press-brake hour, PEEK stock or PA66 granulate. Until you set them, those lines are
 left out of the totals and say so. A CNC shop rate survey, a laser cost per metre and a cost per bend were not found
 either. CNC uses the machine-only rate plus the labour rate. Sheet metal uses cutting time and bending time with
 assumed speeds.
@@ -140,6 +164,25 @@ up a price.
   q = (F_B − F_A) / (V_A − V_B), with the arithmetic and the evidence of the lines it rests on. A process with lines
   not counted says which.
 
+Each process is costed in the material you ask for: `options.fdm.material` (PLA, PETG, ABS, ASA, TPU, PA, PA-CF, PC),
+`options.cnc.stock` (or `options.cnc.material`: AL-6061, AL-7075, STEEL, STAINLESS, BRASS, POM, ...) and
+`options.injection.resin`. Each material line names its material ("Filament (PETG)"). A rate you give that no line
+reads (a PETG price under `fdm.material.PLA`) changes nothing, and the notes say so.
+
+The comparison is also delivered as files, in `artifacts/cost/` and, through the MCP tool, in the design's outputs
+folder:
+
+- the report (Markdown) and the lines (CSV);
+- the cost curve: cost per part at log-spaced quantities from 1 to ten times the largest asked, with the asked
+  quantities and the crossovers as rows (CSV), and the same as a chart (PNG, log scales). The chart marks every
+  crossover, shows where the cheapest process changes in a stronger colour, and shades the moulding curve between the
+  low and high published tool prices;
+- the sensitivity table (CSV, and the top rows in the report and the result). Each rate a process read and each
+  driver that was estimated, assumed or simulated is moved down and up by a span set by its evidence: sourced ± 25 %,
+  yours ± 10 %, assumed or estimated ± 50 %, simulated ± 15 %. The mould is moved across the published range. A rate
+  several processes read (labour, electricity) is also moved for all of them at once. Rows are ranked by the largest
+  change in cost per part at the asked quantities, and say when the cheapest process switches at another quantity.
+
 ### Example: an 80 × 60 × 30 mm tray
 
 The tray has 2 mm walls and nothing is set for it. This is a real run in the published shop, in EUR. There is no
@@ -147,23 +190,26 @@ slice and no CAM simulation, so FDM and CNC use the estimated times.
 
 | Process | Fixed | Per part | 1 | 10 | 100 | 1,000 | 10,000 | Not counted |
 |---|---|---|---|---|---|---|---|---|
-| FDM printing | 6.72 | 1.79 | 8.51 | 2.47 | 1.86 | 1.80 | 1.80 | |
+| FDM printing | 6.72 | 1.66 | 8.38 | 2.33 | 1.73 | 1.67 | 1.66 | |
 | Resin printing (SLA) | 6.72 | 9.37 | 16.09 | 10.04 | 9.44 | 9.38 | 9.37 | |
 | Powder bed (SLS) | 6.72 | 9.36 | 16.08 | 10.03 | 9.43 | 9.37 | 9.36 | |
 | Multi Jet Fusion | 6.72 | 5.47 | 12.19 | 6.14 | 5.54 | 5.48 | 5.47 | machine time |
 | Metal printing (LPBF) | 6.72 | 122.08 | 128.80 | 122.75 | 122.15 | 122.09 | 122.08 | |
 | CNC milling, 3-axis | 80.60 | 57.02 | 137.62 | 65.08 | 57.83 | 57.11 | 57.03 | |
-| Injection moulding | 2,523.95 | 0.13 | 2,524.08 | 252.53 | 25.37 | 2.66 | 0.38 | |
+| Injection moulding | 4,145.38 | 0.13 | 4,145.52 | 414.67 | 41.59 | 4.28 | 0.55 | |
 
-Injection moulding costs less per part than FDM printing from about 1,514 parts:
-(2,523.95 − 6.72) / (1.7949 − 0.1315) = 1,513.4.
+Injection moulding costs less per part than FDM printing from about 2,710 parts:
+(4,145.38 − 6.72) / (1.6588 − 0.1315) = 2,709.9.
 
 The moulding numbers come from a 276 kN clamp on the 300 kN machine and an 11.2 s cycle (1 s fill, 7.0 s cooling
-for 2 mm of ABS, 3.2 s resetting). The mould is 1,543 EUR of mould base and 981 EUR of cavity and core, both in the book's
-dollars. The tray prints without supports standing on its floor, so FDM's labour is an assumed 1.5 minutes to take
+for 2 mm of ABS, 3.2 s resetting). The mould is 2,534 EUR of mould base and 1,611 EUR of cavity and core: the book's
+dollars × 1.642 for the change in mould prices since. Moulding services publish 1,825 to 10,952 EUR for a simple
+single-cavity tool (2,738 typical). The sensitivity table puts that range first: with the mould at its low or high
+end, moulding overtakes FDM from about 1,191 or 7,167 parts. The tray prints without supports standing on its floor, so FDM's labour is an assumed 1.5 minutes to take
 it off and check it, not 5 minutes of support removal; labour still dominates FDM at this size, so FDM's assumed
 share is high. Set your own times to firm it up. Each comparison is also written beside the design as
-`artifacts/cost/cost-report.md` and `cost.csv` (every line at every quantity, with its formula and evidence).
+`artifacts/cost/cost-report.md` and `cost.csv` (every line at every quantity, with its formula and evidence), with
+`cost-curve.csv`, `cost-curve.png` and `cost-sensitivity.csv`.
 
 ## For optimise and inverse design
 

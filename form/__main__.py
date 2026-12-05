@@ -686,6 +686,8 @@ def main(argv=None):
     co.add_argument("extra", nargs="?", default="", help="with compare: the project")
     co.add_argument("--process", default="", help="fdm, sla, sls, mjf, lpbf, cnc, injection, sheet_metal, purchased")
     co.add_argument("--processes", default="", help="compare: a comma list (default: every process that applies)")
+    co.add_argument("--variant", action="append", default=[], metavar="PROJECT",
+                    help="compare: another design (a part changed for moulding) costed for moulding on the same curve")
     co.add_argument("--qty", default="", help="quantities, e.g. 1,10,100,1000")
     co.add_argument("--option", action="append", default=[], metavar="PROCESS.KEY=VALUE",
                     help="e.g. injection.resin=ABS injection.cavities=2 cnc.tool_d=6")
@@ -1866,7 +1868,8 @@ def main(argv=None):
                 if not a.extra:
                     raise StudioError("Which project?", "form cost compare <project>")
                 r = costing.compare(st, st.load(a.extra), [x for x in a.processes.split(",") if x] or None,
-                                    a.qty or None, opts, a.shop or None, a.currency or None, kv(a.rate))
+                                    a.qty or None, opts, a.shop or None, a.currency or None, kv(a.rate),
+                                    variants=a.variant or None)
                 _print(r if a.full else costing.brief(r))
             else:
                 r = costing.estimate(st, st.load(a.project), a.process or "fdm", a.qty or None, opts, a.shop or None,

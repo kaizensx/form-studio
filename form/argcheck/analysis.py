@@ -216,6 +216,8 @@ def _cost_compare(args: dict) -> None:
     if args.get("processes") is not None:
         for p in _list(args["processes"], "cost_compare processes", '["fdm", "cnc", "injection"]'):
             costing.process_id(p)
+    if args.get("variants") is not None:
+        costing._variants(args["variants"])
 
 
 @check("cost_rates")

@@ -2,7 +2,8 @@
 #
 #   sourced   a published number: a statistics office, a vendor's public price page, a peer-reviewed paper or a
 #             textbook. `source` names an entry below; `quote` is the sentence or table cell that states it, and
-#             `applies` is the period or date the number is for. All pages were read on 2026-11-28.
+#             `applies` is the period or date the number is for. Pages were read on 2026-11-28 or 2026-12-05 (each
+#             source says which).
 #   assumed   no source states it. Only process parameters are assumed (times, build rates, a machine's life in
 #             hours, fractions); a price or an hourly rate (money) is never assumed here. A money rate with no source
 #             has no value: the cost line that needs it is left out and says what to set.
@@ -191,6 +192,71 @@ url = "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_
 published = "2026-11-27"
 read = "2026-11-28"
 
+[[source]]
+id = "prusa-store-ch"
+title = "Prusament and filament product pages (prices shown for delivery to Switzerland, in EUR, without EU VAT)"
+publisher = "Prusa Research (vendor price pages)"
+url = "https://www.prusa3d.com/category/prusament/"
+read = "2026-12-05"
+note = "One basis for every filament: the price Prusa's store shows a visitor shipping to Switzerland, so no EU VAT is in it. Product pages: prusament-pla-jet-black-1kg-nfc, prusament-petg-jet-black-1kg-nfc, prusament-asa-natural-800g-nfc, black-easyabs-filament-1kg, prusament-tpu-95a-jet-black-500g-nfc, prusament-pa11-black-800g, prusament-pa11-carbon-fiber-black-800g-nfc, prusament-pc-blend-jet-black-900g-nfc."
+
+[[source]]
+id = "speedy-stock"
+title = "1/2 in plate and 2 in acetal rod product pages (7075-T651, A-36, 304, CA 260 brass, natural acetal)"
+publisher = "Speedy Metals (vendor price pages, US)"
+url = "https://www.speedymetals.com/c-8356-plate.aspx"
+read = "2026-12-05"
+note = "Per-kg prices are the listed price of the smallest standard piece divided by its listed weight (1 lb = 0.45359237 kg). Pages: p-2725-12-7075-t651-aluminum-plate, p-4193-12-a-36-hot-rolled-steel-plate, p-1824-12-304-stainless-steel-hot-rolled-annealed-pickled, p-2114-12-ca-260-brass-plate, pc-6363-8449-2-rd-natural-acetal."
+
+[[source]]
+id = "plasticportal-monthly"
+title = "Polymer prices: average monthly resin prices, November 2026 (EUR/kg, Central Europe, source Plastech.pl)"
+publisher = "PlasticPortal.eu"
+url = "https://www.plasticportal.eu/polymer-prices"
+published = "2026-11-30"
+read = "2026-12-05"
+
+[[source]]
+id = "fred-ppi-mould"
+title = "Producer Price Index by Industry: Industrial Mold Manufacturing (PCU333511333511), Index Dec 2003=100"
+publisher = "U.S. Bureau of Labor Statistics, via FRED (Federal Reserve Bank of St. Louis)"
+url = "https://fred.stlouisfed.org/data/PCU333511333511"
+published = "2026-11"
+read = "2026-12-05"
+note = "The index starts in December 2003; the textbook is dated 2002, so escalating its dollars from the index base understates the change by the year between."
+
+[[source]]
+id = "formlabs-im-cost"
+title = "How to Estimate Injection Molding Cost?"
+publisher = "Formlabs (guide)"
+url = "https://formlabs.com/blog/injection-molding-cost/"
+published = "undated (page copyright 2026)"
+read = "2026-12-05"
+
+[[source]]
+id = "lanpdt-low-volume"
+title = "Low volume injection molding cost: what 500 to 10,000 parts actually runs"
+publisher = "LAN PDT (moulding supplier's guide)"
+url = "https://lanpdt.com/low-volume-injection-molding-cost/"
+published = "2026-08-29"
+read = "2026-12-05"
+
+[[source]]
+id = "rapiddirect-quote"
+title = "Injection Molding Quote Breakdown: Tooling, Cycle Time, Materials"
+publisher = "RapidDirect (moulding supplier's guide)"
+url = "https://www.rapiddirect.com/blog/injection-molding-quote-cost-breakdown/"
+published = "2026-03-30"
+read = "2026-12-05"
+
+[[source]]
+id = "xometry-im-cost"
+title = "Injection Molding Cost"
+publisher = "Xometry (guide)"
+url = "https://www.xometry.com/resources/injection-molding/injection-molding-cost/"
+published = "2026-07-20"
+read = "2026-12-05"
+
 # ---- exchange rates (units of the currency per 1 EUR) ------------------------------------------------------------
 
 [fx.USD]
@@ -241,12 +307,75 @@ quote = "average price of electricity for non-household consumers in the EU was 
 
 [[rate]]
 id = "fdm.material.PLA"
-label = "PLA filament, per kg (list price incl. VAT)"
-value = 32.99
+label = "PLA filament, per kg (Prusament PLA, 1 kg spool)"
+value = 23.17
 unit = "EUR/kg"
-source = "prusament-pla"
-applies = "2026-11-28"
-quote = "€26.39€32.99 €22.18without VAT (a sale price beside the list price)"
+source = "prusa-store-ch"
+applies = "2026-12-05"
+quote = "Prusament PLA Jet Black 1kg … €23.17"
+
+[[rate]]
+id = "fdm.material.PETG"
+label = "PETG filament, per kg (Prusament PETG, 1 kg spool)"
+value = 23.17
+unit = "EUR/kg"
+source = "prusa-store-ch"
+applies = "2026-12-05"
+quote = "Prusament PETG Jet Black 1kg … €23.17"
+
+[[rate]]
+id = "fdm.material.ASA"
+label = "ASA filament, per kg (Prusament ASA, 800 g spool: 21.77 EUR / 0.8 kg)"
+value = 27.2125
+unit = "EUR/kg"
+source = "prusa-store-ch"
+applies = "2026-12-05"
+quote = "Prusament ASA Natural 800g … €21.77"
+
+[[rate]]
+id = "fdm.material.ABS"
+label = "ABS filament, per kg (EasyABS, 1 kg spool, list price)"
+value = 22.31
+unit = "EUR/kg"
+source = "prusa-store-ch"
+applies = "2026-12-05"
+quote = "Black EasyABS filament 1kg … €16.73 (sale) beside the list price €22.31"
+
+[[rate]]
+id = "fdm.material.TPU"
+label = "TPU 95A filament, per kg (Prusament TPU 95A, 500 g spool: 25.78 EUR / 0.5 kg)"
+value = 51.56
+unit = "EUR/kg"
+source = "prusa-store-ch"
+applies = "2026-12-05"
+quote = "Prusament TPU 95A Jet Black 500g … €25.78"
+
+[[rate]]
+id = "fdm.material.PA"
+label = "Nylon filament, per kg (Prusament PA11, 800 g spool: 75.17 EUR / 0.8 kg)"
+value = 93.9625
+unit = "EUR/kg"
+source = "prusa-store-ch"
+applies = "2026-12-05"
+quote = "Prusament PA11 Black 800g … €75.17"
+
+[[rate]]
+id = "fdm.material.PA-CF"
+label = "Carbon-fibre nylon filament, per kg (Prusament PA11 Carbon Fiber, 800 g: 112.39 EUR / 0.8 kg)"
+value = 140.4875
+unit = "EUR/kg"
+source = "prusa-store-ch"
+applies = "2026-12-05"
+quote = "Prusament PA11 Carbon Fiber Black 800g … €112.39"
+
+[[rate]]
+id = "fdm.material.PC"
+label = "Polycarbonate filament, per kg (Prusament PC Blend, 900 g spool: 27.39 EUR / 0.9 kg)"
+value = 30.4333
+unit = "EUR/kg"
+source = "prusa-store-ch"
+applies = "2026-12-05"
+quote = "Prusament PC Blend Jet Black 900g … €27.39"
 
 [[rate]]
 id = "fdm.printer_price"
@@ -515,6 +644,57 @@ applies = "2026-11-28"
 quote = "12\"x12\" Plate… 1.4400 lbs Price: $24.00"
 
 [[rate]]
+id = "cnc.stock.AL-7075"
+label = "7075-T651 aluminium stock, per kg (157.56 USD for a 7.272 lb plate)"
+value = 47.767
+unit = "USD/kg"
+source = "speedy-stock"
+applies = "2026-12-05"
+quote = "1/2\" 7075-T651 Aluminum Plate: 12\"x12\" Plate … 7.2720 lbs … $157.56"
+
+[[rate]]
+id = "cnc.stock.STEEL"
+label = "Mild steel (A-36) stock, per kg (59.90 USD for a 20.4192 lb plate)"
+value = 6.467
+unit = "USD/kg"
+source = "speedy-stock"
+applies = "2026-12-05"
+quote = "1/2\" A-36 Hot Rolled Steel Plate: 12\"x12\" Plate … 20.4192 lbs … $59.90"
+
+[[rate]]
+id = "cnc.stock.STAINLESS"
+label = "Stainless 304 stock, per kg (206.47 USD for a 21.6576 lb plate)"
+value = 21.017
+unit = "USD/kg"
+source = "speedy-stock"
+applies = "2026-12-05"
+quote = "1/2\" 304 Stainless Steel, Hot Rolled, Annealed & Pickled: 12\"x12\" Plate … 21.6576 lbs … $206.47"
+
+[[rate]]
+id = "cnc.stock.BRASS"
+label = "Brass (CA 260) stock, per kg (880.13 USD for a 22.0032 lb plate)"
+value = 88.185
+unit = "USD/kg"
+source = "speedy-stock"
+applies = "2026-12-05"
+quote = "1/2\" CA 260 Brass Plate: 12\"x12\" Plate … 22.0032 lbs … $880.13"
+
+[[rate]]
+id = "cnc.stock.POM"
+label = "Acetal (POM) stock, per kg (43.33 USD for a 1.92 lb, 12 in long 2 in rod)"
+value = 49.753
+unit = "USD/kg"
+source = "speedy-stock"
+applies = "2026-12-05"
+quote = "2\" rd Natural Acetal: 12\" … 1.9200 lbs … $43.33"
+
+[[rate]]
+id = "cnc.stock.PEEK"
+label = "PEEK stock, per kg"
+unit = "USD/kg"
+why = "No PEEK price page could be read on 2026-12-05 (the vendor pages refused automated reading): set cnc.stock.PEEK for your shop."
+
+[[rate]]
 id = "cnc.setup_min"
 label = "CNC, labour per setup (fixture, zero, first-part check)"
 value = 30
@@ -651,6 +831,96 @@ assumed = true
 why = "BDK's machine rates are operating costs; set a share to add your operator's time."
 
 [[rate]]
+id = "im.mould_escalation"
+label = "Mould making, price change since the textbook (US PPI, industrial moulds: Oct 2026 / Dec 2003)"
+value = 1.64242
+unit = "factor"
+source = "fred-ppi-mould"
+applies = "Dec 2003 = 100 to Oct 2026"
+quote = "2026-10-01 164.242 (Index Dec 2003=100)"
+
+[[rate]]
+id = "im.market.simple_low"
+label = "Published mould price, simple single-cavity aluminium tool: low end"
+value = 2000
+unit = "USD"
+source = "formlabs-im-cost"
+applies = "2026 (page copyright)"
+quote = "An aluminum mold for a mid-volume production run of approximately 1,000-5,000 units … falls within the range of $2,000 to $5,000"
+
+[[rate]]
+id = "im.market.simple_typical"
+label = "Published mould price, simple tool: the guide's mid-volume example"
+value = 3000
+unit = "USD"
+source = "formlabs-im-cost"
+applies = "2026 (page copyright)"
+quote = "Mold cost | $100 | $3,000 | $20,000 (low-, mid- and high-volume columns)"
+
+[[rate]]
+id = "im.market.simple_high"
+label = "Published mould price, aluminium tool for a consumer-sized part: high end"
+value = 12000
+unit = "USD"
+source = "lanpdt-low-volume"
+applies = "2026-08-29"
+quote = "For most consumer-sized plastic parts, a low volume injection molding program runs $3,000 to $12,000 for an aluminum tool"
+
+[[rate]]
+id = "im.market.side_action_low"
+label = "Published price of one side action or lifter: low end"
+value = 800
+unit = "USD"
+source = "lanpdt-low-volume"
+applies = "2026-08-29"
+quote = "Undercuts that force side actions or lifters, each adding $800 to $2,500."
+
+[[rate]]
+id = "im.market.side_action_high"
+label = "Published price of one slider or lifter: high end"
+value = 3000
+unit = "USD"
+source = "rapiddirect-quote"
+applies = "2026-03-30"
+quote = "These add $1,000–$3,000+ per feature to the tooling cost."
+
+[[rate]]
+id = "im.market.complex_low"
+label = "Published mould price, complex geometry or larger runs: low end"
+value = 5000
+unit = "USD"
+source = "formlabs-im-cost"
+applies = "2026 (page copyright)"
+quote = "the cost of mold can range from $5,000 to $100,000"
+
+[[rate]]
+id = "im.market.complex_typical"
+label = "Published mould price, complex tool: the guide's high-volume example"
+value = 20000
+unit = "USD"
+source = "formlabs-im-cost"
+applies = "2026 (page copyright)"
+quote = "Mold cost | $100 | $3,000 | $20,000 (low-, mid- and high-volume columns)"
+
+[[rate]]
+id = "im.market.complex_high"
+label = "Published mould price, complex multi-cavity steel tool: high end"
+value = 100000
+unit = "USD"
+source = "formlabs-im-cost"
+applies = "2026 (page copyright)"
+quote = "to $100,000+ for a complex multi-cavity steel mold for high-volume production"
+
+[[rate]]
+id = "im.market.mid_order_high"
+label = "Published tooling price for a mid-level order of small parts: upper end (for reference)"
+value = 10000
+unit = "USD"
+source = "xometry-im-cost"
+applies = "2026-07-20"
+quote = "Injection molding tooling for a mid-level order (around 1000-2000 small parts), can cost up to $10,000."
+
+[[rate]]
 id = "im.resin.ABS"
 label = "ABS granulate, per kg (1,990 EUR/t)"
 value = 1.99
@@ -676,6 +946,57 @@ unit = "EUR/kg"
 source = "plasticportal-42"
 applies = "week 42/2026"
 quote = "HDPE IM 1,312 EUR/t"
+
+[[rate]]
+id = "im.resin.PC"
+label = "Polycarbonate granulate, per kg (transparent grade, November 2026 average)"
+value = 3.57
+unit = "EUR/kg"
+source = "plasticportal-monthly"
+applies = "November 2026"
+quote = "PC transparent | 3.57"
+
+[[rate]]
+id = "im.resin.POM"
+label = "Acetal (POM) granulate, per kg (natural, November 2026 average)"
+value = 2.31
+unit = "EUR/kg"
+source = "plasticportal-monthly"
+applies = "November 2026"
+quote = "POM (natural) | 2.31"
+
+[[rate]]
+id = "im.resin.PA6"
+label = "Nylon PA6 granulate, per kg (November 2026 average)"
+value = 3.03
+unit = "EUR/kg"
+source = "plasticportal-monthly"
+applies = "November 2026"
+quote = "PA PA6 | 3.03"
+
+[[rate]]
+id = "im.resin.PS"
+label = "Polystyrene (GPPS) granulate, per kg (1,717 EUR/t)"
+value = 1.717
+unit = "EUR/kg"
+source = "plasticportal-42"
+applies = "week 42/2026"
+quote = "GPPS 1 717 €/t"
+
+[[rate]]
+id = "im.resin.HIPS"
+label = "High-impact polystyrene granulate, per kg (1,871 EUR/t)"
+value = 1.871
+unit = "EUR/kg"
+source = "plasticportal-42"
+applies = "week 42/2026"
+quote = "HIPS 1 871 €/t"
+
+[[rate]]
+id = "im.resin.PA66"
+label = "Nylon PA66 granulate, per kg"
+unit = "EUR/kg"
+why = "No published PA66 price was found (PlasticPortal lists PA6: im.resin.PA6). Set im.resin.PA66 for your shop."
 
 # ---- sheet metal -----------------------------------------------------------------------------------------------
 

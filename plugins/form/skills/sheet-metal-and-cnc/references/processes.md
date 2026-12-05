@@ -199,6 +199,13 @@ COST (when the person asks, or to choose a process)
   its arithmetic. estimate_cost(project, process=, quantities=) is one process in detail. Each line shows its
   formula and evidence: sourced, specified (the person's rates, cost_rates), assumed, computed or simulated.
   It is a quote-style estimate for comparing designs and processes, not a quote: use those words.
+  * Material: options.fdm.material, options.cnc.stock, options.injection.resin. Every common material has its own
+    sourced price (cost_rates lists them); never give one material's price under another's id.
+  * Deliverables: the outputs folder gets the report, the lines CSV, the cost curve (CSV and PNG chart, crossovers
+    marked, the published mould range as a band) and the sensitivity table. Quote the top sensitivity rows.
+  * Mould: the geometry model in today's prices, beside the published low/typical/high tool price (mould_range).
+  * A part that fails moulding (thick sections, no draft): redesign lists the changes. Build the cored, drafted
+    variant as its own design, check it (manufacturability, injection), then cost_compare(project, variants=[id]).
 
 DRAWING AND HAND-OFF
   A machined or bent part goes out with a drawing: drawing(project, sheet="A3", spec={...}) with fits and GD&T only

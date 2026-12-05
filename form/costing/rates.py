@@ -252,6 +252,7 @@ class Rates:
         self.part_prices = sh["part_prices"]
         self.call = check_overrides(overrides, self.t["rates_by_id"])
         self.used: dict = {}
+        self.read: set = set()          # every rate id a model asked for (a rate given for the call and never read is said)
 
     # exchange: units of currency per 1 EUR
     def _per_eur(self, cur: str):
@@ -281,6 +282,7 @@ class Rates:
 
     def get(self, rid: str, default_unit: str = "") -> dict:
         """A rate in the shop's currency: {id, label, value, unit, evidence, source|why, quote, converted?, needs?}."""
+        self.read.add(rid)
         base = self.t["rates_by_id"].get(rid)
         unit = (base or {}).get("unit") or default_unit
         out = {"id": rid, "label": (base or {}).get("label", rid), "unit": unit}
@@ -318,11 +320,15 @@ class Rates:
         return out
 
     def material(self, prefix: str, key: str | None) -> dict:
-        """A material price (prefix "fdm.material." + "PLA"): the person's, else the table's, else missing."""
+        """A material price (prefix "fdm.material." + "PLA"): the person's, else the table's, else missing. The
+        label names the material, so a price is never shown under another material's name."""
         rid = prefix + (key or "")
         r = self.get(rid, default_unit="EUR/kg")
         if r["value"] is None and not r.get("currency_original"):
-            r["needs"] = f"No published price for {key or 'this material'} here: set {rid} for your shop."
+            have = sorted(k[len(prefix):] for k, x in self.t["rates_by_id"].items()
+                          if k.startswith(prefix) and x.get("value") is not None)
+            r["needs"] = (f"No published price for {key or 'this material'} here: give rates {{\"{rid}\": <price per kg>}} "
+                          f"for this estimate or set it for your shop. Published here: {', '.join(have)}.")
         return r
 
     def part_price(self, designation: str) -> dict:

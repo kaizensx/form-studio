@@ -56,7 +56,7 @@ class Models(unittest.TestCase):
         d = {"grams": drv("grams", 50, "g", "simulated"), "hours": drv("hours", 2.5, "h", "simulated"),
              "volume_mm3": drv("v", 40000, "mm³", "computed"), "material_key": "PLA"}
         a = amounts(models.fdm(d, R()))
-        self.assertAlmostEqual(a["Filament"], 50 / 1000 * 32.99, 6)
+        self.assertAlmostEqual(a["Filament (PLA)"], 50 / 1000 * 23.17, 6)
         self.assertAlmostEqual(a["Printer time (write-off)"], 2.5 * 1349 / 5000, 6)
         self.assertAlmostEqual(a["Electricity"], 90 / 1000 * 2.5 * 0.18, 6)
         self.assertAlmostEqual(a["Labour per part (supports, check)"], 5 / 60 * LAB, 6)
@@ -64,12 +64,50 @@ class Models(unittest.TestCase):
 
     def test_fdm_other_filament_needs_a_price(self):
         d = {"grams": drv("grams", 50, "g", "simulated"), "hours": drv("hours", 2.5, "h", "simulated"),
-             "volume_mm3": drv("v", 40000, "mm³", "computed"), "material_key": "PETG"}
+             "volume_mm3": drv("v", 40000, "mm³", "computed"), "material_key": "PETG-CF"}
         res = models.fdm(d, R())
-        ln = next(x for x in res["lines"] if x["item"] == "Filament")
+        ln = next(x for x in res["lines"] if x["item"] == "Filament (PETG-CF)")
         self.assertIsNone(ln["amount"])
-        self.assertIn("fdm.material.PETG", ln["needs"])
-        self.assertIn("Filament", models.totals(res, [1])["not_counted"])
+        self.assertIn("fdm.material.PETG-CF", ln["needs"])
+        self.assertIn("PETG", ln["needs"])                       # it lists the materials that do have a price
+        self.assertIn("Filament (PETG-CF)", models.totals(res, [1])["not_counted"])
+
+    def test_every_common_material_has_its_own_price(self):
+        """A PETG price was put in the PLA slot because the table had no PETG (head-to-head b10): each common material
+        of each process has its own sourced rate, and the line names the material it priced."""
+        T = rates.table()["rates_by_id"]
+        want = {"fdm.material.": ("PLA", "PETG", "ABS", "ASA", "TPU", "PA", "PA-CF", "PC"),
+                "cnc.stock.": ("AL-6061", "AL-7075", "STEEL", "STAINLESS", "BRASS", "POM"),
+                "im.resin.": ("ABS", "PP", "PC", "POM", "PA6", "HDPE", "PS")}
+        for pre, keys in want.items():
+            for k in keys:
+                r_ = T[pre + k]
+                self.assertIsNotNone(r_.get("value"), pre + k)
+                self.assertTrue(r_.get("source") and r_.get("quote") and r_.get("applies"), pre + k)
+        self.assertIsNone(T["cnc.stock.PEEK"].get("value"))      # no page could be read: a price nobody published is none
+        for key, price in (("PETG", 23.17), ("TPU", 51.56), ("PC", 30.4333)):
+            d = {"grams": drv("grams", 100, "g", "simulated"), "hours": drv("hours", 1, "h", "simulated"),
+                 "volume_mm3": drv("v", 1, "mm³", "computed"), "material_key": key}
+            res = models.fdm(d, R())
+            self.assertAlmostEqual(amounts(res)[f"Filament ({key})"], 0.1 * price, 6)
+            self.assertEqual(res["material"], key)
+        d = {"stock_mm3": drv("s", 100000, "mm³", "computed"), "density_g_cm3": drv("rho", 7.93, "g/cm³", "specified"),
+             "material_key": "STAINLESS", "cycle_s": drv("c", 60, "s", "simulated"), "setups": drv("n", 1, "", "computed")}
+        self.assertAlmostEqual(amounts(models.cnc(d, R()))["Stock (STAINLESS)"], 100 * 7.93 / 1000 * 21.017 / USD, 6)
+
+    def test_a_price_override_is_kept_under_its_own_material(self):
+        """An override for another material than the one costed changes nothing, and the result says so."""
+        r_ = R(overrides={"fdm.material.PETG": 40})
+        d = {"grams": drv("grams", 100, "g", "simulated"), "hours": drv("hours", 1, "h", "simulated"),
+             "volume_mm3": drv("v", 1, "mm³", "computed"), "material_key": "PLA"}
+        res = models.fdm(d, r_)
+        self.assertAlmostEqual(amounts(res)["Filament (PLA)"], 0.1 * 23.17, 6)
+        notes = costing._unread(r_)
+        self.assertTrue(notes and "fdm.material.PETG" in notes[0] and '"material": "PETG"' in notes[0])
+        res = models.fdm({**d, "material_key": "PETG"}, R(overrides={"fdm.material.PETG": 40}))
+        ln = next(x for x in res["lines"] if x["item"] == "Filament (PETG)")
+        self.assertAlmostEqual(ln["amount"], 4.0, 6)
+        self.assertEqual(ln["evidence"], ["simulated", "specified"])
 
     def test_sla_converts_dollars_with_the_ecb_rate(self):
         res = models.sla({"volume_mm3": drv("v", 30000, "mm³", "computed")}, R())
@@ -103,7 +141,7 @@ class Models(unittest.TestCase):
         d = {"stock_mm3": drv("s", 100000, "mm³", "computed"), "density_g_cm3": drv("rho", 2.7, "g/cm³", "specified"),
              "material_key": "AL-6061", "cycle_s": drv("c", 1800, "s", "simulated"), "setups": drv("n", 2, "", "computed")}
         a = amounts(models.cnc(d, R()))
-        self.assertAlmostEqual(a["Stock"], 100 * 2.7 / 1000 * 36.74 / USD, 6)
+        self.assertAlmostEqual(a["Stock (AL-6061)"], 100 * 2.7 / 1000 * 36.74 / USD, 6)
         run = 0.5 * (8.28 + LAB)
         self.assertAlmostEqual(a["Machining"], run, 6)
         self.assertAlmostEqual(a["Tool wear"], 0.1 * run, 6)
@@ -111,7 +149,7 @@ class Models(unittest.TestCase):
         self.assertAlmostEqual(a["Programming (once)"], LAB, 6)
         self.assertAlmostEqual(a["Loading per setup"], 2 * 1 / 60 * (8.28 + LAB), 6)    # each part, each setup
         res = models.cnc({**d, "material_key": "TITANIUM"}, R())          # no published titanium stock price
-        self.assertIsNone(amounts(res)["Stock"])
+        self.assertIsNone(amounts(res)["Stock (TITANIUM)"])
 
     def test_sheet_metal(self):
         d = {"flat_mm2": drv("a", 20000, "mm²", "computed"), "t_mm": drv("t", 2, "mm", "computed"),
@@ -171,17 +209,50 @@ class Moulding(unittest.TestCase):
         cyc = (models.fill_s(shot, 1000, 18.5) + models.cooling_s(2, 0.13, 260, 54, 82) + models.reset_s(3, 3.3, 32))
         self.assertAlmostEqual(res["cycle_s"], round(cyc, 3), 3)
         self.assertAlmostEqual(a["Moulding machine"], res["cycle_s"] / 3600 * 33 / USD, 6)
-        self.assertAlmostEqual(a["Resin"], 20 * 1.05 / 1000 * 1.99, 6)
+        self.assertAlmostEqual(a["Resin (ABS)"], 20 * 1.05 / 1000 * 1.99, 6)
         A = (10 + 15) * (10 + 15)                                         # one cavity, 7.5 cm all round
-        self.assertAlmostEqual(a["Mould base"], (1000 + 0.45 * A * (3 + 15) ** 0.4) / USD, 4)
+        ESC = 164.242 / 100                                               # US PPI, industrial moulds, Oct 2026 / Dec 2003
+        self.assertAlmostEqual(a["Mould base"], (1000 + 0.45 * A * (3 + 15) ** 0.4) / USD * ESC, 4)
         ap = 100
         mx, mpo = 45 * 1.0 ** 1.27, 5 + 0.085 * ap ** 0.5
         pts = 2.5 * ap ** 0.5 + mx + mpo + 0.15 * (mx + mpo)
-        self.assertAlmostEqual(a["Cavities and cores"], pts * 40 / USD, 4)
+        self.assertAlmostEqual(a["Cavities and cores"], pts * 40 / USD * ESC, 4)
         two = models.injection({**d, "cavities": 2}, R(), self.T["im_resin"], self.T["im_machine"])
-        self.assertAlmostEqual(amounts(two)["Cavities and cores"], pts * 40 / USD * 2 ** 0.7, 4)    # 62 % more
+        self.assertAlmostEqual(amounts(two)["Cavities and cores"], pts * 40 / USD * ESC * 2 ** 0.7, 4)    # 62 % more
+        # the published range for this part: a simple single-cavity tool (no side actions, 100 mm across)
+        rng = res["mould_range"]
+        self.assertEqual(rng["class"], "simple")
+        self.assertAlmostEqual(rng["low"], round(2000 / USD, 2), 2)
+        self.assertAlmostEqual(rng["typical"], round(3000 / USD, 2), 2)
+        self.assertAlmostEqual(rng["high"], round(12000 / USD, 2), 2)
+        self.assertAlmostEqual(two["mould_range"]["low"], round(2000 / USD * 2 ** 0.7, 2), 2)
         self.assertEqual(two["machine"]["clamp_kN"], 1600)               # 1150 kN for two cavities
         self.assertAlmostEqual(amounts(two)["Moulding machine"], two["cycle_s"] / 3600 * 41 / USD / 2, 6)
+        self.assertEqual(res["mould"]["basis"], "model")
+
+    def test_mould_range_by_class_and_basis(self):
+        """A tool's price from the published ranges: side actions add their published price, more than two (or a
+        part over 250 mm) make it a complex tool, and options.injection.mould prices the tool from the range."""
+        d = {"projected_mm2": drv("ap", 10000, "mm²", "computed"), "volume_mm3": drv("v", 20000, "mm³", "computed"),
+             "wall_max_mm": drv("h", 2, "mm", "computed"), "depth_mm": drv("d", 30, "mm", "computed"),
+             "plan_mm": [100, 100], "side_actions": drv("s", 1, "", "computed"), "faces": drv("f", 100, "", "computed"),
+             "resin": "ABS", "cavities": 1}
+        res = models.injection(d, R(), self.T["im_resin"], self.T["im_machine"])
+        rng = res["mould_range"]
+        self.assertAlmostEqual(rng["low"], round((2000 + 800) / USD, 2), 2)
+        self.assertAlmostEqual(rng["high"], round((12000 + 3000) / USD, 2), 2)
+        self.assertAlmostEqual(rng["typical"], round((3000 + 1900) / USD, 2), 2)
+        big = models.injection({**d, "plan_mm": [400, 200]}, R(), self.T["im_resin"], self.T["im_machine"])
+        self.assertEqual(big["mould_range"]["class"], "complex")
+        self.assertAlmostEqual(big["mould_range"]["typical"], round(20000 / USD, 2), 2)
+        typ = models.injection({**d, "mould_basis": "typical"}, R(), self.T["im_resin"], self.T["im_machine"])
+        a = amounts(typ)
+        self.assertNotIn("Mould base", a)
+        self.assertAlmostEqual(a["Mould (published price, typical)"], rng["typical"], 2)
+        ln = next(x for x in typ["lines"] if x["item"].startswith("Mould ("))
+        self.assertIn("sourced", ln["evidence"])
+        srcs = {i.get("source", "") for i in ln["inputs"]}
+        self.assertTrue(any("Formlabs" in s for s in srcs) and any("LAN PDT" in s or "RapidDirect" in s for s in srcs))
 
     def test_unknown_resin_is_said(self):
         d = {"projected_mm2": drv("ap", 10000, "mm²", "computed"), "volume_mm3": drv("v", 20000, "mm³", "computed"),
@@ -355,6 +426,28 @@ class Design(FeatureDesign):
 '''
 
 
+CORED = '''
+from build123d import Align, Box, Cylinder, Pos, Rot
+from form.featureprog import FeatureDesign, feature
+from form.recipes.base import Param
+
+
+class Design(FeatureDesign):
+    title = "Clamp block, cored"
+    params = [Param("t", "Wall", 2.5, 1.5, 4, 0.1, "mm", "form", "body")]
+
+    @feature("Body")
+    def body(self, v, body):
+        t = v["t"]
+        b = Box(40, 20, 15, align=(Align.CENTER, Align.CENTER, Align.MIN)) - Rot(90, 0, 0) * Cylinder(4, 30)
+        b = b - Pos(0, 0, 4 + t) * Box(40 - 2 * t, 20 - 2 * t, 15, align=(Align.CENTER, Align.CENTER, Align.MIN))
+        for x in (-13, 13):
+            b = b + Pos(x, 0, 0) * Cylinder(4.15, 15, align=(Align.CENTER, Align.CENTER, Align.MIN))
+            b = b - Pos(x, 0, 0) * Cylinder(2.15, 40)
+        return b
+'''
+
+
 class SolidBlock(unittest.TestCase):
     """The head-to-head cable clamp: a solid 40 × 20 × 15 mm ABS block was moulded in a 61 s cycle (its 'thickest
     wall' was the 6 mm a wall ray looks), CNC took 105 s over three setups, the print paid five minutes of support
@@ -364,10 +457,120 @@ class SolidBlock(unittest.TestCase):
         cls.st = Studio(config.load())
         cls.p = cls.st.create_design("Clamp block", CLAMP, purpose="model")
         cls.r = costing.compare(cls.st, cls.p, ["fdm", "cnc", "injection"], [10, 500, 10000])
+        # the head-to-head's request: PETG, aluminium 6061, ABS, and a cored variant the agent designed
+        cls.v = cls.st.create_design("Clamp block cored", CORED, purpose="model")
+        cls.opts = {"fdm": {"material": "PETG"}, "cnc": {"material": "AL-6061"}, "injection": {"resin": "ABS"}}
+        cls.rv = costing.compare(cls.st, cls.p, ["fdm", "cnc", "injection"], [10, 500, 10000], cls.opts,
+                                 overrides={"fdm.material.PLA": 45.99}, variants=[cls.v["id"]])
 
     @classmethod
     def tearDownClass(cls):
         cls.st.kernel.stop()
+
+    def test_each_process_in_the_material_asked(self):
+        P = self.rv["processes"]
+        self.assertEqual(P["fdm"]["material"], "PETG")
+        self.assertIn("Filament (PETG)", [ln["item"] for ln in P["fdm"]["lines"]])
+        self.assertEqual(P["fdm"]["drivers"]["density_g_cm3"]["label"], "Density (PETG)")
+        self.assertIn("Stock (AL-6061)", [ln["item"] for ln in P["cnc"]["lines"]])
+        self.assertIn("Resin (ABS)", [ln["item"] for ln in P["injection"]["lines"]])
+        # a PLA price given while FDM is costed in PETG changed nothing, and the notes say so
+        self.assertTrue(any("fdm.material.PLA" in n and "changed nothing" in n for n in self.rv["notes"]))
+        fil = next(ln for ln in P["fdm"]["lines"] if ln["item"] == "Filament (PETG)")
+        self.assertIn("23.17", fil["formula"])
+
+    def test_options_name_real_materials(self):
+        with self.assertRaises(StudioError):
+            costing.clean_options({"fdm": {"material": "unobtainium"}})
+        with self.assertRaises(StudioError):
+            costing.clean_options({"injection": {"mould": "cheap"}})
+        self.assertEqual(costing.clean_options({"cnc": {"material": "aluminium 7075"}})["cnc"], {"stock": "AL-7075"})
+        self.assertEqual(costing.clean_options({"fdm": {"material": "petg"}})["fdm"]["material"], "PETG")
+
+    def test_mould_is_priced_today_with_the_published_range(self):
+        inj = self.r["processes"]["injection"]
+        m = inj["mould"]
+        rng = inj["mould_range"]
+        self.assertEqual(rng["class"], "simple")
+        self.assertLess(rng["low"], m["model"])
+        self.assertLess(m["model"], rng["high"])
+        self.assertGreater(m["model"], 2500)                     # BDK's ~1,900 EUR of book dollars, escalated
+        base = next(ln for ln in inj["lines"] if ln["item"] == "Mould base")
+        self.assertIn("price change since the book", base["formula"])
+        self.assertTrue(any(i.get("id") == "im.mould_escalation" and "PCU333511333511" in i.get("source", "")
+                            for i in base["inputs"]))
+
+    def test_curve_chart_and_sensitivity_are_files(self):
+        import csv
+        f = self.rv["files"]
+        for k in ("csv", "report", "curve_csv", "curve_png", "sensitivity_csv"):
+            self.assertTrue(Path(f[k]).is_file(), k)
+        png = Path(f["curve_png"]).read_bytes()
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
+        from PIL import Image
+        import io
+        self.assertEqual(Image.open(io.BytesIO(png)).size, (1200, 760))
+        with Path(f["curve_csv"]).open(encoding="utf-8") as fh:
+            rows = [r_ for r_ in csv.reader(fh)]
+        head = rows[0]
+        self.assertIn("fdm_per_part_EUR", head)
+        self.assertIn("injection_mould_low_per_part_EUR", head)
+        by_q = {int(r_[0]): r_ for r_ in rows[1:] if r_ and r_[0].isdigit()}
+        for j, q in enumerate([10, 500, 10000]):                 # the asked quantities are rows of the curve
+            want = self.rv["processes"]["cnc"]["totals"]["curve"][j]["per_part"]
+            self.assertAlmostEqual(float(by_q[q][head.index("cnc_per_part_EUR")]), want, 4)
+        # the switch is marked: the cored moulding overtakes the print, both curves meet there
+        sw = self.rv["switches"]
+        key = f"injection@{self.v['id']}"
+        self.assertTrue(any(s["cheaper_above"] == key and s["than"] == "fdm" for s in sw), sw)
+        s = next(s for s in sw if s["cheaper_above"] == key)
+        a, b = self.rv["processes"]["fdm"]["totals"], self.rv["processes"][key]["totals"]
+        q = s["quantity"]
+        self.assertAlmostEqual(a["fixed"] / q + a["per_part_variable"], b["fixed"] / q + b["per_part_variable"], 3)
+        self.assertIn("crossover", Path(f["curve_csv"]).read_text(encoding="utf-8"))
+        rep_ = Path(f["report"]).read_text(encoding="utf-8")
+        for k in ("What moves the result most", "To mould it well", "cost-curve.png", "Clamp block cored"):
+            self.assertIn(k, rep_)
+
+    def test_sensitivity_ranks_what_moves_the_result(self):
+        sens = self.rv["sensitivity"]
+        rows = sens["rows"]
+        self.assertTrue(rows)
+        ch = [r_["max_change_pct"] for r_ in rows]
+        self.assertEqual(ch, sorted(ch, reverse=True))
+        ids = {(r_["process"], r_["kind"]) for r_ in rows}
+        self.assertIn(("injection", "mould"), ids)                # the mould at the published range's ends
+        self.assertTrue(any(r_["process"] == "all" and r_["id"] == "labour" for r_ in rows))     # labour moves all
+        lab = next(r_ for r_ in rows if r_["process"] == "fdm" and r_["id"] == "labour")
+        self.assertAlmostEqual(lab["low"], LAB * 0.75, 6)          # sourced: +/- 25 %
+        self.assertLess(lab["low_per_part"][0], lab["base_per_part"][0])
+        cyc = next(r_ for r_ in rows if r_["process"] == "cnc" and r_["id"] == "cycle_s")
+        self.assertEqual(cyc["kind"], "driver")                   # estimated without CAM: +/- 50 %
+        self.assertAlmostEqual(cyc["high"] / cyc["base"], 1.5, 6)
+        # moving the mould across the published range moves the cored part's crossover with the print
+        m = next(r_ for r_ in rows if r_["process"] == f"injection@{self.v['id']}" and r_["kind"] == "mould")
+        self.assertTrue(m["switches_low"] or m["switches_high"])
+        b = costing.brief(self.rv)
+        self.assertTrue(b["sensitivity"]["top"])
+        json.dumps(b)
+
+    def test_a_part_that_fails_moulding_says_what_to_change(self):
+        rd = self.r["redesign"]
+        rules = [c["rule"] for c in rd["changes"]]
+        self.assertIn("injection.wall_max", rules)
+        self.assertIn("injection.draft", rules)
+        wall = next(c["change"] for c in rd["changes"] if c["rule"] == "injection.wall_max")
+        self.assertIn("3.56 mm", wall)                            # ABS, Protolabs' table
+        self.assertIn("variants", rd["next"])
+        self.assertNotIn("EUR", wall)                             # no cost made up for a part that does not exist
+        # the variant, built by the designer, is costed from its own geometry on the same curve
+        key = f"injection@{self.v['id']}"
+        cored, solid = self.rv["processes"][key], self.rv["processes"]["injection"]
+        self.assertEqual(cored["variant"]["project"], self.v["id"])
+        self.assertLess(cored["cycle_s"], solid["cycle_s"] / 3)
+        self.assertLess(cored["totals"]["per_part_variable"], solid["totals"]["per_part_variable"])
+        with self.assertRaises(StudioError):
+            costing.compare(self.st, self.p, ["fdm"], [10], variants=[self.p["id"]])
 
     def test_the_moulding_cools_through_the_thickest_section(self):
         inj = self.r["processes"]["injection"]
@@ -464,10 +667,16 @@ class Interfaces(unittest.TestCase):
 
         async def go():
             srv = mcp_server.build()
-            r = await srv.call_tool("cost_compare", {"project": p["id"], "quantities": [1, 1000]})
+            r = await srv.call_tool("cost_compare", {"project": p["id"], "quantities": [1, 1000],
+                                                     "processes": ["fdm", "cnc", "injection"]})
             out = r.structuredContent if getattr(r, "structuredContent", None) else json.loads(r.content[0].text)
             out = out.get("result", out)
             self.assertIn("switches", out)
+            doc = out["document"]                                    # delivered in the design's outputs folder
+            for k in ("json", "md", "curve.csv", "curve.png", "sensitivity.csv"):
+                self.assertTrue(Path(doc[k]).is_file(), k)
+                self.assertEqual(Path(doc[k]).parent.name, "outputs")
+            self.assertTrue(doc["curve.png"].endswith("_cost_compare.curve.png"))
             r = await srv.call_tool("estimate_cost", {"project": p["id"], "process": "cnc", "quantities": [5]})
             out = r.structuredContent if getattr(r, "structuredContent", None) else json.loads(r.content[0].text)
             out = out.get("result", out)

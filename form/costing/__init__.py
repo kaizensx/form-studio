@@ -84,9 +84,12 @@ def clean_quantities(q) -> list:
 CANDIDATE_PROCESSES = ("fdm", "sla", "sls", "mjf", "lpbf", "cnc")
 
 
-OPTIONS = {"cnc": {"axes": "choice", "tool_d": "positive", "material": "choice"},
-           "injection": {"resin": "text", "cavities": "count", "pull": "vector", "resin_price": "positive"},
+OPTIONS = {"fdm": {"material": "filament"},
+           "cnc": {"axes": "choice", "tool_d": "positive", "material": "choice", "stock": "engineering"},
+           "injection": {"resin": "text", "cavities": "count", "pull": "vector", "resin_price": "positive",
+                         "mould": "mould"},
            "sheet_metal": {"sheet": "object"}}
+MOULD_BASIS = ("model", "low", "typical", "high")
 
 
 def clean_options(options) -> dict:
@@ -125,8 +128,35 @@ def clean_options(options) -> dict:
                                                                          else "more than zero."))
             elif kind == "object" and not isinstance(x, dict):
                 raise _err(f"options.{pid}.{k} is an object.")
+            elif kind in ("filament", "engineering"):
+                o = {**o, k: _material_option(pid, k, x, kind)}
+            elif kind == "mould" and str(x).lower() not in MOULD_BASIS:
+                raise _err(f"options.{pid}.{k} = {x!r} is one of " + ", ".join(MOULD_BASIS) + ".",
+                           "model: the geometry estimate (BDK, price-escalated); low, typical, high: the published "
+                           "tool price range for this part's class.")
+            elif kind == "mould":
+                o = {**o, k: str(x).lower()}
+        if pid == "cnc" and o.get("material") not in (None, "metal", "plastic"):
+            # a material name where the check's "metal"/"plastic" goes: the stock to price (never dropped)
+            o = {**o, "stock": _material_option(pid, "material", o["material"], "engineering")}
+            o.pop("material")
         out[pid] = o
     return out
+
+
+def _material_option(pid: str, k: str, x, kind: str) -> str:
+    """A material named in options, as a stored key: a filament for FDM, an engineering material for CNC stock."""
+    from .. import materials
+    try:
+        key = materials.clean_material(x)
+    except ValueError:
+        key = None
+    ok = key is not None and ((materials.info(key) or {}).get("kind") == ("filament" if kind == "filament" else "engineering"))
+    if not ok:
+        choices = sorted(materials.MATERIALS) if kind == "filament" else sorted(materials.engineering())
+        raise _err(f"options.{pid}.{k} = {x!r} is not a {'filament' if kind == 'filament' else 'machinable material'}; "
+                   "nothing was costed.", "One of " + ", ".join(choices) + ".")
+    return key
 
 
 class Design:
@@ -227,10 +257,68 @@ def _dfm_verdict(D: Design, d: dict, name: str, res: dict) -> None:
     price of the part as drawn, and the result says so."""
     rows = [r for r in res.get("rows") or [] if r.get("status") == "fail"]
     d["_dfm"] = {"verdict": res.get("verdict"), "fails": [(r.get("title") or r.get("id") or "")[:120] for r in rows][:6]}
+    d["_dfm_rows"] = [{k: r.get(k) for k in ("id", "title", "status", "value", "fail", "warn", "unit", "quote", "places")}
+                      for r in res.get("rows") or [] if r.get("status") in ("fail", "warn")]
     if res.get("verdict") == "fail":
         D.notes.append(f"{name}: the part as drawn fails manufacturability for this process ("
                        + "; ".join(d["_dfm"]["fails"][:3]) + "). This is the cost of the part as drawn; a part changed "
-                       "to pass (for moulding: cored to an even wall with draft) costs differently, so cost that variant too.")
+                       "to pass costs differently: see redesign for what to change, then cost that variant too.")
+
+
+def moulding_redesign(D: Design, d: dict, res: dict) -> dict | None:
+    """What to change so the part moulds well, read from its own manufacturability rows (draft, walls, undercuts),
+    and how to cost the changed part once it is built. None when the part passes without a thick-wall warning.
+    Nothing is estimated for a part that does not exist: the variant is costed from its own geometry."""
+    rows = {r["id"]: r for r in d.get("_dfm_rows") or []}
+    if not rows:
+        return None
+    resin = d.get("resin", "ABS")
+    rz = rates_mod.table().get("im_resin", {}).get(resin)
+    changes = []
+    wmax, wmin = rows.get("injection.wall_max"), rows.get("injection.wall_min")
+    limit = (wmax or {}).get("warn")
+    if wmax and limit:
+        lo = (wmin or {}).get("warn")
+        txt = (f"Core out the thick sections: the thickest is {wmax['value']:.1f} mm against {limit:.2f} mm for "
+               f"{resin} (Protolabs' recommended wall). Keep the outside and the interfaces (holes, grooves, mating "
+               f"faces) and hollow from the side opposite the show face to an even wall"
+               + (f" of {lo:.2f} to {limit:.2f} mm" if lo else f" of at most {limit:.2f} mm")
+               + ", with ribs where it must stay stiff.")
+        if rz and isinstance(wmax.get("value"), (int, float)):
+            now = models.cooling_s(wmax["value"], rz["alpha"], rz["Ti"], rz["Tm"], rz["Tx"])
+            then = models.cooling_s(limit, rz["alpha"], rz["Ti"], rz["Tm"], rz["Tx"])
+            txt += (f" Cooling time goes with the wall squared (BDK Eq. 8.5): {now:.0f} s at {wmax['value']:.1f} mm, "
+                    f"{then:.0f} s at {limit:.2f} mm; the variant's cost comes from its own geometry once it is built.")
+        changes.append({"rule": "injection.wall_max", "change": txt})
+    if wmin and wmin.get("status") in ("fail", "warn") and wmin.get("warn"):
+        changes.append({"rule": "injection.wall_min", "change": f"Thicken walls under {wmin['warn']:.2f} mm (thinnest "
+                        f"{wmin['value']:.2f} mm) so {resin} fills them."})
+    dr = rows.get("injection.draft")
+    if dr:
+        changes.append({"rule": "injection.draft", "change": f"Add draft to the {dr.get('places') or 'listed'} faces "
+                        f"along the pull (now {dr['value']:.1f}°): at least {dr.get('fail') or 0.5:g}°, "
+                        f"{dr.get('warn') or 2:g}° where you can (Protolabs: “{dr.get('quote', '')}”)."})
+    uc = rows.get("injection.undercut")
+    if uc and uc.get("status") == "fail":
+        changes.append({"rule": "injection.undercut", "change": f"Remove the undercut ({uc['value']:.0f} mm² the tool "
+                        "cannot release), or keep it and pay for a side action: each one adds to the mould "
+                        "(im.market.side_action_low/high)."})
+    for r in rows.values():
+        if r["id"] not in ("injection.wall_max", "injection.wall_min", "injection.draft", "injection.undercut") \
+                and r.get("status") == "fail":
+            changes.append({"rule": r["id"], "change": f"{r.get('title')}: {r.get('value')} {r.get('unit') or ''} "
+                            f"against {r.get('fail')}."})
+    if not changes or (res.get("dfm") or {}).get("verdict") == "pass" and not wmax:
+        return None
+    pid = D.p["id"]
+    return {"for": "injection", "verdict": (res.get("dfm") or {}).get("verdict"),
+            "why": "The cost above is of the part as drawn. A part changed for moulding has a shorter cycle and a "
+                   "different mould; it is costed from its own geometry, never estimated by hand.",
+            "changes": changes,
+            "next": (f"Build the moulding variant as a design of its own (create_design with relation "
+                     f"\"alternative\", or save_variant), keeping the interfaces; check it with manufacturability "
+                     f"(process injection); then cost_compare(project=\"{pid}\", variants=[\"<variant id>\"]) puts it "
+                     "on the same curve as this part's processes, with its own crossovers.")}
 
 
 def drivers(D: Design, process: str, R) -> dict:
@@ -246,6 +334,8 @@ def drivers(D: Design, process: str, R) -> dict:
     if process == "fdm":
         kind = (D.mat_info or {}).get("kind")
         key = D.mat if kind == "filament" else None
+        if o.get("material"):
+            key = o["material"]
         sliced = None
         if D.p.get("purpose") == "print" and not D.candidate:
             try:
@@ -259,14 +349,20 @@ def drivers(D: Design, process: str, R) -> dict:
             d["hours"] = drv("hours", (pl.get("time_s") or 0) / 3600 if pl.get("time_s") is not None else None, "h", "simulated",
                              f"{sliced.get('slicer')}'s slice of r{sliced.get('rev')}", "Print time")
             key = key or sliced["filament"].get("filament_type")
-            if sliced["filament"].get("price_per_kg") is not None:
+            if sliced["filament"].get("price_per_kg") is not None and not o.get("material"):
                 d["price_per_kg"] = {"id": "fdm.material." + (key or ""), "value": sliced["filament"]["price_per_kg"],
                                      "evidence": "specified", "source": sliced["filament"]["price_source"]
                                      + f" (taken as {R.currency})", "unit": f"{R.currency}/kg"}
         else:
-            dens, k2 = D.density("PLA", "no filament is set for the design",
-                                 lambda m: (D.mat_info or {}).get("kind") == "filament")
-            key = key or k2
+            if o.get("material"):
+                from .. import material_library as ml
+                dd = ml.density(key)
+                dens = drv("density_g_cm3", dd["value"] / 1000, "g/cm³", dd["evidence"], dd["source"], f"Density ({key})")
+            else:
+                dens, k2 = D.density("PLA", "no filament is set for the design",
+                                     lambda m: (D.mat_info or {}).get("kind") == "filament")
+                key = key or k2
+            d["density_g_cm3"] = dens
             sf, rate = R.get("fdm.solid_fraction"), R.get("fdm.rate_g_h")
             g = vol["value"] / 1000 * dens["value"] * sf["value"]
             d["grams"] = drv("grams", g, "g", "estimated", f"volume × {dens['value']:.3g} g/cm³ × {sf['value']:g} (assumed; no slice)", "Filament")
@@ -298,8 +394,14 @@ def drivers(D: Design, process: str, R) -> dict:
         if k != "STAINLESS":
             d["powder_price"] = R.material("lpbf.powder.", k)
     elif process == "cnc":
-        d["density_g_cm3"], k = D.density("AL-6061", "no machinable material is set for the design",
-                                          lambda m: (D.mat_info or {}).get("kind") == "engineering")
+        if o.get("stock"):
+            from .. import material_library as ml
+            k = o["stock"]
+            dd = ml.density(k)
+            d["density_g_cm3"] = drv("density_g_cm3", dd["value"] / 1000, "g/cm³", dd["evidence"], dd["source"], f"Density ({k})")
+        else:
+            d["density_g_cm3"], k = D.density("AL-6061", "no machinable material is set for the design",
+                                              lambda m: (D.mat_info or {}).get("kind") == "engineering")
         d["material_key"] = k
         m = R.get("cnc.margin_mm")
         box = math.prod(s + 2 * m["value"] for s in D.size)
@@ -317,7 +419,7 @@ def drivers(D: Design, process: str, R) -> dict:
                           f"the current CAM simulation ({stt.get('dialect')}), not proven on a machine", "Cycle time")
         except Exception:                        # noqa: BLE001
             cyc = None
-        opts = {"tool_d": float(o.get("tool_d", 6)), "material": "metal" if D.mat in METALS else "plastic", **{
+        opts = {"tool_d": float(o.get("tool_d", 6)), "material": "metal" if k in METALS else "plastic", **{
             k: v for k, v in o.items() if k in ("axes", "tool_d", "material")}}
         n = None
         try:
@@ -357,6 +459,7 @@ def drivers(D: Design, process: str, R) -> dict:
             D.notes.append("Moulding: no resin is set; ABS is assumed (pass options.injection.resin).")
         d["resin"] = resin
         d["cavities"] = int(o.get("cavities") or 1)
+        d["mould_basis"] = o.get("mould") or "model"
         d["faces"] = D.faces()
         dopts = {"resin": RESIN_DFM.get(resin, "abs"), "cavities": d["cavities"]}
         if o.get("pull"):
@@ -434,7 +537,10 @@ def sheet_material_key(mat: str | None) -> str | None:
 
 
 def _run(D: Design, process: str, R) -> dict:
+    """One process's ledger for the design. The drivers and the rates it read are kept under "_inputs" and "_rates"
+    (for the sensitivity table; _public() removes them)."""
     t = rates_mod.table()
+    R.used = {}
     if process == "purchased":
         from .. import bom
         b = bom.build(D.st, D.p, made=False)
@@ -447,6 +553,24 @@ def _run(D: Design, process: str, R) -> dict:
     res["drivers"] = {k: x for k, x in d.items() if isinstance(x, dict) and "evidence" in x}
     if d.get("_dfm"):
         res["dfm"] = d["_dfm"]
+    if process == "injection":
+        rd = moulding_redesign(D, d, res)
+        if rd:
+            res["redesign"] = rd
+    res["_inputs"], res["_rates"] = d, dict(R.used)
+    return res
+
+
+def _model(process: str, d: dict, R) -> dict:
+    t = rates_mod.table()
+    if process == "injection":
+        return models.injection(d, R, t.get("im_resin", {}), t.get("im_machine", []))
+    return getattr(models, process)(d, R)
+
+
+def _public(res: dict) -> dict:
+    for k in ("_inputs", "_rates"):
+        res.pop(k, None)
     return res
 
 
@@ -464,9 +588,29 @@ def estimate(st, p: dict, process: str, quantities=None, options: dict | None = 
     R = rates_mod.Rates(st.cfg, shop, currency, overrides)
     D = Design(st, p, options, candidate, dfm_cache)
     res = _finish(_run(D, pid, R), qs)
-    return {"project": p["id"], "rev": D.rev, "shop": R.shop_id, "currency": R.currency, "quantities": qs,
-            **res, "notes": res["notes"] + D.notes, "note": NOTE, "rates_digest": rates_mod.digest(),
-            "computed_at": time.time()}
+    sens = sensitivity({pid: res}, R, qs) if (not candidate and res.get("totals") and pid != "purchased") else None
+    _public(res)
+    out = {"project": p["id"], "rev": D.rev, "shop": R.shop_id, "currency": R.currency, "quantities": qs,
+           **res, "notes": res["notes"] + D.notes + _unread(R), "note": NOTE, "rates_digest": rates_mod.digest(),
+           "computed_at": time.time()}
+    if sens:
+        out["sensitivity"] = sens
+    return out
+
+
+def _unread(R) -> list:
+    """A rate given for this call that no line read is said, never silently ignored: a material price under another
+    material's key is the usual cause (a PETG price given as fdm.material.PLA, or PETG given while FDM is in PLA)."""
+    out = []
+    for k in sorted(set(R.call) - R.read):
+        hint = ""
+        for pre, proc, opt in (("fdm.material.", "fdm", "material"), ("cnc.stock.", "cnc", "stock"),
+                               ("im.resin.", "injection", "resin")):
+            if k.startswith(pre):
+                hint = (f" To cost {LABELS[proc]} in {k[len(pre):]}, pass options={{\"{proc}\": {{\"{opt}\": "
+                        f"\"{k[len(pre):]}\"}}}}.")
+        out.append(f"rates.{k} was given but no cost line read it, so it changed nothing.{hint}")
+    return out
 
 
 def default_processes(st, p: dict) -> list:
@@ -479,16 +623,43 @@ def default_processes(st, p: dict) -> list:
     return out
 
 
+def _variants(variants) -> list:
+    """variants: other designs costed on the same curve: ["id", ...] (moulding) or [{"project", "processes"}]."""
+    if not variants:
+        return []
+    if isinstance(variants, (str, dict)):
+        variants = [variants]
+    out = []
+    for x in variants:
+        if isinstance(x, str):
+            out.append((x, ["injection"]))
+        elif isinstance(x, dict) and x.get("project"):
+            procs = x.get("processes") or ["injection"]
+            out.append((str(x["project"]), [process_id(pp) for pp in ([procs] if isinstance(procs, str) else procs)]))
+        else:
+            raise _err("variants is a list of design ids, or of {\"project\": id, \"processes\": [...]}.")
+    return out
+
+
 def compare(st, p: dict, processes=None, quantities=None, options: dict | None = None, shop: str | None = None,
             currency: str | None = None, overrides: dict | None = None, candidate: dict | None = None,
-            dfm_cache: dict | None = None) -> dict:
+            dfm_cache: dict | None = None, variants=None, extras: bool = True) -> dict:
     """Cost per part against quantity for several processes, the cheapest at each quantity, and the crossovers
-    ("moulding beats FDM above ~N parts"), every number with its evidence. Purchased parts are added to every route."""
+    ("moulding beats FDM above ~N parts"), every number with its evidence. Purchased parts are added to every route.
+
+    variants: other designs (a part changed for moulding, say) costed on the same curve, each under its own key
+    "<process>@<design id>". extras (not for a search candidate): the sensitivity table and the files (a report, the
+    line CSV, the cost curve as CSV and PNG with the crossovers, the sensitivity CSV)."""
     qs = clean_quantities(quantities)
     procs = [process_id(x) for x in (processes or default_processes(st, p))]
     procs = [x for x in procs if x != "purchased"]
     if candidate and processes is None:
         procs = [x for x in procs if x in CANDIDATE_PROCESSES]
+    vars_ = []
+    for vid, vprocs in _variants(variants):                  # every variant is found before anything is costed
+        if vid == p["id"]:
+            raise _err("variants: a design is not its own variant.", "Give the id of the changed design.")
+        vars_.append((vid, vprocs, st.load(vid)))
     R = rates_mod.Rates(st.cfg, shop, currency, overrides)
     D = Design(st, p, options, candidate, dfm_cache)
     rows = {}
@@ -498,10 +669,23 @@ def compare(st, p: dict, processes=None, quantities=None, options: dict | None =
         except Exception as e:                   # noqa: BLE001 - one process failing does not hide the others
             rows[pr] = {"process": pr, "label": LABELS[pr], "error": str(getattr(e, "msg", e)), "lines": [],
                         "totals": None}
+    var_notes = []
+    for vid, vprocs, vp in vars_:
+        VD = Design(st, vp, options)
+        for pr in vprocs:
+            key = f"{pr}@{vid}"
+            try:
+                rows[key] = _finish(_run(VD, pr, R), qs)
+            except Exception as e:               # noqa: BLE001
+                rows[key] = {"process": pr, "error": str(getattr(e, "msg", e)), "lines": [], "totals": None}
+            rows[key]["label"] = f"{LABELS[pr]} ({vp.get('name', vid)})"
+            rows[key]["variant"] = {"project": vid, "name": vp.get("name", vid), "rev": VD.rev}
+        var_notes += [f"{vp.get('name', vid)}: {n}" for n in VD.notes]
+    keys = list(rows)
     bought = _finish(_run(D, "purchased", R), qs)
     crossings = []
-    for i, a in enumerate(procs):
-        for b in procs[i + 1:]:
+    for i, a in enumerate(keys):
+        for b in keys[i + 1:]:
             ta, tb = (rows[a].get("totals"), rows[b].get("totals"))
             if not ta or not tb:
                 continue
@@ -519,13 +703,22 @@ def compare(st, p: dict, processes=None, quantities=None, options: dict | None =
                          "complete_only": True})
     full = {pr: r["totals"] for pr, r in rows.items() if r.get("totals") and r["totals"]["complete"]}
     switches = [{**_crossing(rows, a, b, q, R.currency), "on_cheapest": True} for a, b, q in models.envelope(full)]
+    sens = sensitivity(rows, R, qs) if extras and not candidate else None
+    for r in rows.values():
+        _public(r)
+    redesign = [dict(r["redesign"], process=k) for k, r in rows.items() if r.get("redesign")]
     out = {"project": p["id"], "rev": D.rev, "shop": R.shop_id, "currency": R.currency, "quantities": qs,
-           "processes": rows, "purchased": bought, "crossovers": crossings, "cheapest": cheapest,
+           "processes": rows, "purchased": _public(bought), "crossovers": crossings, "cheapest": cheapest,
            "switches": switches, "cheapest_at_1": cheapest[0]["process"] if qs[0] == 1 else None,
-           "notes": D.notes, "note": NOTE + " Crossovers use counted lines only; a process with lines not counted "
-                                             "says so beside its crossing.",
+           "notes": D.notes + var_notes + _unread(R),
+           "note": NOTE + " Crossovers use counted lines only; a process with lines not counted says so beside its "
+                          "crossing.",
            "rates_digest": rates_mod.digest(), "computed_at": time.time()}
-    if not candidate:
+    if sens:
+        out["sensitivity"] = sens
+    if redesign:
+        out["redesign"] = redesign[0] if len(redesign) == 1 else redesign
+    if extras and not candidate:
         try:
             out["files"] = write_report(st, p, out)
         except OSError as e:                      # the numbers stand without the file; say why there is none
@@ -533,14 +726,159 @@ def compare(st, p: dict, processes=None, quantities=None, options: dict | None =
     return out
 
 
+# ---- sensitivity ------------------------------------------------------------------------------------------------
+
+#: how far each kind of input is moved, either way, and why
+SPAN = {"sourced": (0.25, "± 25 %: a published price or rate moves with the vendor, the region and the date"),
+        "specified": (0.10, "± 10 %: your own number"),
+        "assumed": (0.50, "± 50 %: a process parameter no source states"),
+        "estimated": (0.50, "± 50 %: estimated without a simulation"),
+        "simulated": (0.15, "± 15 %: a simulation, not proven on a machine")}
+
+
+def _span(ev: str):
+    ev = str(ev or "")
+    for k, v_ in SPAN.items():
+        if ev.startswith(k):
+            return v_
+    return None
+
+
+def _totals_of(res: dict, qs: list) -> dict:
+    return models.totals(res, qs)
+
+
+def sensitivity(rows: dict, R, qs: list) -> dict:
+    """Which inputs move the result most. Each rate a process read and each driver that is estimated, assumed or
+    simulated is moved down and up by its span (SPAN: by its evidence), the process costed again with everything
+    else held, and the cost per part at each asked quantity and the switches of the cheapest process compared. The
+    mould is moved to the low and high ends of the published range instead. Rows are ranked by the largest change
+    of cost per part; geometry measured on the B-rep is not moved."""
+    import copy as _copy
+    base_tot = {k: r["totals"] for k, r in rows.items() if r.get("totals") and r["totals"]["complete"]}
+    base_env = models.envelope(base_tot)
+    base_sw = _switch_text(base_env, rows)
+    out = []
+    for key, r in rows.items():
+        if not r.get("totals") or "_inputs" not in r or r.get("process") == "purchased":
+            continue
+        proc = r.get("process") or key
+        d, used = r["_inputs"], r.get("_rates") or {}
+        base = [c["per_part"] for c in r["totals"]["curve"]]
+        trials = []
+        for rid, x in used.items():
+            val, ev = x.get("value"), x.get("evidence")
+            sp = _span(ev)
+            if val is None or not isinstance(val, (int, float)) or val <= 0 or sp is None or rid.startswith("im.market."):
+                continue
+            trials.append(("rate", rid, x.get("label") or rid, ev, val, x.get("unit", ""), sp))
+        for k, x in d.items():
+            if not (isinstance(x, dict) and "evidence" in x and isinstance(x.get("value"), (int, float))) or x["value"] <= 0:
+                continue
+            sp = _span(x.get("evidence"))
+            if sp is None or str(x.get("evidence")).startswith(("sourced", "specified")) and k not in ("price_per_kg",):
+                continue
+            trials.append(("driver", k, x.get("label") or k, x.get("evidence"), x["value"], x.get("unit", ""), sp))
+        for kind, rid, label, ev, val, unit, (span, why) in trials:
+            per, sw = {}, {}
+            for side, f in (("low", 1 - span), ("high", 1 + span)):
+                if kind == "rate":
+                    R2 = _copy.copy(R)
+                    R2.call = {**R.call, rid: val * f}
+                    R2.used, R2.read = {}, set()
+                    res2 = _model(proc, d, R2)
+                else:
+                    d2 = {**d, rid: {**d[rid], "value": val * f}}
+                    res2 = _model(proc, d2, R)
+                t2 = _totals_of(res2, qs)
+                per[side] = [c["per_part"] for c in t2["curve"]] if t2["complete"] else None
+                sw[side] = _moved(models.envelope({**base_tot, key: t2} if t2["complete"] else base_tot), base_env, rows)
+            if per["low"] is None or per["high"] is None:
+                continue
+            out.append(_sens_row(key, r, kind, rid, label, ev, val, val * (1 - span), val * (1 + span), unit, why,
+                                 base, per, sw, base_sw))
+        rng = r.get("mould_range") or {}
+        if (r.get("mould") or {}).get("basis") == "model" and rng.get("low") is not None:
+            from .charts import mould_in_fixed
+            F0 = r["totals"]["fixed"] - mould_in_fixed(r)
+            V = r["totals"]["per_part_variable"]
+            per, sw = {}, {}
+            for side in ("low", "high"):
+                F = F0 + rng[side]
+                per[side] = [F / q + V for q in qs]
+                t2 = {**r["totals"], "fixed": F}
+                sw[side] = _moved(models.envelope({**base_tot, key: t2}), base_env, rows)
+            out.append(_sens_row(key, r, "mould", "im.market." + rng.get("class", ""), "Mould price (published range "
+                                 "in place of the geometry model)", "sourced", mould_in_fixed(r), rng["low"], rng["high"],
+                                 R.currency, f"the {rng.get('class')} tool range moulding services publish", base, per, sw,
+                                 base_sw))
+    # a rate several processes read (labour, electricity) moves them together: the cheapest cost per part and the
+    # switches with all of them costed again
+    readers: dict = {}
+    for key, r in rows.items():
+        if r.get("totals") and r["totals"]["complete"] and "_inputs" in r:
+            for rid in r.get("_rates") or {}:
+                readers.setdefault(rid, []).append(key)
+    if len(base_tot) > 1:
+        cheapest0 = [min(base_tot[k]["fixed"] / q + base_tot[k]["per_part_variable"] for k in base_tot) for q in qs]
+        for rid, keys in readers.items():
+            x = rows[keys[0]]["_rates"][rid]
+            val, sp = x.get("value"), _span(x.get("evidence"))
+            if len(keys) < 2 or not isinstance(val, (int, float)) or val <= 0 or sp is None or rid.startswith("im.market."):
+                continue
+            per, sw = {}, {}
+            for side, f in (("low", 1 - sp[0]), ("high", 1 + sp[0])):
+                R2 = _copy.copy(R)
+                R2.call = {**R.call, rid: val * f}
+                R2.used, R2.read = {}, set()
+                tot = dict(base_tot)
+                for k in keys:
+                    if k in tot:
+                        t2 = _totals_of(_model(rows[k].get("process") or k, rows[k]["_inputs"], R2), qs)
+                        if t2["complete"]:
+                            tot[k] = t2
+                per[side] = [min(tot[k]["fixed"] / q + tot[k]["per_part_variable"] for k in tot) for q in qs]
+                sw[side] = _moved(models.envelope(tot), base_env, rows)
+            out.append(_sens_row("all", {"label": "the cheapest process (" + ", ".join(keys) + " moved together)"},
+                                 "shared rate", rid, x.get("label") or rid, x.get("evidence"), val, val * (1 - sp[0]),
+                                 val * (1 + sp[0]), x.get("unit", ""), sp[1], cheapest0, per, sw, base_sw))
+    out.sort(key=lambda x: -x["max_change_pct"])
+    return {"quantities": qs, "method": "Each input moved by its span with everything else held; spans by evidence: "
+            + "; ".join(f"{k} {v_[1]}" for k, v_ in SPAN.items()) + ". Geometry measured on the B-rep is not moved.",
+            "switches_base": base_sw, "rows": out}
+
+
+def _switch_text(env: list, rows: dict) -> str:
+    return "; ".join(f"{b} < {a} from {math.ceil(q):,}".replace(",", " ") for a, b, q in env) or "no change"
+
+
+def _moved(env: list, base: list, rows: dict) -> str:
+    """The switches of the cheapest process when an input is moved, or "" when they stay (the same pairs, each
+    within 5 % of its quantity)."""
+    same = len(env) == len(base) and all(a == a0 and b == b0 and abs(q - q0) <= 0.05 * q0
+                                         for (a, b, q), (a0, b0, q0) in zip(env, base))
+    return "" if same else _switch_text(env, rows)
+
+
+def _sens_row(key, r, kind, rid, label, ev, base_v, lo, hi, unit, why, base, per, sw, base_sw) -> dict:
+    ch = [abs(p_ - b_) / b_ * 100 for side in ("low", "high") for p_, b_ in zip(per[side], base) if b_]
+    return {"process": key, "label": r.get("label"), "kind": kind, "id": rid, "input": label, "evidence": ev,
+            "base": round(base_v, 6), "low": round(lo, 6), "high": round(hi, 6), "unit": unit, "range": why,
+            "base_per_part": [round(x, 4) for x in base], "low_per_part": [round(x, 4) for x in per["low"]],
+            "high_per_part": [round(x, 4) for x in per["high"]], "max_change_pct": round(max(ch) if ch else 0.0, 2),
+            "switches_low": sw["low"], "switches_high": sw["high"]}
+
+
 def write_report(st, p: dict, res: dict) -> dict:
     """The comparison as files beside the design, in artifacts/cost/: a CSV with one row per process, line and
-    quantity (amount per part at that quantity, its basis, formula and evidence), and a Markdown report (cost per
-    part by quantity, the crossovers, each process's lines and drivers, the notes). The last comparison is also
-    cost.csv and cost-report.md. Returns their paths."""
+    quantity (amount per part at that quantity, its basis, formula and evidence), a Markdown report (cost per part by
+    quantity, the crossovers, each process's lines and drivers, the sensitivity, the notes), the cost curve as CSV
+    and PNG (crossovers marked) and the sensitivity table as CSV. The last comparison is also cost.csv,
+    cost-report.md, cost-curve.csv, cost-curve.png and cost-sensitivity.csv. Returns their paths."""
     import csv
     import io
     from .. import fsutil
+    from . import charts
     d = st.dir(p["id"]) / "artifacts" / "cost"
     d.mkdir(parents=True, exist_ok=True)
     cur, qs = res["currency"], res["quantities"]
@@ -564,23 +902,45 @@ def write_report(st, p: dict, res: dict) -> dict:
          "| Process | " + " | ".join(f"{q:,}" for q in qs) + " | Fixed | Per part |", "|---" * (len(qs) + 3) + "|"]
     for pr, r in res["processes"].items():
         t = r.get("totals")
+        lab = r.get("label") or LABELS.get(pr, pr)
         if not t:
-            L.append(f"| {LABELS.get(pr, pr)} | " + " | ".join("-" for _ in qs) + f" | error: {r.get('error', '')} | |")
+            L.append(f"| {lab} | " + " | ".join("-" for _ in qs) + f" | error: {r.get('error', '')} | |")
             continue
-        L.append(f"| {LABELS.get(pr, pr)} | " + " | ".join(f"{c['per_part']:.2f}" for c in t["curve"])
+        L.append(f"| {lab} | " + " | ".join(f"{c['per_part']:.2f}" for c in t["curve"])
                  + f" | {t['fixed']:.2f} | {t['per_part_variable']:.2f} |")
+    L += ["", "![Cost per part against quantity](cost-curve.png)"]
     if res.get("switches") or res.get("crossovers"):
-        L += ["", "## Crossovers", ""] + [f"- {c['text']} ({c['math']})" for c in (res.get("switches") or res["crossovers"])]
+        L += ["", "## Crossovers", ""] + [f"- {c['text']} ({c['math']})" for c in (res.get("switches") or [])]
+        rest = [c for c in res.get("crossovers") or [] if not any(c["quantity"] == s["quantity"] for s in res.get("switches") or [])]
+        if rest:
+            L += ["", "Every other pair:", ""] + [f"- {c['text']} ({c['math']})" for c in rest]
+    sens = res.get("sensitivity")
+    if sens and sens.get("rows"):
+        L += ["", "## What moves the result most", "", sens["method"], "",
+              "| Input | Process | Base | Low | High | Change in cost per part | Cheapest switches when moved |",
+              "|---|---|---|---|---|---|---|"]
+        for x in sens["rows"][:12]:
+            swt = "; ".join(s for s in (x.get("switches_low") and f"low: {x['switches_low']}",
+                                        x.get("switches_high") and f"high: {x['switches_high']}") if s) or "unchanged"
+            L.append(f"| {x['input']} ({x['evidence']}) | {x['label']} | {x['base']:.4g} {x['unit']} | {x['low']:.4g} | "
+                     f"{x['high']:.4g} | up to {x['max_change_pct']:.0f} % | {swt} |")
+    rds = res.get("redesign")
+    for rd in ([rds] if isinstance(rds, dict) else rds or []):
+        L += ["", "## To mould it well", "", rd["why"], ""] + [f"- {c['change']}" for c in rd["changes"]] + ["", rd["next"]]
     for pr, r in res["processes"].items():
         if not r.get("totals"):
             continue
-        L += ["", f"## {LABELS.get(pr, pr)}", ""]
+        L += ["", f"## {r.get('label') or LABELS.get(pr, pr)}", ""]
         if r.get("dfm"):
             L.append(f"Manufacturability for this process: {r['dfm']['verdict']}"
                      + (" (" + "; ".join(r["dfm"]["fails"]) + ")" if r["dfm"].get("fails") else "") + ".")
             L.append("")
         if r.get("cycle_formula"):
             L += [f"Cycle: {r['cycle_formula']}", ""]
+        rng = r.get("mould_range")
+        if rng and rng.get("low") is not None:
+            L += [f"Mould, published range for a {rng['class']} tool ({rng['why']}): low {rng['low']:,.0f}, typical "
+                  f"{rng['typical']:,.0f}, high {rng['high']:,.0f} {cur}. {rng['rule']}.", ""]
         L += ["| Line | Basis | Amount | Formula | Evidence |", "|---|---|---|---|---|"]
         for ln in r["lines"]:
             amt = ln.get("amount")
@@ -592,18 +952,24 @@ def write_report(st, p: dict, res: dict) -> dict:
                                               for k, x in drv_.items() if isinstance(x.get("value"), (int, float)))]
     if res.get("notes"):
         L += ["", "## Notes", ""] + [f"- {n}" for n in res["notes"]]
+    title = f"{p.get('name', p['id'])} (r{res['rev']:02d}): cost per part against quantity"
+    files = [(f"cost-r{res['rev']:02d}.csv", buf.getvalue(), "cost.csv", "csv"),
+             (f"cost-r{res['rev']:02d}.md", "\n".join(L) + "\n", "cost-report.md", "report"),
+             (f"cost-curve-r{res['rev']:02d}.csv", charts.curve_csv(res), "cost-curve.csv", "curve_csv"),
+             (f"cost-curve-r{res['rev']:02d}.png", charts.curve_png(res, title), "cost-curve.png", "curve_png")]
+    if sens:
+        files.append((f"cost-sensitivity-r{res['rev']:02d}.csv", charts.sensitivity_csv(sens, cur), "cost-sensitivity.csv",
+                      "sensitivity_csv"))
     out = {}
-    stem = f"cost-r{res['rev']:02d}"
-    for name, text in ((f"{stem}.csv", buf.getvalue()), (f"{stem}.md", "\n".join(L) + "\n")):
-        path = d / name
-        tmp = path.with_name(path.name + ".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        fsutil.replace(tmp, path)
-        latest = d / ("cost.csv" if name.endswith(".csv") else "cost-report.md")
-        tmp = latest.with_name(latest.name + ".tmp")
-        tmp.write_text(text, encoding="utf-8")
-        fsutil.replace(tmp, latest)
-        out["csv" if name.endswith(".csv") else "report"] = str(latest)
+    for name, data, latest_name, key in files:
+        for path in (d / name, d / latest_name):
+            tmp = path.with_name(path.name + ".tmp")
+            if isinstance(data, bytes):
+                tmp.write_bytes(data)
+            else:
+                tmp.write_text(data, encoding="utf-8")
+            fsutil.replace(tmp, path)
+        out[key] = str(d / latest_name)
     return out
 
 
@@ -613,8 +979,9 @@ def _crossing(rows, lo, hi, q, cur) -> dict:
     ev = sorted({e for r in (a, b) for ln in r["lines"] if ln["amount"] is not None for e in ln["evidence"]})
     partial = [f"{r['label']}: {', '.join(r['totals']['not_counted'])}" for r in (a, b) if r["totals"]["not_counted"]]
     n = math.ceil(q)
+    la, lb = a.get("label") or LABELS.get(lo, lo), b.get("label") or LABELS.get(hi, hi)
     return {"cheaper_above": hi, "than": lo, "quantity": round(q, 2), "from_part": n,
-            "text": f"{LABELS[hi]} costs less per part than {LABELS[lo]} from about {f'{n:,}'.replace(',', ' ')} parts",
+            "text": f"{lb} costs less per part than {la} from about {f'{n:,}'.replace(',', ' ')} parts",
             "math": (f"({tb['fixed']:.2f} − {ta['fixed']:.2f}) / ({ta['per_part_variable']:.4f} − "
                      f"{tb['per_part_variable']:.4f}) = {q:.1f} parts ({cur})"),
             "evidence": ev, "assumed_share": {lo: ta["assumed_share"], hi: tb["assumed_share"]},
@@ -632,7 +999,7 @@ def point(st, p: dict, process: str = "auto", quantity: int = 1, options: dict |
     process whose lines are all counted (for a candidate: of CANDIDATE_PROCESSES)."""
     q = int(quantity)
     if process in ("auto", "", None):
-        r = compare(st, p, None, [q], options, shop, currency, candidate=candidate, dfm_cache=dfm_cache)
+        r = compare(st, p, None, [q], options, shop, currency, candidate=candidate, dfm_cache=dfm_cache, extras=False)
         c = r["cheapest"][0]
         row = r["processes"].get(c["process"]) if c["process"] else None
         val, pid = c["per_part"], c["process"]
@@ -684,20 +1051,32 @@ def brief(res: dict) -> dict:
                 "per_part_variable": r["totals"]["per_part_variable"], "curve": r["totals"]["curve"],
                 "not_counted": r["totals"]["not_counted"], "assumed_share": r["totals"]["assumed_share"],
                 "lines": [{k: ln.get(k) for k in ("item", "basis", "amount", "formula", "evidence", "needs") if ln.get(k) is not None}
-                          for ln in r["lines"]], **({k: r[k] for k in ("clamp_kN", "cycle_s", "cooling_s", "resin", "cavities", "dfm")
+                          for ln in r["lines"]], **({k: r[k] for k in ("material", "clamp_kN", "cycle_s", "cooling_s", "resin",
+                                                                      "cavities", "dfm", "mould", "variant")
                                                      if k in r})}
+
+    def sens(s):
+        if not s:
+            return {}
+        return {"sensitivity": {"method": s["method"], "quantities": s["quantities"],
+                                "top": [{k: x[k] for k in ("process", "input", "evidence", "base", "low", "high", "unit",
+                                                           "low_per_part", "high_per_part", "max_change_pct",
+                                                           "switches_low", "switches_high") if x.get(k) not in (None, "")}
+                                        for x in s["rows"][:8]]}}
+    extra = {k: res[k] for k in ("files", "redesign") if res.get(k)}
     if "processes" in res:
         return {**{k: res[k] for k in ("project", "rev", "shop", "currency", "quantities", "switches", "crossovers",
-                                       "cheapest", "notes", "note")},
-                **({"files": res["files"]} if res.get("files") else {}),
+                                       "cheapest", "notes", "note")}, **extra, **sens(res.get("sensitivity")),
                 "processes": {k: one(r) for k, r in res["processes"].items()}, "purchased": one(res["purchased"])}
-    return {**{k: res[k] for k in ("project", "rev", "shop", "currency", "quantities", "notes", "note") if k in res}, **one(res)}
+    return {**{k: res[k] for k in ("project", "rev", "shop", "currency", "quantities", "notes", "note") if k in res},
+            **one(res), **extra, **sens(res.get("sensitivity"))}
 
 
 def headline(res: dict) -> str:
     cur = res["currency"]
     ch = [c for c in res.get("cheapest", []) if c["process"]]
-    bits = [f"{c['quantity']}: {LABELS[c['process']].split(' (')[0]} {c['per_part']:.2f} {cur}" for c in ch[:1] + ch[-1:]]
+    lab = lambda k: str((res.get("processes", {}).get(k) or {}).get("label") or LABELS.get(k, k)).split(" (")[0]  # noqa: E731
+    bits = [f"{c['quantity']}: {lab(c['process'])} {c['per_part']:.2f} {cur}" for c in ch[:1] + ch[-1:]]
     x = res.get("switches") or []
     return " · ".join(bits) + "".join(f" · {s['text']}" for s in x[:2])
 
