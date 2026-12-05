@@ -1146,7 +1146,9 @@ def view(plan: dict, sims: list) -> dict:
 
         def back(p):
             return (np.asarray(p, float) + org) @ Rm
-        entry = {"n": setup["n"], "name": setup["name"], "frame": setup["frame"], "toolpaths": [], "marks": []}
+        entry = {"n": setup["n"], "name": setup["name"], "frame": setup["frame"], "toolpaths": [], "marks": [],
+                 # the setup's simulated time with its tool changes (the moves' clock leaves the changes out)
+                 **({"cycle_s": float(s["cycle_time"]["seconds"])} if (s.get("cycle_time") or {}).get("seconds") is not None else {})}
         if ar is not None:
             segs = ar["segs"]
             kinds = {op["n"]: op for op in setup["ops"]}

@@ -759,6 +759,7 @@ class Operations(unittest.TestCase):
         self.assertEqual(v["format"], "form-cam-view/1")
         self.assertEqual(v["label"], "simulated, not proven on a machine")
         e = v["setups"][0]
+        self.assertAlmostEqual(e["cycle_s"], r["cycle_time"]["seconds"], 6)   # with its tool changes, for the timeline
         import base64
         kinds = {(t["operation"], t["kind"]) for t in e["toolpaths"]}
         self.assertIn(("adaptive", "feed"), kinds)

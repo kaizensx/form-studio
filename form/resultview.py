@@ -407,7 +407,8 @@ def _cam(st, p: dict, e: dict, opts: dict) -> dict:
         stock = s.get("stock") or {}
         setups.append({"index": i, "n": s.get("n"), "name": s.get("name"), "frame": (s.get("frame") or {}).get("text") or "",
                        "axis": ((s.get("frame") or {}).get("R") or [[1, 0, 0], [0, 1, 0], [0, 0, 1]])[2],
-                       "ops": ops, "duration_s": round(tmax, 3), "marks": s.get("marks") or [],
+                       "ops": ops, "duration_s": round(max(tmax, float(s.get("cycle_s") or 0.0)), 3), "moves_s": round(tmax, 3),
+                       "marks": s.get("marks") or [],
                        "stock": {"cell_mm": stock.get("cell_mm"), "grid": stock.get("grid"), "what": stock.get("what") or ""} if stock else None})
     lg = v.get("legend") or {}
     return {"kind": "cam", "state": "current", "rev": e.get("rev"), "label": v.get("label") or "", "evidence": v.get("evidence") or "simulated",
