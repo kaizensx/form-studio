@@ -2,7 +2,7 @@
 print simulation, photo render."""
 import os
 
-from _lib import has_slicer, make, open_project, open_sheet_wait, close_sheet_esc, printing_on, dock
+from _lib import choose, has_slicer, make, open_project, open_sheet_wait, close_sheet_esc, printing_on, dock
 
 DATA = "fresh"
 S = {}
@@ -160,15 +160,8 @@ def journey_analyze(ui):
     ui.wait_until(lambda: tool(ui) == "analyze", 3, "A to open Analyze")
     bar = ui.item("analyzeBar")
     for label, mid in (("Thickness", "thickness"), ("Overhang", "overhang"), ("Section", "section"), ("Features", "features")):
-        if ui.exists("mapSeg"):
-            ui.click_text(label, within=bar)
-        else:                                          # more maps than fit in one row (a print design has seven): a menu
-            ui.click("mapPick"); ui.settle(300)
-            pk = box(ui.item("mapPick"))
-            # the menu's line, under the picker (the same word may stand elsewhere in the window)
-            opts = [o for o in ui.find_all(text=label) if ui._on_screen(o) and pk[0] - 40 <= box(o)[0] <= pk[2] and box(o)[1] >= pk[1]]
-            ui.check(bool(opts), f"the map menu lists {label}")
-            ui.click(min(opts, key=lambda o: box(o)[1]))
+        # side by side, or a menu when more maps than fit in one row (a print design has seven) or the stage is narrow
+        choose(ui, bar, label, "mapSeg", "mapPick")
         ui.wait_until(lambda: ui.store.get("analysisMap") == mid, 2, f"the {label} map to be asked for")
         ui.wait_until(lambda: ui.js("!!Store.analysis && Store.analysis.map === %r && !Store.analysisBusy" % mid), 120, f"the {label} map to load")
         legend = ui.item("resultStrip")
@@ -181,7 +174,11 @@ def journey_analyze(ui):
             for d in dims:
                 ui.check(not (p[0] < d[2] and d[0] < p[2] and p[1] < d[3] and d[1] < p[3]), f"a {label} marker label sits on a dimension: {p} {d}")
         ui.shot("tools-analyze-" + mid)
-    ui.click_text("Clear map")
+    # the map put away: Clear map beside the maps, or None in their menu (a narrow stage has no room for the button)
+    if ui.exists("clearMap", within=bar):
+        ui.click("clearMap")
+    else:
+        choose(ui, bar, "None", "mapSeg", "mapPick")
     ui.wait_until(lambda: ui.store.get("analysisMap") == "" and ui.store.get("analysis") is None, 2, "the map to clear")
     ui.key("V")
 
@@ -329,7 +326,7 @@ def journey_assembly(ui):
     ui.key("E")
     ui.wait_until(lambda: tool(ui) == "assembly", 3, "E to open Assembly")
     bar = ui.item("asmBar")
-    ui.click_text("Exploded", within=bar)
+    choose(ui, bar, "Exploded", "asmSeg", "asmPick")
     ui.wait_until(lambda: ui.store.get("asmMode") == "exploded", 3, "exploded mode")
     ui.settle(600)
     e0 = ui.store.get("explode")
@@ -339,7 +336,7 @@ def journey_assembly(ui):
     ui.wait_until(lambda: ui.store.get("explode") > e0 + 0.1, 2, "the spread slider")
     ui.settle(500)
     ui.shot("tools-assembly-exploded")
-    ui.click_text("Assembled", within=bar)
+    choose(ui, bar, "Assembled", "asmSeg", "asmPick")
     ui.wait_until(lambda: ui.store.get("asmMode") == "assembled", 3, "assembled mode")
     joints = ui.js("Store.assembly.joints")
     ui.check(len(joints) >= 1, "the hinged box has a joint")
@@ -350,6 +347,6 @@ def journey_assembly(ui):
     ui.wait_until(lambda: abs((ui.store.get("pose") or {}).get(j["id"], 0)) > 1, 2, f"the {j['label']} slider to move the joint")
     ui.settle(600)
     ui.shot("tools-assembly-hinge")
-    ui.click_text("Print layout", within=bar)
+    choose(ui, bar, "Print layout", "asmSeg", "asmPick")
     ui.wait_until(lambda: ui.store.get("asmMode") == "print", 3, "print layout")
     ui.key("V")

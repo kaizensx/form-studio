@@ -62,7 +62,10 @@ def run(ui):
         store.append(c, {"t": "user", "text": "Make the arm longer"})
     ui.run_js("Store.loadConvs()")
     ui.settle(400)
-    btn = next(b for b in ui.find_all(name="barConversations"))      # the bar's Conversations button (the clock)
+    # the conversations, from where they stand: the switcher at the head of the column beside the part (a window wide
+    # enough for both), or the bar's Conversations button (the clock) under the part
+    btn = ui.wait_until(lambda: ((ui.find_all(name="convSwitch") if (ui.js("Store.talkCol") or 0) > 0
+                                  else ui.find_all(name="barConversations")) or [None])[0], 10, "the conversations' button")
     ui.click(btn)
     rows = ui.wait_until(lambda: len(ui.find_all(name="convRow")) >= 3 and ui.find_all(name="convRow"), 10, "the conversation list")
     ui.settle(300)

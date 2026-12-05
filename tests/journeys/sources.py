@@ -3,7 +3,18 @@ Sources built from the turn's tool log with their evidence words, the reply's nu
 the plan card and its approval, the live status line, the note of what was changed by hand, a saved prompt in the
 palette."""
 
+import re
+
 DATA = "fresh"
+# a superscript in the reply's HTML: <sup> as written, or the raised span the rich text document writes it back as
+SUP = r"(?:<sup>|<span [^>]*vertical-align:super[^>]*>)"
+NB = r"(?:&nbsp;|\u00a0| )"
+
+
+def marked(html, num, idx=None):
+    """`num` (its spaces no-break ones) is followed by a superscript index: `idx`, or any one."""
+    words = NB.join(re.escape(w) for w in num.split(" "))
+    return re.search(words + NB + "*(?:</span>)?" + SUP + NB + "*" + (str(idx) if idx else r"\d"), html) is not None
 
 
 def send(ui, text):
@@ -33,9 +44,12 @@ def run(ui):
     ui.check(not any("guide" in t.lower() or "converge" in t.lower() for t in said), f"nothing without an evidence class, nothing that failed: {said}")
     # the reply's numbers: 14.2 and 19.4 stand in the study's result (1), 276.0 in the material's (2); 250 stands in none
     html = ui.item("replyText").property("text")
-    ui.check("14.2&nbsp;MPa&nbsp;</span><sup>" in html and "276.0&nbsp;MPa&nbsp;</span><sup>" in html and "19.4&nbsp;</span><sup>" in html, f"the numbers that stand in a result carry its index: {html[-600:]}")
-    ui.check("250<sup>" not in html and "250 N<sup>" not in html, "a number no result holds is not marked")
-    ui.eq(html.count("<sup>"), 3, "three marks, one per number")
+    # (the reply is selectable rich text, Prose.qml: its HTML is the document's own, where a <sup> is written back as
+    # a span raised to superscript and a no-break space as the character itself)
+    for num, idx in (("14.2 MPa", 1), ("276.0 MPa", 2), ("19.4", 1)):
+        ui.check(marked(html, num, idx), f"{num} stands in result {idx} and carries its index: {html[-600:]}")
+    ui.check(not marked(html, "250") and not marked(html, "250 N"), "a number no result holds is not marked")
+    ui.eq(len(re.findall(SUP, html)), 3, "three marks, one per number")
     saved = ui.api("/conversations/" + ui.store.get("convId"))
     srcs = [e["source"] for e in saved["items"] if e.get("t") == "result" and e.get("source")]
     ui.eq([s["how"] for s in srcs], ["simulated", "specified", "opened"], "the sources are saved with the tool results they came from")

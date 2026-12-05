@@ -754,15 +754,15 @@ Item {
                 Pick { objectName: "draftMin"; visible: Store.analysisMap === "draft"; width: 84; height: 28; value: String(Store.draftMin)
                     model: [{ value: "0.5", text: "0.5° min" }, { value: "1", text: "1° min" }, { value: "2", text: "2° min" }, { value: "3", text: "3° min" }, { value: "5", text: "5° min" }]
                     onPicked: function (v) { Store.setDraft("", Number(v)) } }
-                Btn { small: true; height: 28; text: "Clear map"; visible: !!Store.analysisMap && !ws.compact; onClicked: Store.setAnalysis("") }
+                Btn { objectName: "clearMap"; small: true; height: 28; text: "Clear map"; visible: !!Store.analysisMap && !ws.compact; onClicked: Store.setAnalysis("") }
                 Btn { objectName: "massToggle"; small: true; height: 28; icon: "weight"; text: ws.compact ? "" : "Centre of mass"; active: Store.massOn
                     tip: (Store.massOn ? "Hide" : "Show") + " the centre of mass and the principal axes, with the mass and inertia (computed on the B-rep)"
                     onClicked: Store.massOn = !Store.massOn }
             }
             HudBar { id: asmBar; objectName: "asmBar"; shown: ws.tool === "assembly" && !!Store.assembly; maxWidth: opts.room; cut: true
-                Seg { height: 28; visible: !ws.compact; model: ws.asmModes
+                Seg { objectName: "asmSeg"; height: 28; visible: !ws.compact; model: ws.asmModes
                     value: Store.asmMode; onPicked: function (v) { Store.setAsmMode(v) } }
-                Pick { visible: ws.compact; width: 150; height: 28; value: Store.asmMode; onPicked: function (v) { Store.setAsmMode(v) }
+                Pick { objectName: "asmPick"; visible: ws.compact; width: 150; height: 28; value: Store.asmMode; onPicked: function (v) { Store.setAsmMode(v) }
                     model: ws.asmModes.filter(function (m) { return !m.off }) }
                 Rectangle { objectName: "asmDerivedNote"; visible: ws.asmDerived; height: 28; width: Math.min(an.implicitWidth + 20, opts.room); radius: Theme.rSm
                     color: Theme.alpha(Theme.plate1, 0.9); border.color: Theme.rule

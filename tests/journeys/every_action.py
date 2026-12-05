@@ -193,6 +193,13 @@ def do_ribbon(ui, name, pid):
             if ui.js(WS + ".toolState(%r).active" % tid) is True:
                 ui.js(WS + ".setTool('measure') || 1")
                 ui.settle(200)
+            if tid == "frame":
+                # Frame on a part already framed moves nothing: the camera is moved away first, as for the palette's
+                # Frame (PREP). Whether it was framed already depended on what the tools pressed before it left
+                # (chained arm, Document: framed, "did nothing visible" once the conversation stood beside the part)
+                ui.wait_until(lambda: not ui.js("Store.viewer && Store.viewer.revealing"), 20, "the reveal to end")
+                ui.run_js(PREP["frame"])
+                _camera_still(ui)
             press(ui, f"{name} · ribbon {mode}", tid, lambda: tool(ui, tid))
             ui.key("Escape")
             ui.settle(150)

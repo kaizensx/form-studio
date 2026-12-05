@@ -223,3 +223,29 @@ def dock(ui, label):
         ui.settle(260)
 
 
+
+
+def choose(ui, bar, label, seg, pick):
+    """Pick `label` among a tool's choices in its capsule (Workspace.qml), as they stand: side by side in the segments
+    `seg` while the stage has room for them, or in the menu `pick` on a narrow stage (Workspace.compact: a small
+    window, or the conversation beside the part)."""
+    from PySide6.QtCore import QPointF
+    bar = ui.item(bar) if isinstance(bar, str) else bar
+    if ui.exists(seg, within=bar):
+        ui.click_text(label, within=ui.item(seg, within=bar))
+        return
+    pk = ui.item(pick, within=bar)
+    ui.click(pk)
+    ui.settle(300)
+    at = pk.mapToScene(QPointF(0, 0))
+
+    def line():
+        # the menu's line, under the picker (the same word may stand elsewhere in the window)
+        opts = []
+        for o in ui.find_all(text=label):
+            c = o.mapToScene(QPointF(0, 0))
+            if ui._on_screen(o) and at.x() - 40 <= c.x() <= at.x() + pk.width() and c.y() > at.y() + pk.height() / 2:
+                opts.append((c.y(), o))
+        return min(opts, key=lambda t: t[0])[1] if opts else None
+    ui.click(ui.wait_until(line, 3, f"{label} in the menu"))
+    ui.settle(200)

@@ -247,7 +247,12 @@ def journey_cam(ui):
     show(ui, S["pocket"], mode_key(3), "cam_3axis", "cam")
     lay = "Store.viewer.resultLayer"
     dur = res(ui, "Results.duration")
-    ui.check(dur > 1 and abs(dur - res(ui, "Results.r.summary.cycle_time_s")) < 1.0, f"the timeline is the program's cycle time ({dur})")
+    # the timeline is the setup's own program (a part is machined in two setups by default: the top, then the
+    # underside faced), and the setups' programs add up to the cycle time
+    setups = res(ui, "Results.r.setups.map(function (s) { return s.duration_s })")
+    ui.check(dur > 1 and abs(dur - setups[res(ui, "Results.setup")]) < 1e-6, f"the timeline is the setup's program ({dur}, setups {setups})")
+    cyc = res(ui, "Results.r.summary.cycle_time_s")
+    ui.check(abs(sum(setups) - cyc) < 1.0 * len(setups), f"the setups' programs make the cycle time ({setups} against {cyc} s)")
     ui.check(res(ui, lay + ".pathGeo.segments") > 50, "the toolpaths are drawn")
     ui.check(res(ui, "Results.t") == dur and res(ui, lay + ".stockOn"), "it opens at the end of the setup, with the simulated stock")
     marks = res(ui, "Results.r.setups[0].marks.length")
