@@ -14,5 +14,5 @@ orbiting at distance 420: worst step part 0.105 of iso, frame 0.070
 sweep d=3000: darkest el -25 part 56.8, brightest 144.4
 orbiting at distance 3000: worst step part 0.065 of iso, frame 0.076
 zooming at elevation 28.4: worst step part 0.067 of iso, frame 0.037
-zooming at elevation -30: worst step part 0.028 of iso, frame 0.026
+zooming at elevation -30: worst step part 0.027 of iso, frame 0.026
 zooming at elevation 6: worst step part 0.071 of iso, frame 0.037
