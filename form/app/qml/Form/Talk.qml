@@ -52,6 +52,9 @@ Rectangle {
     // the folded project rail stands in this glass at its left (Main.qml, owner-fix-1): the glass reaches out to it
     property real glassLeft: 0
     Behavior on glassLeft { enabled: !Theme.reduced; NumberAnimation { duration: Theme.move(220); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    // A wheel turned over the conversation stays in it: what scrolls in it scrolls, and nothing reaches the 3D view
+    // underneath (a list at its end, the header, the prompt). It used to zoom the part (owner feedback 12-05).
+    MouseArea { objectName: "talkWheelStop"; z: -2; anchors.fill: parent; acceptedButtons: Qt.NoButton; onWheel: function (w) { w.accepted = true } }
     Glass { id: pane; source: Store.backdrop; z: -1; y: talk.leadH; x: -talk.glassLeft; width: parent.width + talk.glassLeft; height: parent.height - talk.leadH; radius: talk.bar ? 26 : Theme.rPane }
     readonly property bool empty: Store.chatItems.length === 0 && !Store.chatBusy
     property var openGroups: ({})             // step group key → unfolded
@@ -331,7 +334,9 @@ Rectangle {
     Connections { target: Store
         function onChatItemsChanged() { talk.sync() }
         function onChatToolsChanged() { talk.sync() }
-        function onChatBusyChanged() { talk.sync() }
+        // a message sent (the agent starts) brings the transcript to its end: the reply is followed as it is written,
+        // wherever the reader had scrolled to
+        function onChatBusyChanged() { talk.sync(); if (Store.chatBusy && feed.visible) feed.latest() }
         function onChatAskingChanged() { talk.sync() }
         function onStageLogChanged() { if (Store.building) talk.sync() }       // a feature built: the plan ticks
         function onBuildingChanged() { talk.sync() }
@@ -377,7 +382,7 @@ Rectangle {
                                  run: function () { if (b.id !== Store.convId) Store.openConv(b.id) } } }) } }
             Btn { objectName: "talkNewChat"; kind: "quiet"; icon: "message_square_plus"; tip: "New conversation"; keys: "Ctrl+Shift+O"
                 visible: !talk.empty || Store.convId !== ""; onClicked: Store.newChat() }
-            Btn { objectName: "talkFold"; kind: "quiet"; icon: "panel_left_close"; tip: "Fold the conversation to the bar"; keys: "Ctrl+J"
+            Btn { objectName: "talkFold"; kind: "quiet"; icon: "panel_left_close"; tip: Store.talkWide ? "Hide the conversation" : "Fold the conversation to the bar"; keys: "Ctrl+J"
                 visible: talk.docked; onClicked: Store.talkOpen = false } }
         Rectangle { anchors.bottom: parent.bottom; x: 14; width: parent.width - 28; height: 1; color: Theme.rule }
         Pop {
@@ -429,6 +434,7 @@ Rectangle {
                     id: idea
                     required property var modelData
                     required property int index
+                    objectName: "talkColumnIdea"
                     width: sc.width; height: 34; radius: Theme.rMd
                     color: im.pressed ? Theme.plate1 : im.containsMouse ? Theme.plate3 : Theme.plate2; border.color: im.containsMouse ? Theme.rule2 : Theme.rule
                     scale: im.pressed ? Theme.from(0.985) : 1
@@ -555,7 +561,9 @@ Rectangle {
                                     MouseArea { id: ah; anchors.fill: parent; hoverEnabled: true; cursorShape: ach.pic ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         onClicked: if (ach.pic) Store.showImage(Store.attachmentUrl(ach.modelData.file, aimg.cid), ach.modelData.name, "Attached to this message") }
                                     Tip { show: ah.containsMouse; text: ach.pic ? "Open " + ach.modelData.name : ach.modelData.name } } } }
-                        Txt { id: ut; width: Math.min(implicitWidth, it.bodyW - 54); text: it.m.text; lineHeight: 1.4 } } } } }
+                        Prose { id: ut; objectName: "userText"; width: Math.min(utw.advanceWidth(it.m.text.split("\n").reduce(function (a, l) { return l.length > a.length ? l : a }, "")) + 2, it.bodyW - 54); words: it.m.text; lineHeight: 1.4
+                            // (as wide as its longest line, measured once: a TextEdit's own implicit width follows its width)
+                            FontMetrics { id: utw; font: ut.font } } } } } }
             // Retry, or the end of a network wait, continued the request from its last finished step
             Component { id: cResumed; Item { objectName: "chatResumed"; width: it.bodyW; height: 22; implicitHeight: 22
                 Row { spacing: 8; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -672,7 +680,7 @@ Rectangle {
             Component { id: cAct; Column { spacing: 8
               Row { spacing: 6
                 Icon { name: it.m.change ? "pencil_ruler" : "zap"; size: 12; color: Theme.blueprint; anchors.verticalCenter: parent.verticalCenter }
-                Txt { kind: "fine"; width: it.bodyW - 20; text: it.m.by + "  " + it.m.text; color: Theme.ink2 } }
+                Prose { kind: "fine"; width: it.bodyW - 20; words: it.m.by + "  " + it.m.text; color: Theme.ink2 } }
               // a change made by hand (form/modelling.py): the same revision card an agent's reply gets
               TalkChange { visible: !!it.m.change; width: it.bodyW; change: it.m.change } } }
             Component { id: cEnd; Column { spacing: 8
@@ -724,8 +732,8 @@ Rectangle {
                 // a Form Studio Live remedy: the text above is published guidance; tagged so support can tell it apart
                 Tag { objectName: "errorRemedyTag"; visible: !ec.limit && !!it.m.remedy; text: "updated guidance" }
                 // what the request had done when it stopped: the last steps with their times
-                Txt { objectName: "errorSteps"; visible: !ec.limit && !!it.m.last && ec.steps !== ""; width: it.bodyW; kind: "fine"; tone: 3
-                    wrapMode: Text.WordWrap; text: "Done before it stopped: " + ec.steps }
+                Prose { objectName: "errorSteps"; visible: !ec.limit && !!it.m.last && ec.steps !== ""; width: it.bodyW; kind: "fine"; tone: 3
+                    words: "Done before it stopped: " + ec.steps }
                 readonly property string steps: {
                     var it2 = Store.chatItems, done = []
                     for (var i = it2.length - 1; i >= 0 && done.length < 4; i--) {

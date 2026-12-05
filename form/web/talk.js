@@ -1,4 +1,4 @@
-// Talk: chat with Claude inside the bench, and a live feed of what any agent is doing to your designs.
+// Talk: chat with the agent chosen in Form Studio (Claude, Codex, Gemini, a local model…) inside the bench, and a live feed of what any agent is doing to your designs.
 import { S, A, h, api, toast, hasDraft, head } from './core.js';
 
 const $ = id => document.getElementById(id);
@@ -41,11 +41,24 @@ export function initTalk(viewer) {
 }
 
 function chatInfo() { return (S.studio && S.studio.chat) || { available: false }; }
+// The agent that answers here, by its own name: the one running this message, else the default chosen in Form Studio
+// (form/chat.py status). Never a fixed "Claude": the page said Claude while Gemini answered (owner feedback 12-05).
+function agentRow(id) { return (chatInfo().agents || []).find(a => a.id === id) || null; }
+export function agentNow() {
+  const c = chatInfo(), id = T.agent || (c.default && c.default.agent) || '';
+  const row = agentRow(id);
+  const label = (row && row.label) || (c.available ? c.label : '') || 'Agent';
+  const model = T.model || (row && (row.resolved_model || row.model)) || c.model || '';
+  return { id, label, model, ready: !!(row ? row.available : c.available) };
+}
 
 export function renderTalk() {
   const c = chatInfo();
   $('talk-toggle').classList.toggle('on', T.open);
-  $('talk-toggle').replaceChildren(h('span.dot', { class: T.busy ? 'busy' : (c.available ? '' : 'off') }), 'Claude');
+  const ag = agentNow();
+  $('talk-toggle').replaceChildren(h('span.dot', { class: T.busy ? 'busy' : (c.available && ag.ready ? '' : 'off') }), ag.label);
+  $('talk-toggle').title = 'Chat with ' + ag.label;
+  $('talk').setAttribute('aria-label', 'Chat with ' + ag.label);
   if (!T.open) return;
   const last = T.items[T.items.length - 1];
   const waiting = T.busy && !(last && last.t === 'tool' && !T.tools[last.id]);
@@ -58,21 +71,21 @@ export function renderTalk() {
   });
   $('talk').replaceChildren(
     h('div.talk-head', null,
-      h('span.cap', null, 'Claude'), h('span.fine', null, c.available ? `${c.model} · your account${c.web ? ' · web lookup on' : ''}` : 'unavailable'),
+      h('span.cap', null, ag.label), h('span.fine', null, c.available ? `${ag.model ? ag.model + ' · ' : ''}your account${c.web ? ' · web lookup on' : ''}` : 'unavailable'),
       h('span', { style: 'flex:1' }),
       T.busy ? h('button.btn.quiet', { onclick: stop }, 'Stop') : null,
       h('button.btn.quiet', { title: 'Start a fresh conversation', onclick: () => { T.session = null; localStorage.removeItem('form.session'); T.items = []; renderTalk(); } }, 'New chat')),
     feed,
     h('div.talk-foot', null, input,
       h('div.btns', null,
-        h('span.fine', null, T.busy ? 'Claude is working. Watch the model change on the right.' : 'Enter to send · Shift+Enter for a new line'),
+        h('span.fine', null, T.busy ? ag.label + ' is working. Watch the model change on the right.' : 'Enter to send · Shift+Enter for a new line'),
         h('button.btn', { disabled: T.busy || !c.available, onclick: () => send(input.value) }, T.busy ? 'Working…' : 'Send'))));
   feed.scrollTop = feed.scrollHeight;
 }
 
 function liveText() {
   const L = T.live;
-  if (!L) return 'Claude is thinking…';
+  if (!L) return agentNow().label + ' is thinking…';
   if (L.kind === 'tool') return L.name === 'create_design' || L.name === 'update_design'
     ? `Writing design code… ${(L.chars / 1000).toFixed(1)} kB` : `Preparing ${L.name}…`;
   if (L.kind === 'text') return L.text ? L.text.slice(-140) : 'Writing…';
@@ -83,7 +96,7 @@ function liveText() {
 function intro(c) {
   return [h('div.intro', null,
     h('h3', null, 'Describe the part you need.'),
-    h('p', null, 'Claude designs it in the CAD kernel. You watch it appear here, with checks, fit and a real slice. Nothing prints or uploads.'),
+    h('p', null, agentNow().label + ' designs it in the CAD kernel. You watch it appear here, with checks, fit and a real slice. Nothing prints or uploads.'),
     c.available ? h('div.ideas', null, IDEAS.map(t => h('button.idea', { onclick: () => send(t) }, t))) : h('div.note.amber', null, c.note))];
 }
 
@@ -97,7 +110,7 @@ function item(it) {
       h('span.s', null, r ? (r.ok ? (r.image ? 'looked' : 'done') : 'error') : '…'));
   }
   if (it.t === 'act') return h('div.actrow', null, h('b', null, it.by), ' ', it.text);
-  if (it.t === 'end') return h('div.endrow', null, `${it.turns || ''} steps · $${(it.cost_usd || 0).toFixed(2)}`);
+  if (it.t === 'end') return h('div.endrow', null, `${it.turns || ''} steps · $${(it.cost_usd || 0).toFixed(2)}${it.model ? ' · ' + it.model : ''}`);
   if (it.t === 'error') return h('div.note.red', null, it.text);
   return null;
 }
@@ -124,10 +137,12 @@ async function poll() {
   }
   T.next = r.next;
   T.live = r.live;
+  if (r.agent) T.agent = r.agent;
+  if (r.model) T.model = r.model;
   if (r.session) { T.session = r.session; localStorage.setItem('form.session', r.session); }
   if (r.state === 'running') { renderTalk(); setTimeout(poll, 700); return; }
   T.busy = false; T.job = null;
-  if (r.state === 'failed') T.items.push({ t: 'error', text: r.error || 'Claude stopped with an error.' });
+  if (r.state === 'failed') T.items.push({ t: 'error', text: r.error || agentNow().label + ' stopped with an error.' });
   renderTalk();
   await A.reloadStudio();
   if (S.pid) await A.refresh(true);
@@ -148,12 +163,27 @@ async function pollActivity() {
   }
 }
 
+// Each page keeps its own design: an agent working on another design (a second concept, a new project) never takes
+// this page over. It is named once with a link that opens it in a page of its own, so two designs can be looked at
+// side by side (owner feedback 12-05: two pages opened for two concepts and one overwrote the other). Only a page
+// with no design open yet follows the agent to the design it makes.
+const named = new Set();
 async function follow(ev) {
   if (!ev.project) return;
   if (ev.project !== S.pid && ['commit', 'draft', 'look', 'search'].includes(ev.kind)) {
+    if (!S.pid) {
+      await A.reloadStudio();
+      await A.open(ev.project);
+      toast(`Following ${ev.by}`, ev.text);
+      return;
+    }
+    if (named.has(ev.project)) return;
+    named.add(ev.project);
     await A.reloadStudio();
-    await A.open(ev.project);
-    toast(`Following ${ev.by}`, ev.text);
+    const row = (S.studio.projects || []).find(p => p.id === ev.project);
+    toast(h('span', null, `${ev.by} is working on ${row ? row.name : 'another design'}. `,
+      h('a', { href: `${location.pathname}#p=${encodeURIComponent(ev.project)}`, target: '_blank', rel: 'noopener', class: 'follow-link' }, 'Open it in a new page')),
+      'This page stays on its own design.');
     return;
   }
   if (ev.project !== S.pid) return;

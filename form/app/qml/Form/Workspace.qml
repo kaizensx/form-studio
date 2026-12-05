@@ -64,13 +64,10 @@ Item {
     // A window under 1200 px has room for the conversation column or for the panes on the right, not both: while the
     // column is open the panes fold to one button in their corner (it folds the conversation and brings them back).
     readonly property bool panesOff: (col && ws.width < 1200) || Store.focusView || Store.paneFolded || Store.paneCalm
-    // a click into the 3D view from the conversation folds its column to the bar (calm); a message sent from the bar,
-    // the bar's status line or Ctrl+J bring it back
-    // (a press, not the keyboard arriving: a design that has just opened already has the keyboard on the part, and
-    // the first click into the view must fold the column like any other)
-    Connections { target: vp; function onTouched() { if (ws.col) Store.talkCalm = true }
-                  // the pane folds the same way: on a click on the empty stage, and comes back on a click on the part
-                  function onStageClicked(onPart) { Store.stageClicked(onPart) } }
+    // A click into the 3D view never folds the conversation: the person inspects the part while writing to the agent,
+    // side by side (owner feedback 12-05). The pane on the right folds on a click on the empty stage, and comes back
+    // on a click on the part.
+    Connections { target: vp; function onStageClicked(onPart) { Store.stageClicked(onPart) } }
     // the part goes back to the middle of the free stage when the layout changes (Viewport.layoutChanged): a column
     // folds, opens or is resized, the pane folds, Focus. A view the person panned or zoomed is theirs until then.
     onPaneXChanged: vp.layoutChanged()
@@ -467,6 +464,7 @@ Item {
             plateSize: ws.d && ws.d.printer ? Math.max(60, Math.max(ws.d.printer.env.envelope[0], ws.d.printer.env.envelope[1])) : 180
             hiddenFeatures: Store.hidden                                           // design tools: quick actions
             hiddenParts: Store.hiddenParts; selParts: Store.parts                 // one solid at a time (pick-edit)
+            seeThroughParts: Store.seeThroughParts
             onPartsPicked: function (ids) { Store.pickParts(ids) }
             order: ws.d && ws.d.recipe && ws.d.recipe.features ? ws.d.recipe.features.map(function (f) { return f.id }) : []
             onRevealStep: function (ids, at, count) { build.step(ids, at, count) }

@@ -222,7 +222,7 @@ button.node:hover { background: var(--plate); }
 .node .k { font: 10px var(--mono); color: var(--ink-3); }
 .node.current .s { color: var(--ok); }
 .node.stale { background: repeating-linear-gradient(135deg, var(--paper) 0 7px, #e6dfd0 7px 8px); }
-.node.stale .s { color: var(--warn); } .node.stale .t { text-decoration: line-through; text-decoration-color: var(--warn); }
+.node.stale .s { color: var(--warn); } .node.stale .k { color: var(--warn); }
 .node.failed .s { color: var(--fail); } .node.failed { background: #fbe9e6; }
 .node.missing .s, .node.blocked .s { color: var(--ink-3); }
 .node.running .s { color: var(--model); }
@@ -308,3 +308,13 @@ body.talk-open .talk { display: flex; }
 .thinking { font-size: 12px; color: var(--ink-3); display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
 .thinking i { width: 5px; height: 5px; border-radius: 50%; background: var(--signal); animation: pulse 1s infinite; }
 .thinking i:nth-child(2) { animation-delay: .2s; } .thinking i:nth-child(3) { animation-delay: .4s; }
+.toast a.follow-link { color: inherit; text-decoration: underline; pointer-events: auto; }
+
+/* the parts of the design in the 3D view: shown or hidden, solid or see-through */
+.parts { background: var(--card); border: 1px solid var(--rule); border-radius: var(--r); padding: 8px 10px; margin-bottom: 8px; min-width: 210px; pointer-events: auto; }
+.parts-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.parts .part { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 12.5px; }
+.parts .part label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.chipbtn { border: 1px solid var(--rule); background: none; border-radius: var(--r); padding: 3px 7px; font: 600 10px/1 var(--display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); cursor: pointer; }
+.chipbtn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.hud.bl { flex-direction: column; align-items: flex-start; }

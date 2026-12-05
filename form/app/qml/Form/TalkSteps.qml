@@ -216,8 +216,8 @@ Column {
                 Row { required property var modelData; objectName: "leftOut"; x: st.card ? 10 : 38; width: st.width - x; spacing: 6
                     Icon { name: "circle_dashed"; size: 12; color: Theme.ink3; y: 2 }
                     // the whole reason (form/chat.py left_out keeps it to whole sentences): never cut mid-sentence
-                    Txt { objectName: "leftOutReason"; width: parent.width - 18; kind: "fine"; tone: 2; wrapMode: Text.WordWrap
-                        text: "Left out for now: " + parent.modelData.feature + (parent.modelData.reason ? " · " + parent.modelData.reason : "") } } }
+                    Prose { objectName: "leftOutReason"; width: parent.width - 18; kind: "fine"; tone: 2
+                        words: "Left out for now: " + parent.modelData.feature + (parent.modelData.reason ? " · " + parent.modelData.reason : "") } } }
         }
     }
 }

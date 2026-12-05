@@ -79,10 +79,12 @@ QtObject {
 
     // chat: saved conversations with an agent, and the live feed of what any agent does (chat workstream)
     property bool talkOpen: true
-    // Calm: a click into the 3D view or Esc folds an open conversation column to the bar, without forgetting that it
-    // is open. The prompt under the part is written in as it is; sending a message, the bar's status line or Ctrl+J
-    // bring the column back. Focus (Ctrl+.) hides both side columns.
+    // Calm: the open conversation column folded to the bar without forgetting that it is open. Nothing the person
+    // does on the part sets it any more (the interface journeys set it to measure the stage over the bar): a click into the
+    // 3D view or Esc leaves the conversation where it is (owner feedback 12-05). Sending a message, the bar's status
+    // line or Ctrl+J bring the column back. Focus (Ctrl+.) hides both side columns.
     property bool talkCalm: false
+    property bool talkWide: true       // the window has room for the conversation beside the part and the panes (Main.qml)
     property bool focusView: false
     property bool homeHistory: false   // Home's conversation history opened at the left (off, the first time: folded to its rail); remembered
     property bool paneFolded: false    // the pane on the right folded to its button by hand (its tab), until it is asked back
@@ -655,6 +657,12 @@ QtObject {
     }
     function togglePart(id) {
         hiddenParts = hiddenParts.indexOf(id) >= 0 ? hiddenParts.filter(function (x) { return x !== id }) : hiddenParts.concat([id])
+    }
+    // parts drawn see-through (a veil with their edges, as X-ray draws them) so what is behind or inside reads; the
+    // view only: exports and checks always take the solid (owner feedback 12-05: "no transparency")
+    property var seeThroughParts: []
+    function toggleSeeThrough(id) {
+        seeThroughParts = seeThroughParts.indexOf(id) >= 0 ? seeThroughParts.filter(function (x) { return x !== id }) : seeThroughParts.concat([id])
     }
     function select(f) {
         feature = f || ""; if (f) { steered = true; paneCalm = false }
@@ -1604,6 +1612,17 @@ QtObject {
         return out.filter(function (d) { return d.role !== "concept" && (d.role !== "reference-study" || d.live) })
     }
     readonly property var designsHere: convDesigns(conv)
+    // The open concept groups of the open conversation (form/concepts.py: the conversation's record names its groups,
+    // and each concept it made is one of its designs with role "concept"). They wait in the concepts picker, so the
+    // strip leaves them out, but a conversation that made concepts has made something: it says so and opens them
+    // (owner feedback 12-05: "this conversation has not made a design yet" after it made two concepts).
+    readonly property var convConcepts: {
+        var c = conv, gs = concepts || []
+        if (!c || !gs.length) return []
+        var ids = (c.concepts || []).slice(), mine = ({})
+        ;(c.designs || []).forEach(function (d) { if (d && typeof d === "object") { if (d.group && ids.indexOf(d.group) < 0) ids.push(d.group); if (d.project) mine[d.project] = true } })
+        return gs.filter(function (g) { return ids.indexOf(g.id) >= 0 || (g.members || []).some(function (m) { return !!mine[m.project] }) })
+    }
     readonly property var liveDesignsHere: designsHere.filter(function (d) { return d.live })
     // ── The open conversation's design and its alternatives: the API for a ‹ 2/3 › switcher in the conversation ──
     //   Store.convChoices    [{ project, name, head, role, why, active }] oldest first: every live design the open
@@ -1660,7 +1679,14 @@ QtObject {
             return reloadStudio().then(function () { return open(want, "conv") },
                                        function (e) { opening = false; fail(e) })
         }
-        // nothing to show: the conversation's own "no design yet" state, never the Home question
+        // nothing to show: the conversation's own "no design yet" state, never the Home question. Concepts it made
+        // and that wait for a pick are shown at once in their picker (and named on the designing screen)
+        var cid0 = convId
+        loadConcepts().then(function () {
+            if (s.convId !== cid0 || s.screen !== "designing" || s.sheet) return
+            var g = s.convConcepts
+            if (g.length) s.openSheet("concepts", { group: g[g.length - 1].id })
+        })
         convNoDesign = true; steered = false; agentElsewhere = null       // first: pid "" below must not start a new chat
         pid = ""; data = null; view = null; compare = null; layers = null; preview = null; blankCanvas = false
         draftValues = ({}); draftProv = ({})
@@ -3017,7 +3043,7 @@ QtObject {
     function stopMorph() { morphing = false; _morphTimer.stop() }
     function branchFrom(n) { stopMorph(); _revAsk++; scrub = null; checkout(n) }
     property var _scrubReset: Connections { target: s
-        function onPidChanged() { s.scrub = null; s.morphing = false; s.hidden = []; s.ctxMenu = null; s.revViews = ({}) } }
+        function onPidChanged() { s.scrub = null; s.morphing = false; s.hidden = []; s.seeThroughParts = []; s.ctxMenu = null; s.revViews = ({}) } }
 
     // variants (form/variants.py): named sets of values kept in the project
     function saveVariant(name, values, source, note) {

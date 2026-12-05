@@ -1,8 +1,9 @@
 """Working in a design the way a person does on the first evening: the stage, the two side columns, the prompt.
 
-- The first click into the 3D view after a design opens folds the conversation column (calm); so does Esc.
-- The prompt under the part is a place to write: clicking it and typing leaves the column folded and the words in the
-  prompt; sending brings the conversation back.
+- A click into the 3D view after a design opens, at once or later, leaves the conversation column where it is; so
+  does Esc (owner feedback 12-05: only the person folds it).
+- The prompt is a place to write: in a narrow window the prompt under the part (the column folded to the bar); in a
+  wide one the column's own. Typing leaves the conversation where it is; sending brings a folded one back.
 - The caret of the prompts is a thin line of the accent at the cursor: it moves with the words, is lit while they
   change and blinks once they are still.
 - Refinement in the dock opens and folds from its header in every stage, and never lies under the pane above it.
@@ -68,24 +69,26 @@ def run(ui):
 
     pid = make(ui, "enclosure", "Sensor case", open=False)
 
-    # ── 1: the first click into the view folds the column ──
+    # ── 1: a click into the view leaves the column ──
     for wait in (250, 1500):
         _enter(ui, pid); ui.settle(wait)
+        col0 = ui.js("Store.talkCol")
         if wide:
-            ui.check(ui.js("Store.talkCol") > 0, "the conversation column is open when the design opens")
+            ui.check(col0 > 0, "the conversation column is open when the design opens")
         _stage_click(ui); ui.settle(700)
-        ui.eq(ui.js("Store.talkCol"), 0, "the first click into the view, %d ms after the design opened, folds the column" % wait)
-        ui.check(ui.js("Store.talkOpen") is True, "calm: the conversation is still open, only folded")
-    ui.run_js("Store.talkCalm = false"); ui.settle(600)
+        ui.eq(ui.js("Store.talkCol"), col0, "a click into the view, %d ms after the design opened, leaves the conversation where it is" % wait)
+        ui.check(ui.js("Store.talkOpen") is True and ui.js("Store.talkCalm") is False, "the conversation is still open")
     if wide:
         ui.key("Escape"); ui.settle(600)
-        ui.eq(ui.js("Store.talkCol"), 0, "Esc with nothing else to leave folds the column")
+        ui.check(ui.js("Store.talkCol") > 0, "Esc with nothing else to leave leaves the column")
 
-    # ── 2 and 3: the prompt under the part is written in; its caret follows ──
-    ui.run_js("Store.talkCalm = true"); ui.settle(800)
+    # ── 2 and 3: the prompt is written in; its caret follows ──
+    if not wide:
+        ui.run_js("Store.talkCalm = true"); ui.settle(800)
+    col0 = ui.js("Store.talkCol")
     ui.click("composer", 0.14, 0.5); ui.settle(300)          # on its words: in a narrow bar the controls stand over its right half
     ui.type("make it 4 mm taller"); ui.settle(500)
-    ui.check(ui.js("Store.talkCalm") is True and ui.js("Store.talkCol") == 0, "typing in the prompt under the part leaves the column folded")
+    ui.check(ui.js("Store.talkCol") == col0, "typing in the prompt leaves the conversation where it is")
     ui.check(ui.focus_item() is ui.item("composer") or ui.focus_item() == ui.item("composer"), "the keyboard is in the prompt that was clicked")
     ui.eq(ui.item("composer").property("text"), "make it 4 mm taller", "the words are in the prompt")
     car = ui.item("composerCaret")
@@ -96,7 +99,7 @@ def run(ui):
     ui.eq(ui.item("composerCaret").property("beat"), 0, "a caret that has just moved is lit")
     ui.shot("stage-use-bar-typed")
     ui.key("Return")
-    ui.wait_until(lambda: ui.js("Store.talkCalm") is False, 5, "sending to bring the conversation back")
+    ui.wait_until(lambda: ui.js("Store.talkCalm") is False, 5, "sending to bring a folded conversation back")
     ui.wait_until(lambda: not ui.store.get("chatBusy"), 30, "the agent's reply")
     ui.settle(500)
     ui.run_js("Store.talkOpen = false"); ui.settle(900)

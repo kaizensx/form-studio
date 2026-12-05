@@ -64,7 +64,7 @@ export function ago(ts) {
 export function toast(msg, hint, bad) {
   const t = h('div.toast', { class: bad ? 'bad' : '' }, msg, hint ? h('small', null, hint) : null);
   document.getElementById('toasts').append(t);
-  setTimeout(() => t.remove(), bad ? 7000 : 3200);
+  setTimeout(() => t.remove(), bad ? 7000 : (msg && msg.nodeType ? 9000 : 3200));
 }
 export const head = () => S.data.project.revisions.find(r => r.n === S.data.project.head);
 export const spec = key => S.data.recipe.params.find(p => p.key === key);

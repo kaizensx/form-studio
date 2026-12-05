@@ -707,6 +707,35 @@ class Bridge(QObject):
         a word ("pressing it copies nothing"). Then the system's own tool (os_copy), then Qt once more."""
         return copy_text(text)
 
+    @Slot(QObject, float)
+    def lineHeight(self, doc, factor: float):
+        """Every block of a TextEdit's document (its `textDocument`) set `factor` lines tall, as Text.lineHeight does
+        for a label: QML's TextEdit has no line height of its own, and the interface's selectable text (Prose.qml) must
+        stand exactly where the label it replaces stood. Idempotent: a document already set is not touched, so the
+        change it makes (which the TextEdit hears as a text change) never repeats."""
+        try:
+            from PySide6.QtGui import QTextBlockFormat, QTextCursor
+            d = doc.textDocument() if hasattr(doc, "textDocument") else None
+            if d is None:
+                return
+            pct = float(factor) * 100.0
+            b, todo = d.begin(), False
+            while b.isValid():
+                f = b.blockFormat()
+                if f.lineHeightType() != QTextBlockFormat.LineHeightTypes.ProportionalHeight.value or abs(f.lineHeight() - pct) > 0.01:
+                    todo = True
+                    break
+                b = b.next()
+            if not todo:
+                return
+            fmt = QTextBlockFormat()
+            fmt.setLineHeight(pct, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+            c = QTextCursor(d)
+            c.select(QTextCursor.SelectionType.Document)
+            c.mergeBlockFormat(fmt)
+        except Exception:                     # noqa: BLE001 - the words are still there, only a little tighter
+            pass
+
     @Slot(result=str)
     def clipboardText(self) -> str:
         return QGuiApplication.clipboard().text() or ""

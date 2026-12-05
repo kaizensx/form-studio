@@ -112,6 +112,7 @@ def journey_measure_on_parts_in_every_view(ui):
 
 def journey_two_bodies_say_what_they_cannot_show(ui):
     open_project(ui, S["bodies"])
+    ui.run_js("Store.talkOpen = false"); ui.settle(600)      # the stage at its widest: the bar shows its modes side by side
     ui.check(ui.js("Store.assembly.derived") is True, "two bodies with no declaration")
     dock(ui, "Assembly")
     ui.wait_until(lambda: tool(ui) == "assembly", 3, "the Assembly tool")
@@ -124,6 +125,7 @@ def journey_two_bodies_say_what_they_cannot_show(ui):
     ui.check(ui.exists("asmDerivedNote"), "the bar says why")
     ui.click_text("Ask the agent to add it", within=bar)
     ui.wait_until(lambda: "assembly()" in (ui.js("Store.chatRecall") or ""), 3, "the request in the composer")
+    ui.run_js("Store.talkOpen = false"); ui.settle(600)      # (the request opened the conversation beside the part)
     ui.click_text("Exploded", within=bar)
     ui.wait_until(lambda: ui.store.get("asmMode") == "exploded", 3, "exploded")
     ui.click_text("Measure")

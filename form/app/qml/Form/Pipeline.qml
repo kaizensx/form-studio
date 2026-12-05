@@ -53,7 +53,7 @@ Rectangle {
         var n = st[id], s = stateOf(id); if (!n) return ""
         if (s === "running") return Store.running[id] === "queued" ? "queued" : "working…"
         if (s === "off") return pl.roomy ? "design only, not sliced" : "design only"
-        if (s !== "current") return n.error ? n.error.message : (id === "slice" && n.unavailable) ? "slicer unavailable" : s === "stale" ? "made for " + F.pad(n.last_rev || 0) : s === "blocked" ? "waiting" : "not made"
+        if (s !== "current") return n.error ? n.error.message : (id === "slice" && n.unavailable) ? "slicer unavailable" : s === "stale" ? "from " + F.pad(n.last_rev || 0) + (pl.roomy ? ", design changed since: rebuild" : ", rebuild") : s === "blocked" ? "waiting" : "not made"
         if (id === "geometry") return Store.view ? Store.view.faces + " faces" : ""
         if (id === "exports") return d.exports ? ["step", "stl", "obj", "glb"].filter(function (k) { return !!d.exports.files[k] }).map(function (k) { return "." + k }).join(" ") : ""
         if (id === "checks") { var r = d.checks ? d.checks.rollup : null; if (!r) return ""
@@ -125,7 +125,8 @@ Rectangle {
                     Rectangle { width: parent.width * 0.4; height: 2; radius: 1; color: Theme.datum
                         NumberAnimation on x { running: nd.s === "running"; from: -40; to: 160; duration: 900; loops: Animation.Infinite; easing.type: Easing.InOutQuad } } }
                 MouseArea { id: nm; anchors.fill: parent; hoverEnabled: true
-                    onClicked: (nd.nid === "release" && pl.dirty && !Store.job) ? Store.run() : Store.setStage(nd.modelData.stage) }
+                    // a step made for an earlier revision is rebuilt with one click, as its line says
+                    onClicked: ((nd.nid === "release" && pl.dirty) || nd.s === "stale") && !Store.job ? Store.run() : Store.setStage(nd.modelData.stage) }
                 // a failed step: hand it to the agent (on hover; the strip stays quiet otherwise)
                 FixBtn { objectName: "fixPipeline"; compact: true; z: 2
                     anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
@@ -134,7 +135,8 @@ Rectangle {
                     details: pl.st[nd.nid] && pl.st[nd.nid].error ? "Pipeline step: " + nd.nid + "\nError: " + pl.st[nd.nid].error.message
                         + (pl.st[nd.nid].error.hint ? "\nHint: " + pl.st[nd.nid].error.hint : "") : "Pipeline step: " + nd.nid }
                 Tip { show: nm.containsMouse
-                    text: (pl.narrow && nd.say ? nd.modelData.label + ": " + nd.say + "\n" : "")
+                    text: (nd.s === "stale" && pl.st[nd.nid] ? nd.modelData.label + " is from " + F.pad(pl.st[nd.nid].last_rev || 0) + ". The design has changed since, so it no longer describes " + pl.rev + ". Click to rebuild it.\n" : "")
+                        + (pl.narrow && nd.say ? nd.modelData.label + ": " + nd.say + "\n" : "")
                         + (nd.nid === "params" && nd.what ? pl.rev + ": " + nd.what
                            : nd.nid === "slice" && pl.d && pl.d.slice && nd.s === "current" ? F.dur(pl.d.slice.time_s) + " · " + F.fmt(pl.d.slice.filament_g, 1) + " g, simulated\n" : "")
                         + (pl.st[nd.nid] && pl.st[nd.nid].error ? pl.st[nd.nid].error.message : pl.st[nd.nid] ? "Key " + pl.st[nd.nid].key : "") }

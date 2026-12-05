@@ -71,7 +71,9 @@ class WorkspaceUi(unittest.TestCase):
         self.assertEqual(talk.count("Reply {"), 2, "saved replies and the one being written")
         self.assertIn("Md {", read("Reply.qml"))                       # a reply's prose, between its blocks of code
         self.assertRegex(md, r"Bridge\.markdown\(.*, look\)")           # (the source, with the caret's mark while a reply is written)
-        self.assertIn("textFormat: Text.RichText", md)
+        self.assertIn("textFormat: TextEdit.RichText", md)                # selectable rich text (a Prose: owner feedback 12-05)
+        self.assertIn("Prose {", md)
+        self.assertIn("textFormat: Text.RichText", read("MdLive.qml"))    # the reply being written: a label the feed follows
         for f in FORM.glob("*.qml"):
             self.assertNotIn("Text.MarkdownText", f.read_text(encoding="utf-8"), f.name)
 

@@ -39,6 +39,25 @@ def run(ui):
     ui.settle(1500)
     ui.shot("cp-picker-full")
 
+    # back to the conversation before a pick (owner feedback 12-05): it shows its concepts again, never "this
+    # conversation has not made a design yet", and the way to them stays on the screen
+    cid0 = ui.store.get("convId")
+    ui.run_js("Store.closeSheet(); Store.home()")
+    ui.wait_until(lambda: ui.store.get("screen") == "home", 20, "Home")
+    ui.settle(600)
+    ui.run_js("Store.openConv(%r)" % cid0)
+    ui.wait_until(lambda: ui.store.get("screen") == "designing", 20, "the conversation's own screen")
+    ui.wait_until(lambda: (ui.store.get("sheet") or {}).get("kind") == "concepts", 20, "its concepts shown again")
+    ui.eq(ui.js("Store.sheet.props.group"), gid, "the concepts of this conversation")
+    ui.run_js("Store.closeSheet()"); ui.settle(800)
+    ui.check(not ui.sees("has not made a design yet"), "never 'this conversation has not made a design yet'")
+    ui.item("designingConcepts")
+    ui.shot("cp-back-to-concepts")
+    ui.click("designingConcepts")
+    ui.wait_until(lambda: (ui.store.get("sheet") or {}).get("kind") == "concepts", 10, "the button opens the concepts")
+    cards = ui.wait_until(lambda: (lambda x: x if len(x) == 3 else None)(ui.find_all(name="conceptCard")), 20, "the three concepts")
+    ui.settle(800)
+
     board = ui.api("/concepts/" + gid)
     live = [m for m in board["members"] if not m.get("error")]
     pick = live[1]["project"]

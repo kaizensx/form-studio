@@ -1,8 +1,8 @@
 """Lightdesk, the workspace as one room: the 3D view edge to edge and every control a pane of glass over it.
 
 What is checked here is what the layout promises: the panes are where they belong and never over each other; the
-conversation is one bar under the part whose numbered suggestions answer to the keys 1 to 4, and it opens upward
-into the transcript and folds back; while a build plays the cue (the lower third) counts the real steps, the Program
+conversation is the column beside the part in a window wide enough for both (a bar under the part whose numbered
+suggestions answer to the keys 1 to 4 in a narrower one), and it folds away and comes back; while a build plays the cue (the lower third) counts the real steps, the Program
 listing ticks the lines that are built and marks the one being built, and the tools step back; the size line under
 the part is the one computed from the solid. Pictures of each moment are kept for the design review
 (FORM_UI_SHOTS)."""
@@ -87,20 +87,28 @@ def run(ui):
         ui.check(("%.1f" % (bb[1][a] - bb[0][a])) in says, f"the size line carries {bb[1][a] - bb[0][a]:.1f}: {says}")
     ui.check("cm³" in says, f"and the volume: {says}")
 
-    # the bar: folded, one line while nothing is written (its placeholder says what it is for, so no status line
-    # stands over it); taken up, it has numbered suggestions, and a number key picks one while the prompt is empty
-    ui.check(ui.js("Store.chatItems.length") == 0 and rects["talk"][3] < 80, f"the conversation is one line under the part: {rects['talk']}")
-    ui.check(not ui.exists("talkLead") and not ui.exists("talkSuggestion"), "no status line and no suggestions while the prompt waits")
-    ui.check("describe a change" in " ".join(ui.texts("talk")), "the prompt says what it is for")
-    ui.click("composer")
-    ui.wait_until(lambda: len(ui.find_all(name="talkSuggestion")) >= 2, 3, "numbered suggestions from the design's real state, once the prompt is taken up")
-    ui.key("2")                                        # "Make it lighter without failing a check" opens its sheet
-    ui.wait_until(lambda: (ui.store.get("sheet") or {}).get("kind") == "lighter", 6, "key 2 to pick the second suggestion")
-    ui.eq(ui.item("composer").property("text"), "", "the key picked the suggestion and typed nothing")
-    ui.settle(300)
-    ui.key("Escape")
-    ui.wait_until(lambda: ui.store.get("sheet") is None, 4, "the sheet to close")
-    ui.settle(600)
+    wide = ui.win.width() >= 1200
+    if wide:
+        # a window with room for both: the conversation is the column beside the part from the start, with what
+        # can be asked about this design (owner feedback 12-05: the chat and the model side by side)
+        ui.check(ui.js("Store.chatItems.length") == 0 and rects["talk"][3] > 250, f"the empty conversation is the column beside the part: {rects['talk']}")
+        ui.wait_until(lambda: len(ui.find_all(name="talkColumnIdea")) >= 2, 4, "suggestions from the design's real state in the column")
+        ui.check("describe a change" in " ".join(ui.texts("talk")), "the column says what it is for")
+    else:
+        # the bar: folded, one line while nothing is written (its placeholder says what it is for, so no status line
+        # stands over it); taken up, it has numbered suggestions, and a number key picks one while the prompt is empty
+        ui.check(ui.js("Store.chatItems.length") == 0 and rects["talk"][3] < 80, f"the conversation is one line under the part: {rects['talk']}")
+        ui.check(not ui.exists("talkLead") and not ui.exists("talkSuggestion"), "no status line and no suggestions while the prompt waits")
+        ui.check("describe a change" in " ".join(ui.texts("talk")), "the prompt says what it is for")
+        ui.click("composer")
+        ui.wait_until(lambda: len(ui.find_all(name="talkSuggestion")) >= 2, 3, "numbered suggestions from the design's real state, once the prompt is taken up")
+        ui.key("2")                                        # "Make it lighter without failing a check" opens its sheet
+        ui.wait_until(lambda: (ui.store.get("sheet") or {}).get("kind") == "lighter", 6, "key 2 to pick the second suggestion")
+        ui.eq(ui.item("composer").property("text"), "", "the key picked the suggestion and typed nothing")
+        ui.settle(300)
+        ui.key("Escape")
+        ui.wait_until(lambda: ui.store.get("sheet") is None, 4, "the sheet to close")
+        ui.settle(600)
 
     # the conversation opens into its column on the left, and folds back to the bar
     ui.click("composer")
@@ -136,11 +144,18 @@ def run(ui):
     ui.key("Ctrl+J")
     ui.wait_until(lambda: ui.store.get("talkOpen") is False, 3, "Ctrl+J to fold it")
     ui.settle(900)
-    fold_h = _rect(ui, "talk")[3]
-    ui.check(fold_h < open_h - 100 and not ui.exists("talkFeed"), f"folded, it is the prompt alone: {fold_h}")
-    ui.shot("lightdesk-conversation-folded")
-    ui.click("talkLead")
-    ui.wait_until(lambda: ui.store.get("talkOpen") is True, 3, "a click on the status line to open it again")
+    if wide:
+        ui.eq(ui.js("Store.talkCol"), 0, "folded, the column is put away")
+        ui.check(ui.js("Store.talkWide") is True, "and no bar stands under the part in a wide window")
+        ui.shot("lightdesk-conversation-folded")
+        ui.click("talkToggle")
+        ui.wait_until(lambda: ui.store.get("talkOpen") is True, 3, "the switch at the left of the top row to open it again")
+    else:
+        fold_h = _rect(ui, "talk")[3]
+        ui.check(fold_h < open_h - 100 and not ui.exists("talkFeed"), f"folded, it is the prompt alone: {fold_h}")
+        ui.shot("lightdesk-conversation-folded")
+        ui.click("talkLead")
+        ui.wait_until(lambda: ui.store.get("talkOpen") is True, 3, "a click on the status line to open it again")
     ui.settle(700)
     ui.check(ui.exists("talkFeed"), "the messages are back")
 

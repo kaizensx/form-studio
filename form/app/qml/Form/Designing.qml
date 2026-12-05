@@ -57,7 +57,7 @@ Item {
     readonly property string retryKey: { for (var i = rows.length - 1; i >= 0; i--) if (rows[i].st === "failed") return rows[i].key; return "" }
     function liveLine() {
         if (Store.chatAsking) return "Waiting for your answer"
-        if (!Store.chatBusy) return dz.done ? ((Store.concepts && Store.concepts.length) ? "Concepts are ready: pick one in the conversation"
+        if (!Store.chatBusy) return dz.done ? (Store.convConcepts.length ? "Concepts are ready: pick one, or open them below"
                                                  : Store.convNoDesign ? "This conversation has not made a design yet" : "The agent answered without creating a design") : "Starting the agent"
         return Steps.current(dz.rows) || "Thinking it through"
     }
@@ -214,7 +214,7 @@ Item {
         Item { width: 1; height: dz.tier === 2 ? Theme.s10 : dz.snug ? Theme.s6 : Theme.s8; visible: bench.visible }
         // DESIGNING  0:42 — the caption stands on the centre line; the clock hangs off its right, so it never pulls it aside
         Item { anchors.horizontalCenter: parent.horizontalCenter; width: cap.implicitWidth; height: cap.implicitHeight
-            Txt { id: cap; kind: "cap"; color: Theme.datum; objectName: "designingCaption"; wrapMode: Text.NoWrap; text: dz.done ? "No design yet" : "Designing" }
+            Txt { id: cap; kind: "cap"; color: Theme.datum; objectName: "designingCaption"; wrapMode: Text.NoWrap; text: dz.done ? (Store.convConcepts.length ? "Concepts made" : "No design yet") : "Designing" }
             Txt { objectName: "designingClock"; visible: Store.chatBusy && Store.chatSeconds >= 1; mono: true; kind: "fine"; tone: 3; wrapMode: Text.NoWrap
                 anchors.left: cap.right; anchors.leftMargin: 10; anchors.baseline: cap.baseline
                 text: Math.floor(Store.chatSeconds / 60) + ":" + (Store.chatSeconds % 60 < 10 ? "0" : "") + Math.floor(Store.chatSeconds % 60) } }
@@ -276,6 +276,18 @@ Item {
             Behavior on width { enabled: dz.ready && dz.filled && !Theme.reduced; NumberAnimation { duration: Theme.cross; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             steps: plan; maxRows: (dz.tier === 2 ? 7 : dz.tier === 1 && !dz.snug ? 5 : 3) + (dz.done ? 3 : 0); ended: dz.done; retryKey: dz.retryKey; arrive: dz.filled }
         Item { width: 1; height: Theme.s5; visible: dz.done }
+        // the way back to what this conversation made: its concepts waiting for a pick and its designs, always in
+        // reach from here (owner feedback 12-05: "no way found to return to the designs")
+        Row { id: wayBack; objectName: "designingWayBack"; anchors.horizontalCenter: parent.horizontalCenter; spacing: 8
+            visible: !Store.chatBusy && (Store.convConcepts.length > 0 || Store.liveDesignsHere.length > 0)
+            Repeater { model: Store.convConcepts
+                Btn { required property var modelData; objectName: "designingConcepts"; kind: "primary"; icon: "layout_grid"
+                    text: "Show the concepts" + (Store.convConcepts.length > 1 ? " · " + modelData.name : "")
+                    tip: "The concepts of " + modelData.name + ": look at each, pick one or ask for a mix"; onClicked: Store.openConcepts(modelData.id) } }
+            Repeater { model: Store.liveDesignsHere
+                Btn { required property var modelData; objectName: "designingOpenDesign"; icon: "box"; text: "Open " + modelData.name
+                    tip: "Open this design of the conversation"; onClicked: Store.open(modelData.project, "conv") } } }
+        Item { width: 1; height: Theme.s3; visible: wayBack.visible && dz.done }
         Row { id: ends; objectName: "designingEnds"; anchors.horizontalCenter: parent.horizontalCenter; visible: dz.done; spacing: 8
             Btn { objectName: "designingContinue"; kind: "primary"; icon: "message_square"; text: "Continue the conversation"; visible: Store.chatReady && Store.convId !== ""
                 tip: "Say what to make; it appears here as it is built"; onClicked: { Store.talkOpen = true; Store.chatFocus++ } }

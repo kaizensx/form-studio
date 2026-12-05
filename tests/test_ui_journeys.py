@@ -252,6 +252,9 @@ class Journeys(unittest.TestCase):
     def test_first_run(self):
         self.journey("first_run.py")
 
+    def test_chat_beside(self):             # the conversation beside the part: a click, Esc, the wheel and its switch leave it; its words select
+        self.journey("chat_beside.py")
+
     def test_sources(self):                 # Sources from the tool log, the plan card, the live line, the hand-edit note, a saved prompt
         self.journey("sources.py")
 
@@ -387,7 +390,7 @@ class Journeys(unittest.TestCase):
     def test_remodel(self):                 # a faceted solid drawn smooth; Rebuild as editable CAD starts the remodel brief
         self.journey("remodel.py")
 
-    def test_stage_use(self):               # the first click folds the column; the bar prompt is written in; the caret; Refinement; the tab; the cue's glass; the part stays centred
+    def test_stage_use(self):               # a click into the view leaves the column; the prompt is written in; the caret; Refinement; the tab; the cue's glass; the part stays centred
         self.journey("stage_use.py", env_extra={"FORM_APPEARANCE": "dark"})
 
     def test_stage_use_small(self):         # the same in the smallest window, on paper

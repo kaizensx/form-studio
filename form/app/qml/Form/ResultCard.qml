@@ -37,7 +37,7 @@ Column {
         Txt { id: kt; text: parent.k; tone: 2; y: 1; width: Math.min(implicitWidth, parent.width * 0.5); elide: Text.ElideRight; wrapMode: Text.NoWrap }
         Ev { id: et; text: parent.ev; anchors.right: parent.right; anchors.baseline: kt.baseline }
         Txt { objectName: "resultValue"; text: parent.v; mono: true; anchors.right: et.left; anchors.rightMargin: et.text !== "" ? 10 : 0; anchors.baseline: kt.baseline; wrapMode: Text.NoWrap }
-        Txt { id: nt; visible: text !== ""; text: parent.note; kind: "fine"; tone: 3; y: 20; width: parent.width }
+        Prose { id: nt; visible: text !== ""; words: parent.note; kind: "fine"; tone: 3; y: 20; width: parent.width }
     }
 
     // nothing to draw: the state, in words (never a number that was not computed)
@@ -45,8 +45,8 @@ Column {
         text: !rc.r ? "" : (rc.r.state === "stale" ? "Stale: nothing is drawn on the part. " : rc.r.state === "current" ? "" : "Not run: nothing is drawn on the part. ") + (rc.r.why || "") }
 
     // ── strength ──
-    Txt { visible: text !== ""; width: parent.width; kind: "fine"; tone: 2
-        text: rc.kind === "field" && rc.lead && rc.r.lines[0].note ? rc.r.lines[0].note : "" }
+    Prose { visible: text !== ""; width: parent.width; kind: "fine"; tone: 2
+        words: rc.kind === "field" && rc.lead && rc.r.lines[0].note ? rc.r.lines[0].note : "" }
     Seg { objectName: "studySeg"; visible: rc.mine && !!rc.r.studies && rc.r.studies.length > 1; height: 26; width: Math.min(implicitWidth, parent.width)
         model: rc.mine && rc.r.studies ? rc.r.studies.map(function (s) { return { value: s.id, text: s.name } }) : []
         value: rc.mine ? rc.r.study || "" : ""; onPicked: function (v) { Results.setStudy(v) } }

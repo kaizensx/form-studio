@@ -43,10 +43,14 @@ def journey_empty_and_reply(ui):
     ui.wait_until(lambda: ui.js("Store.chat.available && Store.chatReady"), 20, "the stand-in agent to be connected")
     S["pid"] = make(ui, "coupon", "Alive bracket", open=False)
     open_project(ui, S["pid"])
-    # ── empty: the prompt under the part; taken up, it offers what can be asked about this design ──
+    # ── empty: what can be asked about this design. In a window wide enough the conversation is the column beside
+    # the part and lists it there; in a narrower one the prompt under the part offers it once taken up ──
     ui.check(not ui.exists("talkFeed"), "nothing was said: no transcript")
-    ui.click("composer")
-    ui.wait_until(lambda: len(ui.find_all(name="talkSuggestion")) >= 2, 5, "what can be asked, under the prompt")
+    if ui.win.width() >= 1200:
+        ui.wait_until(lambda: len(ui.find_all(name="talkColumnIdea")) >= 2, 5, "what can be asked, in the column")
+    else:
+        ui.click("composer")
+        ui.wait_until(lambda: len(ui.find_all(name="talkSuggestion")) >= 2, 5, "what can be asked, under the prompt")
     ui.settle(900)
     ui.shot("alive-empty")
 
