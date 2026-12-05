@@ -133,6 +133,17 @@ class FreeCADFixtures(unittest.TestCase):
         self.assertEqual(cad_bridges.recheck_item(dict(res, valid=False), 12000, res["bbox"])["status"], "WARN")
         self.assertEqual(cad_bridges.recheck_item({"ok": False, "error": "x"}, 1, res["bbox"])["status"], "WARN")
 
+    def test_freecad_that_did_not_run_says_nothing_about_the_file(self):
+        """FreeCAD failing to start ("Unknown runtime error occurred while initializing FreeCAD", a timeout) is not a
+        warning about the STEP file: the row is N/A and says FreeCAD did not run."""
+        log = "Unknown runtime error occurred while initializing FreeCAD.\nPlease contact the application's support team"
+        row = cad_bridges.recheck_item(cad_bridges.parse_freecad_output(log), 12000, [[0, 0, 0], [1, 1, 1]])
+        self.assertEqual(row["status"], "N/A")
+        self.assertIn("did not run", row["value"])
+        tagged = cad_bridges.RESULT_TAG + '{"ok": false, "error": "Part.read: no shape"}'
+        row = cad_bridges.recheck_item(cad_bridges.parse_freecad_output(tagged), 12000, [[0, 0, 0], [1, 1, 1]])
+        self.assertEqual(row["status"], "WARN")             # FreeCAD ran and could not read it: about the file
+
     def test_macro(self):
         m = cad_bridges.freecad_macro("Pi case", 3, "pi-case_r03.step", "ab" * 32,
                                       [{"key": "wall", "label": "Wall", "value": 2.0, "unit": "mm", "source": "assumed"}])

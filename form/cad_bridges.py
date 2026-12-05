@@ -314,10 +314,11 @@ def parse_freecad_output(text: str) -> dict:
         i = line.find(RESULT_TAG)
         if i >= 0:
             try:
-                return json.loads(line[i + len(RESULT_TAG):])
+                return {**json.loads(line[i + len(RESULT_TAG):]), "ran": True}
             except ValueError:
                 break
-    return {"ok": False, "error": "FreeCAD did not report a result. Last output: " + " ".join((text or "").strip().splitlines()[-3:])[:300]}
+    return {"ok": False, "ran": False,
+            "error": "FreeCAD did not report a result. Last output: " + " ".join((text or "").strip().splitlines()[-3:])[:300]}
 
 
 def freecad_recheck(exe: str, step_path: Path, timeout: float = 120) -> dict:
@@ -328,9 +329,9 @@ def freecad_recheck(exe: str, step_path: Path, timeout: float = 120) -> dict:
             r = subprocess.run([exe, str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                                stdin=subprocess.DEVNULL, cwd=d)
         except subprocess.TimeoutExpired:
-            return {"ok": False, "error": f"FreeCAD did not finish within {timeout:g} s."}
+            return {"ok": False, "ran": False, "error": f"FreeCAD did not finish within {timeout:g} s."}
         except OSError as e:
-            return {"ok": False, "error": f"FreeCAD could not start: {e}"}
+            return {"ok": False, "ran": False, "error": f"FreeCAD could not start: {e}"}
         out = parse_freecad_output((r.stdout or "") + "\n" + (r.stderr or ""))
     if not out.get("ok"):                           # a FreeCAD outside the supported range whose Python API changed
         from . import compat
@@ -344,6 +345,11 @@ def recheck_item(result: dict, brep_volume: float, brep_bbox: list) -> dict:
     """The extra check row. Volume within 0.1 % and bbox within 0.01 mm of FORM's own kernel."""
     base = "Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this " \
            "confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry."
+    if not result.get("ok") and result.get("ran") is False:
+        # FreeCAD itself did not run (it did not start, finish or report): says nothing about the file
+        return {"id": "freecad", "label": "Re-imported in FreeCAD", "status": "N/A", "value": "FreeCAD did not run here",
+                "detail": f"{result.get('error', 'unknown error')}. The STEP file was not read by FreeCAD, so this says "
+                          f"nothing about it. {base}", "evidence": "none"}
     if not result.get("ok"):
         return {"id": "freecad", "label": "Re-imported in FreeCAD", "status": "WARN", "value": "could not re-import",
                 "detail": f"{result.get('error', 'unknown error')}. {base}", "evidence": "computed"}
