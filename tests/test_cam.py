@@ -1130,6 +1130,24 @@ class Project(unittest.TestCase):
             self.assertIs(pl["setups"][0]["stock"]["cutout"], True)
             po = out(await srv.call_tool("cam_post", {"project": self.p["id"], "machine": "grbl"}))
             self.assertEqual(po["simulation"]["evidence"], "simulated")
+            # the G-code of every setup and the setup sheet are delivered where the person finds them, not only
+            # under artifacts/ (a blind judge once failed a run whose reply named files nobody could find)
+            from form import outputs
+            got = po["delivered"]
+            self.assertIsInstance(got, dict, got)
+            cam_dir = outputs.folder(self.st, self.p["id"]) / "cam"
+            self.assertEqual(got["folder"], str(cam_dir))
+            names = sorted(Path(f).name for f in got["files"])
+            head = f"{self.p['id']}_r{po['rev']:02d}"
+            self.assertEqual([n for n in names if n.endswith(".nc")], sorted(pg["filename"] for pg in po["programs"]))
+            self.assertIn(f"{head}_cam_setup-sheet.md", names)
+            for pg in po["programs"]:
+                self.assertEqual((cam_dir / pg["filename"]).read_bytes(), Path(pg["file"]).read_bytes())
+            self.assertEqual((cam_dir / f"{head}_cam_setup-sheet.md").read_text(encoding="utf-8"),
+                             Path(po["setup_sheet"]).read_text(encoding="utf-8"))
+            self.assertTrue(all(Path(f).is_file() and "artifacts" not in Path(f).parts for f in got["files"]))
+            listed = {x["path"] for x in outputs.listing(self.st, self.st.load(self.p["id"]))["files"]}
+            self.assertTrue(set(got["files"]) <= listed, "verify and get_project name them too")
             sm = out(await srv.call_tool("cam_simulate", {"project": self.p["id"]}))
             self.assertEqual(sm["status"]["state"], "current")
         os.environ["FORM_DATA"] = str(self.st.root)

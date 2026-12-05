@@ -1189,7 +1189,8 @@ force=True. Returns when done or after wait_s; then poll get_job.
 Export one part of an assembly: its STEP and STL (as built, in the design's frame), in seconds, without
 the whole design's pipeline. part: a part id, its label or its number (1 = first); empty: the list of parts
 (with how many identical copies each has), nothing written. For a large assembly whose full export or checks
-did not finish, or to hand over a single part. The paths are in the result.
+did not finish, or to hand over a single part. The paths are in the result; "delivered": the same files in the
+design's outputs folder (outputs/parts/, the head's only), the paths to name in the reply.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1240,7 +1241,8 @@ with none is coloured by feature. "features": one colour per feature, for tellin
 Animate a design. Make motion from real geometry. kind="turntable" spins the head revision. kind="morph" builds every in-between
 design from from_rev (default: head) to to_rev or to_values, so you can show how a change transforms the part.
 kind="motion" plays the mechanism (motion_study's default driver, loops solved) as an MP4 film (ffmpeg; frames
-is the frame count). Returns the file path and a still. fmt: gif or webp (turntable and morph).
+is the frame count). Returns the file path and a still, and the copy delivered to the design's outputs folder
+(outputs/images/). fmt: gif or webp (turntable and morph).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1464,7 +1466,8 @@ rapids through stock, shank and holder collisions, cycle time under the machine'
 result is "simulated, not proven on a machine". include=true asks for the program to go into the next
 release: that needs a current simulation with no gouge or collision, no assumed tool, speed or feed, and
 the person's approval (request_release). options: plan first with these (as cam_plan). Returns the files,
-the first lines, the simulation and the release status.
+the first lines, the simulation and the release status; "delivered": the G-code (one file per setup) and the
+setup sheet in the design's outputs folder (outputs/cam/), the paths to name in the reply.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -1865,6 +1868,8 @@ pdf|gerberx2|ps|dxf|svg, "gerber_precision": 5|6}, "pos": {"side": front|back|bo
 "units": mm|in, "bottom_negate_x", "use_drill_file_origin", "smd_only", "exclude_th", "exclude_dnp"}} pass
 straight to kicad-cli's own flags (the switches take true or false); defaults: drill excellon with a PDF map,
 pos CSV in mm for both sides. An option, a value or a kind kicad-cli does not take is refused and named.
+"delivered": the files made, and the Gerbers with the drill files as one zip for a fab, in the design's
+outputs folder (outputs/board/), the paths to name in the reply.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2081,7 +2086,7 @@ Home › Replace a broken part.
 
 Render a turntable of the head revision from the kernel's mesh. fmt: webp or gif (one animated file), png (a
 numbered PNG sequence, zipped), mp4 (H.264; needs ffmpeg installed, refused with the reason otherwise). Returns a
-still and the file path.
+still and the file path, and the copy delivered to the design's outputs folder (outputs/images/).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2106,7 +2111,8 @@ Write assembly instructions. Assembly instructions as a PDF from the design's as
 one page per part going on (in the declaration's parent order, at its explode offset, with arrows; after
 assembly_sequence, in the computed order with each arrow along the proved insertion direction). Step text is
 the part's note, or what the declaration says. Returns the PDF path, page images and the steps. A design without
-an assembly() has none.
+an assembly() has none. "delivered": the PDF in the design's outputs folder (the head's only), the path to
+name in the reply.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2148,7 +2154,8 @@ refused: an assembly sheet carries no GD&T). Freeform parts are projected on the
 minutes). Returns SVG, PDF and PNG per sheet, one PDF of every sheet, the BOM and the report (balloons,
 sheets with scale and dropped). dwg=True (kind="part") also converts the DXF to DWG with LibreDWG's dxf2dwg when
 it is installed on this machine (a separate GPL program, never bundled); without it the result's dwg says
-written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG.
+written: false, why and what to install, and the DXF stands. A DXF is never renamed to DWG. "delivered": the
+sheets in the design's outputs folder (outputs/drawing/), the paths to name.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2168,6 +2175,7 @@ tolerance (fits as limits), the datums and the geometric tolerances (each frame'
 M/L modifiers), written through OCCT's XCAF document. The file is read back and each annotation compared
 with what was written (PASS/FAIL per row, on the same faces). omitted lists the drawing's sizes the file does
 not carry (overall extents, hole pitches) and why; drawing_dimensions is how many the drawing has.
+"delivered": the STEP in the design's outputs folder (the head's only), the path to name in the reply.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2182,6 +2190,7 @@ render with the measured feature lit. A PDF text layer and DXF dimensions are re
 scan, read it with drawing_views and read_document(region=...) and pass rows=[{"text": "Ø8 H7", "box": [x0, y0, x1, y1] (page fractions from
 the top left), "page": 1, "unsure": false}]. Mark a row unsure whenever you are not certain of a digit; never
 guess. The verdict is computed here (ISO 286 classes, written limits, or the sheet's ISO 2768 class).
+"document": the check as JSON and Markdown in the design's outputs folder (for the head).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2298,7 +2307,7 @@ fea.safety_factor is the lower value (stated error applied); not an objective.
 Cut a thin ring through the fit interface of this revision and slice it, so a cheap test print can check the fit
 before the whole part. A design that defines no test_piece gets a thin horizontal band of the part where its
 section has the most outline for its area (slots, clips, holes). Returns its STL path and simulated time and
-material.
+material; "delivered": the STL and G-code in the design's outputs folder.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2388,6 +2397,7 @@ that printer's bed, never off it: Bambu Studio, OrcaSlicer and the Orca forks ge
 each sliced by the program (plates[]: time and grams per plate, read from its own slice_info); PrusaSlicer and
 its forks get one project per plate, each opened in its own window, plus one 3MF of all plates for PrusaSlicer
 2.9+. A part larger than the plate however it lies is left out and listed in too_big with what would fit it.
+"delivered": the project 3MF(s) in the design's outputs folder (outputs/slicer/).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2637,6 +2647,7 @@ design's tessellation.
 
 Write a FreeCAD macro (.FCMacro) next to the current STEP export. Run it in FreeCAD to rebuild the part
 from the STEP (hash-checked) with a spreadsheet of FORM's parameters and their provenance. Not for mesh designs.
+"delivered": the macro in the design's outputs folder, beside the head's STEP.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2675,7 +2686,8 @@ restarted the Body, so it is not in the file), editable only when FreeCAD recomp
 solid, each step measured against what it changes, so a small feature on a large body cannot hide; the parameters bound to cells; volume, bounding box and face count
 parity. FreeCAD's topological naming is still fragile (read the toponaming note). It builds the design again
 and runs FreeCAD twice: a design of many parts takes minutes, and an agent runs the changing calls it sends
-with it one after another, so send quick ones (backup, export_project) before it, not after.
+with it one after another, so send quick ones (backup, export_project) before it, not after. "delivered": the
+.FCStd, its script and the saved states in the design's outputs folder (outputs/freecad/).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -2722,7 +2734,8 @@ linear and circular patterns and shells whose sizes are those parameters' names.
 PartDesign export's feature analysis. A feature with no Fusion operation here is imported from its STEP file
 inside the script and listed as "not native"; one that changes no solid is "not mapped"; nothing is dropped.
 out: the folder to write the script folder in (default: the project's fusion folder). Fusion is not run
-here: the result always says "script not run in Fusion: unverified". Autodesk Fusion is Autodesk's trademark;
+here: the result always says "script not run in Fusion: unverified". "delivered": the script folder in the
+design's outputs folder (outputs/fusion/). Autodesk Fusion is Autodesk's trademark;
 Form Studio is not endorsed by Autodesk.
 
 | Argument | Type | Required |
@@ -2817,7 +2830,7 @@ closing, never posed. Returns per frame every joint's value, velocity and accele
 clearance between every pair moving relative to each other at every frame, with the minimum gap, its time and
 pair, the first contact, and the intervals between frames proven free or only sampled; holding torque on each
 driven joint under gravity (virtual work; needs materials, or assume_material for a labelled what-if).
-video=True also renders an MP4 (ffmpeg; never a GIF). Evidence: computed (kinematics), computed (mesh distance),
+video=True also renders an MP4 (ffmpeg; never a GIF), delivered to the design's outputs folder. Evidence: computed (kinematics), computed (mesh distance),
 computed (virtual work, quasi-static, gravity only). Stored by geometry key and inputs.
 
 | Argument | Type | Required |
@@ -2854,7 +2867,8 @@ random poses within limits: sampled, not proven). Health checks: positive-defini
 inequality, mesh paths, unit joint axes, one tree, no self-collision at the zero pose. The files are then loaded
 by yourdfpy or urdfpy and MuJoCo where installed (here or the robot.mujoco engine; the MJCF also stepped 1 s,
 simulated), else validated structurally, and the result says which. Returns the file paths, checks and
-validation.
+validation; "delivered": the URDF, SRDF, MJCF and their meshes/ in the design's outputs folder (outputs/robot/,
+the head's only), the paths to name in the reply.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -3132,7 +3146,8 @@ each zone gets its own material and colour, over the design's colour; the rest t
 layer_lines draws faint lines at the slicer's layer height when a process preset is selected.
 fast=True uses EEVEE instead of Cycles. Without a GPU (a VM, a software display adapter) it renders with
 Cycles on the CPU, and a crash on the GPU renders again on the CPU; the result's device says which.
-Cached per geometry and settings. This is an illustration with
+Cached per geometry and settings; the render is delivered to the design's outputs folder (outputs/images/),
+one file per view, preset and material. This is an illustration with
 invented light and material, not a photo of a print: never present it as evidence of anything.
 
 | Argument | Type | Required |
@@ -3182,7 +3197,8 @@ differences from the head.
 Make a share card image. A 1600 x 900 share image of the head revision: the part with dimension lines, its name, size and volume
 (computed), print time and grams (simulated; only if the slice is current), checks, the revision and
 "Designed with FORM". picture: "model" (kernel geometry) or "photo" (the newest current Blender render, an
-illustration). The card states only what FORM knows; it is not evidence of a print.
+illustration). The card states only what FORM knows; it is not evidence of a print. The card is delivered to
+the design's outputs folder (outputs/images/).
 
 | Argument | Type | Required |
 |---|---|---|
@@ -4523,7 +4539,8 @@ id, what to measure, instrument (10:1 rule), limits and their source (the drawin
 class where it states one, else ISO 2768-1 m), readings, and when it passes; a load test quotes the strength
 study's converged displacement. Writes TEST_PLAN.pdf, TEST_PLAN.md and TEST_CHECKLIST.csv (copied to out_dir if given).
 Results go in with record_physical_result(kind="test", test=<id>, values=[...] or result="pass"|"fail",
-instrument=...), only for what the person measured.
+instrument=...), only for what the person measured. "delivered": the same files in the design's outputs
+folder (the head's only), the paths to name in the reply.
 
 | Argument | Type | Required |
 |---|---|---|
@@ -4536,7 +4553,8 @@ The results report of a design's head revision: the design with its revision and
 study with its evidence class and stated error, the physical results recorded against the test plan, open
 items and a verdict. PASS only when every required test is measured within limits and nothing is open;
 anything unchecked is NOT A PASS; a measured failure is FAIL. Writes RESULTS_REPORT.pdf and .md (copied to
-out_dir if given). Report the verdict as it is.
+out_dir if given). Report the verdict as it is. "delivered": the same files in the design's outputs folder
+(the head's only), the paths to name in the reply.
 
 | Argument | Type | Required |
 |---|---|---|

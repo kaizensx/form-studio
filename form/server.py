@@ -1102,8 +1102,10 @@ def make_handler(st: Studio):
                                                  float(body.get("elevation") if body.get("elevation") is not None else 24)))
             if action == "instructions":
                 from . import instructions
-                return self._json(instructions.build(st, p, int(body["rev"]) if body.get("rev") is not None else None,
-                                                     style="hatched" if body.get("style") == "hatched" else "shaded"))
+                from . import outputs              # the PDF in the design's outputs folder, as from the chat
+                return self._json(outputs.deliver_result(st, p["id"], "assembly_instructions", instructions.build(
+                    st, p, int(body["rev"]) if body.get("rev") is not None else None,
+                    style="hatched" if body.get("style") == "hatched" else "shaded")))
             if action in ("drawing", "drawing_spec", "drawing_set", "drawing_pmi", "drawing_check"):
                 from . import drawing as dr
                 rev = int(body["rev"]) if body.get("rev") is not None else None
@@ -1114,20 +1116,23 @@ def make_handler(st: Studio):
                         out = dr.set_dimension(st, p, str(body["dimension"]), float(body["value"]),
                                                body.get("expect_head"), rev)
                         return self._json({**out, "commit": {"head": out["commit"]["head"]}, "job": auto(out["commit"])})
+                    from . import outputs          # the files in the design's outputs folder, as from the chat
                     if action == "drawing_pmi":
-                        return self._json(dr.export_pmi(st, p, rev))
+                        return self._json(outputs.deliver_result(st, p["id"], "pmi", dr.export_pmi(st, p, rev),
+                                                                 rev=st.rev(p, rev)["n"]))
                     if action == "drawing_check":
                         from .drawing import check
                         return self._json(check.run(st, p, str(body["source"]), body.get("rows"), rev))
                     kind = str(body.get("kind") or "part")
                     if kind in ("assembly", "assembly_only"):    # the same call as the drawing tool's
-                        return self._json(dr.build_assembly(st, p, rev, sheet=body.get("sheet"),
-                                                            projection=body.get("projection"),
-                                                            parts=kind == "assembly"))
+                        return self._json(outputs.deliver_result(st, p["id"], "drawing_assembly", dict(dr.build_assembly(
+                            st, p, rev, sheet=body.get("sheet"), projection=body.get("projection"),
+                            parts=kind == "assembly"))))
                     if kind != "part":
                         raise dr.DrawingError("kind must be part, assembly or assembly_only")
-                    return self._json(dr.build(st, p, rev, sheet=body.get("sheet"), projection=body.get("projection"),
-                                               prove=body.get("prove", True) is not False))
+                    return self._json(outputs.deliver_result(st, p["id"], "drawing", dict(dr.build(
+                        st, p, rev, sheet=body.get("sheet"), projection=body.get("projection"),
+                        prove=body.get("prove", True) is not False))))
                 except dr.DrawingError as e:
                     raise StudioError(str(e), e.hint)
             if action == "fix_preview":                    # a manufacturability fix built and checked, not saved: its ghost
