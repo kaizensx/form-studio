@@ -49,8 +49,11 @@ Column {
     readonly property bool needMaterial: !(Store.project && Store.project.material)
     readonly property bool needHeld: ["static", "buckling", "thermal_stress"].indexOf(kind) >= 0
     readonly property bool needLoads: ["static", "buckling"].indexOf(kind) >= 0
+    // what a material lacks is read from the materials catalogue, which is loaded when the setup opens: until it is
+    // here a material that lacks a value would look complete, and Save would write a study that cannot run
+    readonly property bool catalogued: !!Store.materialCat
     readonly property bool ready: (held.length > 0 || !needHeld) && (loads.length > 0 || !needLoads)
-                                  && (!needMaterial || material !== "") && poissonOk && modulusOk
+                                  && (!needMaterial || material !== "") && (catalogued || matKey === "") && poissonOk && modulusOk
     spacing: 8
     readonly property var dirs: ({ "-z": [0, 0, -1], "+z": [0, 0, 1], "-x": [-1, 0, 0], "+x": [1, 0, 0], "-y": [0, -1, 0], "+y": [0, 1, 0] })
     function pt(a) { return a ? a.map(function (v) { return F.fmt(v, 1) }).join(", ") : "" }
@@ -110,11 +113,12 @@ Column {
     }
     function save() {
         saving = true; said = ""
+        // Save either saves (the setup closes, a toast says so) or says here why it did not: never nothing
         Store.defineStrength(definition(), editId).then(function (r) {
             ss.saving = false
             if (r && r.error) { ss.said = r.error; return }
             ss.said = ""
-        })
+        }, function (e2) { ss.saving = false; ss.said = (e2 && e2.message ? e2.message : "It was not saved.") + " Try Save again." })
     }
     Component.onCompleted: {
         Store.loadMaterials()
@@ -122,6 +126,27 @@ Column {
             for (var i = 0; i < rows.length; i++) if (rows[i].id === editId && rows[i].definition) { load(rows[i].definition); break } }
     }
     Component.onDestruction: if (picking) Store.endPick()
+    // a pick ended elsewhere (Esc, another tool, the design opened again) ends here too: the button said "Click a face
+    // on the part…" with nothing waiting for the click, and the next press only put it back
+    Connections { target: Store; function onFacePickChanged() { if (!Store.facePick && ss.picking) ss.picking = "" } }
+    // a catalogue that did not come (the engine was busy) is asked for again, never left as a Save that stays grey
+    Timer { interval: 2000; repeat: true; running: !ss.catalogued; onTriggered: Store.loadMaterials() }
+    // what is done next stays in view as the setup grows (a held face's row, a load and its force, the material's
+    // missing values): the pane scrolls, and its foot would otherwise hide the next button, and a press meant for it
+    // would land on whatever lies beyond the pane
+    readonly property Item nextUp: picking === "held" || (needHeld && !held.length) ? pickHeldBtn
+        : picking === "load" || (needLoads && !loads.length) ? pickLoadBtn
+        : needMaterial && material === "" ? matPick : !(poissonOk && modulusOk) ? missingCol : saveRow
+    function keepInView() {
+        var f = ss.parent
+        while (f && f.objectName !== "inspector") f = f.parent
+        if (!f || !nextUp || !nextUp.visible) return
+        var p = nextUp.mapToItem(f.contentItem, 0, 0)
+        Store.showInspector(p.y - 8, nextUp.height + 16)
+    }
+    Timer { id: keep; interval: 60; onTriggered: ss.keepInView() }
+    onHeightChanged: keep.restart()
+    onNextUpChanged: keep.restart()
 
     Txt { width: parent.width; kind: "fine"; tone: 2; objectName: "strengthSetupSays"
         text: ss.editId ? "Change the study “" + (ss.orig && ss.orig.name ? ss.orig.name : ss.editId) + "”: Save replaces it."
@@ -137,7 +162,7 @@ Column {
             Txt { objectName: "strengthHeld"; anchors.verticalCenter: parent.verticalCenter; kind: "fine"; tone: 2; mono: true; text: "fixed · " + ss.pt(modelData) + " mm" }
             Btn { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; kind: "quiet"; icon: "x"; tip: "Remove"
                 onClicked: { var a = ss.held.slice(); a.splice(index, 1); ss.held = a } } } }
-    Btn { objectName: "strengthPickHeld"; small: true; icon: "map_pin"; active: ss.picking === "held"
+    Btn { id: pickHeldBtn; objectName: "strengthPickHeld"; small: true; icon: "map_pin"; active: ss.picking === "held"
         text: ss.picking === "held" ? "Click a face on the part…" : ss.held.length ? "Add a held face" : "Pick a held face"; onClicked: ss.pick("held") }
 
     // loads
@@ -154,17 +179,17 @@ Column {
                 Pick { objectName: "strengthDir"; width: 132; height: 28; value: modelData.dir
                     model: [{ value: "-z", text: "Along −Z" }, { value: "+z", text: "Along +Z" }, { value: "-x", text: "Along −X" }, { value: "+x", text: "Along +X" }, { value: "-y", text: "Along −Y" }, { value: "+y", text: "Along +Y" }]
                     onPicked: function (v) { ss.setLoad(index, "dir", v) } } } } }
-    Btn { objectName: "strengthPickLoad"; small: true; icon: "arrow_down_to_line"; active: ss.picking === "load"
+    Btn { id: pickLoadBtn; objectName: "strengthPickLoad"; small: true; icon: "arrow_down_to_line"; active: ss.picking === "load"
         text: ss.picking === "load" ? "Click a face on the part…" : ss.loads.length ? "Add a load" : "Pick a loaded face"; onClicked: ss.pick("load") }
 
     // material (and the orientation, as printed)
     Txt { kind: "cap"; text: ss.layers ? "Material and orientation" : "Material"; height: 18; verticalAlignment: Text.AlignVCenter }
-    Pick { objectName: "strengthMaterial"; width: Math.min(ss.width, 240); height: 28; value: ss.material
+    Pick { id: matPick; objectName: "strengthMaterial"; width: Math.min(ss.width, 240); height: 28; value: ss.material
         model: (ss.needMaterial ? [{ value: "", text: "Pick a material" }] : [{ value: "", text: "The design’s material" }]).concat((Store.materialCat ? Store.materialCat.materials : []).map(function (m) { return { value: m.id, text: m.label } }))
         onPicked: function (v) { ss.material = v } }
     // no source gives this material's Young's modulus or Poisson's ratio: the study cannot run without them, and
     // nothing is assumed
-    Column { objectName: "strengthPoisson"; visible: ss.needPoisson || ss.needE; width: parent.width; spacing: 6
+    Column { id: missingCol; objectName: "strengthPoisson"; visible: ss.needPoisson || ss.needE; width: parent.width; spacing: 6
         Txt { width: parent.width; kind: "fine"; tone: 2
             text: "No datasheet in Form Studio's library gives " + (ss.needE && ss.needPoisson ? "Young's modulus or Poisson's ratio" : ss.needE ? "Young's modulus" : "Poisson's ratio")
                   + " for this material, and the study needs " + (ss.needE && ss.needPoisson ? "both" : "it") + ". Give " + (ss.needE && ss.needPoisson ? "them" : "it")
@@ -180,10 +205,10 @@ Column {
         text: "Solved as the print setup lies on the plate, and in the other orientations to compare; the orientation is changed in Make › Print orient." }
 
     Txt { objectName: "strengthSetupError"; visible: text !== ""; width: parent.width; kind: "fine"; color: Theme.signal; text: ss.said }
-    Row { spacing: 8
+    Row { id: saveRow; spacing: 8
         Btn { objectName: "strengthSave"; small: true; kind: "primary"; enabled: ss.ready && !ss.saving; busy: ss.saving
             text: ss.editId ? "Save the change" : "Save the study"
-            tip: ss.ready ? "" : ss.needMaterial && ss.material === "" && ss.held.length && ss.loads.length ? "This design has no material: pick the one it is made of."
+            tip: ss.ready ? "" : !ss.catalogued && ss.matKey !== "" ? "Reading the materials library…" : ss.needMaterial && ss.material === "" && ss.held.length && ss.loads.length ? "This design has no material: pick the one it is made of."
                  : !ss.modulusOk ? "Give the material's Young's modulus in GPa." : !ss.poissonOk ? "Give the material's Poisson's ratio (between 0 and 0.5)." : "A study needs at least one held face and one load."
             onClicked: ss.save() }
         Btn { objectName: "strengthCancel"; small: true; kind: "quiet"; text: "Cancel"; onClicked: { if (ss.picking) Store.endPick(); Store.strengthSetup = null } } }

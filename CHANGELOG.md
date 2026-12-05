@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Strength setup: the buttons stay where you can press them
+
+- Picking a held or a loaded face no longer shrinks the pane. The selection panel used to open under it while the setup waited for a face, taking about 140 px from the pane and pushing the setup's lower buttons toward its edge until the face was picked. A feature card that asks for a face benefits in the same way.
+- As the setup grows (a held face, a load and its force, the values a material lacks), the pane scrolls so that what you do next stays in view.
+- The Bench of the design you just opened never shows the rows of the one you left. Its rows came from the earlier design for a few seconds after you opened another one. You could open a strength setup there for a row this design does not have, such as "Strength as printed" on a 3D model, and it closed while you were using it.
+- When a face pick ends some other way (Esc, another tool), the setup's button goes back to its "Pick…" label straight away. Before, it kept saying "Click a face on the part…" with nothing waiting for the click, and the next press only put the label back.
+- Save stays grey until the materials library has loaded, and the pane retries the library if it did not arrive. Before, Save could store a PETG study without the Poisson's ratio it needs, and that study could not run.
+- Save always either saves or says in the setup why it did not. A request that failed on the way used to leave the button spinning with no message.
+
 ### Every file you take away is in the design's outputs folder
 
 - CNC programs are where you look for them. cam_post now copies the G-code of every setup (and the per-tool files for a machine without a tool changer) and the setup sheet into the design's `outputs/cam/` folder, named `<design>_rNN_...`. Before, they stayed in an internal cache folder, so the files the reply named were hard to find.

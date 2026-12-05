@@ -31,11 +31,12 @@ SIG = r"""(function(){
 var w=null;(function f(x){if(w||!x)return;if(x.objectName==='workspace'){w=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);
 var v=Store.viewer, b=Store.bench, run=0, ent={}, cmp=null;
 (function g(x){if(cmp||!x)return;if(x.objectName==='composer'&&x.text!==undefined){cmp=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)g(k[i])})(win.contentItem);
+var sse=null;(function h(x){if(sse||!x)return;if(x.objectName==='strengthSetupError'){sse=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)h(k[i])})(win.contentItem);
 if(b&&b.entries)b.entries.forEach(function(e){if(e.state==='running')run++;ent[e.id]=e.state});
 return JSON.stringify({screen:Store.screen,pid:Store.pid,stage:Store.stage,sheet:Store.sheet?Store.sheet.kind+(Store.sheet.tab?':'+Store.sheet.tab:''):'',
 bench:Store.benchOpen,overview:Store.overview,palette:Store.paletteOpen,tool:Ws.tool,want:Ws.want,mass:Store.massOn,dims:Store.dims,
 section:Store.section?JSON.stringify(Store.section):'',map:Store.analysisMap,timeline:Store.timelineOpen,asm:Store.asmMode,layers:!!Store.layers,
-sel:JSON.stringify(Store.benchSel),results:Results.on+':'+Results.id,setup:Store.strengthSetup?Store.strengthSetup.entry:'',toast:Store._toastId,toastText:Store.toasts.length?Store.toasts[Store.toasts.length-1].msg:'',
+sel:JSON.stringify(Store.benchSel),results:Results.on+':'+Results.id,setup:Store.strengthSetup?Store.strengthSetup.entry:'',setupSaid:sse?sse.text:'',toast:Store._toastId,toastText:Store.toasts.length?Store.toasts[Store.toasts.length-1].msg:'',
 job:Store.job||'',running:run,states:JSON.stringify(ent),said:JSON.stringify(Store.benchSaid),focus:Store.focusView,talk:Store.talkOpen,
 draft:Store.hasDraft,selecting:Store.selecting,measuring:Store.measuring,feature:Store.feature||'',hidden:Store.hidden.length,
 companions:!!Store.companions,view:Store.viewName,cam:v?[Math.round(v.az),Math.round(v.el),Math.round(v.dist)].join(','):'',
@@ -69,6 +70,10 @@ dirs[h.normal.map(function(c){return Math.round(c)}).join(',')]=1}
 return hits+' hits, parts '+Object.keys(parts).join(' ')+', directions '+Object.keys(dirs).join(' ')+'; view '+Math.round(v.width)+'x'+Math.round(v.height)})()"""
 
 WS = "(function(){var w=null;(function f(x){if(w||!x)return;if(x.objectName==='workspace'){w=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)f(k[i])})(win.contentItem);return w})()"
+
+
+# what the strength setup says when Save did not save (strengthSetupError), "" when nothing
+SIG_SAID = "(function(){var t=null;(function h(x){if(t||!x)return;if(x.objectName==='strengthSetupError'){t=x;return}var k=x.children||[];for(var i=0;i<k.length;i++)h(k[i])})(win.contentItem);return t?t.text:''})()"
 
 
 def sig(ui):
@@ -256,6 +261,12 @@ def _spots(ui):
         return ui.js(SPOTS) or []
 
 
+def _pane(ui):
+    """The height of the stage's pane (the inspector the setup scrolls in), px."""
+    return ui.js("(function(){var f=null;(function g(x){if(f||!x)return;if(x.objectName==='inspector'){f=x;return}var k=x.children||[];"
+                 "for(var i=0;i<k.length;i++)g(k[i])})(win.contentItem);return f?Math.round(f.height):-1})()")
+
+
 def _take_click(ui, name, what):
     """The setup takes the next click on the part (Store.facePick, Annotate in hand, the setup open in Check); said
     as a failure, with the state, when it does not, rather than a click that goes elsewhere."""
@@ -265,7 +276,13 @@ def _take_click(ui, name, what):
                       f"the setup to take a click for the {what} face")
         return True
     except UIError:
-        FAIL.append(f"{name}: the setup does not take a click for the {what} face: facePick, selecting, stage, setup = {ui.js(state)}")
+        # what the setup and the window had, and where the last presses went: a press that landed beside the button
+        # reads differently from a pick that was ended by something else
+        more = ui.js("(function(){var s=null;(function g(x){if(s||!x)return;if(x.objectName==='strengthSetup'){s=x;return}var k=x.children||[];"
+                     "for(var i=0;i<k.length;i++)g(k[i])})(win.contentItem);return JSON.stringify({picking:s?s.picking:null,held:s?s.held.length:null,"
+                     "loads:s?s.loads.length:null,tool:Ws.tool,selItems:Store.selItems.length})})()")
+        FAIL.append(f"{name}: the setup does not take a click for the {what} face: facePick, selecting, stage, setup = {ui.js(state)}; "
+                    f"{more}; pane {_pane(ui)} px; last presses {ui.log[-3:]}")
         return False
 
 
@@ -274,6 +291,9 @@ def do_strength_setup(ui, name, pid):
     face and a loaded face are picked on the part, a force set, and Save writes the study into the design."""
     for eid in ("print.strength", "strength"):
         calm(ui, pid)
+        # the rows are this design's own once its Bench has come: the design opened before it (the badge holder, made
+        # for printing) had a "Strength as printed" row, and a setup opened on it went away when this one's arrived
+        ui.wait_until(lambda: ui.js("!!Store.bench && Store.bench.project === Store.pid"), 30, "this design's Bench")
         e = ui.js("Store.benchEntry(%r)" % eid)
         if not e or e["state"] == "n/a":
             continue
@@ -296,13 +316,31 @@ def do_strength_setup(ui, name, pid):
         # else by the time it is clicked
         ui.wait_until(lambda: not ui.js("Store.viewer && Store.viewer.revealing"), 20, "the reveal to end")
         _camera_still(ui)
+        pane = _pane(ui)
+        # Esc ends a pick: the setup's button says so at once, and the next press starts the pick again (it said
+        # "Click a face on the part…" with nothing waiting, and a press only put it back)
+        ui.click("strengthPickHeld")
+        ui.wait_until(lambda: ui.js("!!Store.facePick"), 5, "the pick to start")
+        ui.key("Escape")
+        ui.wait_until(lambda: not ui.js("!!Store.facePick"), 5, "Esc to end the pick")
+        ui.settle(100)
+        label = ui.item("strengthPickHeld").property("text")
+        rec(f"{name} · setup", "Esc while a face is picked", [f"the button says “{label}”"] if label == "Pick a held face" else [],
+            None if label == "Pick a held face" else f"the button still says “{label}” after Esc")
         press(ui, f"{name} · setup", "Pick a held face", lambda: ui.click("strengthPickHeld"))
         n0 = len(ui.find_all(name="strengthHeld"))
         spots = _spots(ui)
         if len(spots) < 2:
             FAIL.append(f"{name}: no two faces of the part found on screen ({ui.js(SPOTS_SEEN)})")
             continue
-        _take_click(ui, name, "held")
+        if not _take_click(ui, name, "held"):
+            continue
+        # a pick for the setup leaves the pane as it was: the selection's panel took its room before, and the setup's
+        # own buttons went under the pane's edge for as long as the pick lasted
+        ui.settle(300)
+        now = _pane(ui)
+        rec(f"{name} · setup", "the pane while a face is picked", [f"{now} px (was {pane})"] if now >= pane - 2 else [],
+            None if now >= pane - 2 else f"the pane went from {pane} to {now} px while the setup waits for a face")
         ui.click("viewport", spots[0][0], spots[0][1])
         ui.wait_until(lambda: len(ui.find_all(name="strengthHeld")) > n0, 10, "the held face to be listed")
         rec(f"{name} · setup", "click on the part (held)", ["a held face listed"], None)
@@ -321,33 +359,39 @@ def do_strength_setup(ui, name, pid):
         ui.settle(150)
         # a design with no material of its own: the setup asks for one before Save (PETG, from the library)
         if ui.item("strengthSetup").property("needMaterial"):
+            # the list is the materials library, which the setup asks for when it opens: a hand opens it once it is there
+            ui.wait_until(lambda: ui.js("!!Store.materialCat"), 15, "the materials library")
             ui.click("strengthMaterial")
             ui.wait_until(lambda: ui.exists(text="PETG", exact=False), 4, "the materials")
             ui.click_text("PETG", exact=False)
-            # what the material still lacks is read from the materials catalogue, which may be reloading: wait until
-            # the setup has its material and its ask has held still for a moment, then answer what it asks
+            # what the material lacks is read from the library, which is here (waited for above)
             setup = ui.item("strengthSetup")
             ui.wait_until(lambda: setup.property("material") != "", 5, "the material to be set")
-            seen = [None, 0]
-
-            def settled():
-                now = (setup.property("needPoisson"), setup.property("needE"))
-                seen[1] = seen[1] + 1 if now == seen[0] else 0
-                seen[0] = now
-                return seen[1] >= 4
-            ui.wait_until(settled, 6, "the setup's ask to hold still")
             # no source in the library gives PETG's Poisson's ratio: the setup asks for it, with where it is from
             if setup.property("needPoisson"):
                 ui.fill("strengthPoissonValue", "0.38")
                 ui.fill("strengthPoissonFrom", "journey test value")
                 ui.settle(150)
         picture(ui, f"strength-setup-{eid}-{name.replace(' ', '-')}")         # the setup in its card, and the part
+        # Save takes the study once the setup has all it needs (its faces, a material, what the material lacks): a hand
+        # presses it when it is lit, and a Save that never lights is said with what the setup still lacks
+        try:
+            ui.wait_until(lambda: ui.item("strengthSave").property("enabled") is True, 10, "Save to take the study")
+        except UIError:
+            FAIL.append(f"{name}: Save never took the study for {eid}: {setup_state(ui)}")
+            continue
         state = setup_state(ui)
         ch = press(ui, f"{name} · setup", "Save the study", lambda: ui.click("strengthSave"), timeout=10)
+        # the save is done when the setup has closed (saved) or says why not: what the design holds is read then
+        try:
+            ui.wait_until(lambda: not ui.exists("strengthSetup") or ui.js(SIG_SAID), 20, "the save to end")
+        except UIError:
+            pass
+        said = ui.js(SIG_SAID) or ""
         defs = ui.api("/projects/" + pid)["project"].get("strength") or {}
         ok = any((d.get("layers") is not None) == (eid == "print.strength") for d in defs.values())
         rec(f"{name} · setup", f"{eid} saved in the design", [f"{len(defs)} studies defined"] if ok else [],
-            None if ok else f"not saved; the setup before Save: {state}; changes after: {ch}")
+            None if ok else f"not saved; the setup before Save: {state}; it says “{said}”; changes after: {ch}")
         ui.run_js("Store.loadBench()")
         ui.wait_until(lambda: (ui.js("Store.benchEntry(%r)" % eid) or {}).get("next", {}).get("kind") != "setup", 15, "the row to move on")
         e2 = ui.js("Store.benchEntry(%r)" % eid)

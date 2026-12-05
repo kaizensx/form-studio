@@ -2913,7 +2913,12 @@ QtObject {
         for (var k in ps) if (ps[k] && (ps[k].color || ps[k].material)) out[k] = { color: ps[k].color || null, material: ps[k].material || null }
         return { color: project.color || null, material: project.material || null, parts: out }
     }
-    function loadMaterials() { if (!materialCat) get("/materials").then(function (r) { s.materialCat = r }, function () {}) }
+    property bool _matAsked: false              // one request at a time: a setup asks again while none has come
+    function loadMaterials() {
+        if (materialCat || _matAsked) return
+        _matAsked = true
+        get("/materials").then(function (r) { s._matAsked = false; s.materialCat = r }, function () { s._matAsked = false })
+    }
 
     // ── mass properties of the head (form/massprops.py): the size line's grams, MassReadout, MassLayer ──
     // Asked again when the head, a material, the arrangement or (assembled) the pose changes; the geometry is
@@ -3368,8 +3373,11 @@ QtObject {
         var at = pid, seq = ++_bseq
         pget("/bench").then(function (r) { if (pid === at && seq === s._bseq) bench = r }, function () {})
     }
+    // the rows of the design in front only: the Bench of the design opened before stays in `bench` until this one's
+    // answer comes (a few seconds on a busy engine), and its rows read as this design's opened a setup on a row this
+    // design does not have ("Strength as printed" on a 3D model), which closed under the hand when the right answer came
     function benchEntry(id) {
-        var es = bench ? bench.entries : []
+        var es = bench && bench.project === pid ? bench.entries : []
         for (var i = 0; i < es.length; i++) if (es[i].id === id) return es[i]
         return null
     }
