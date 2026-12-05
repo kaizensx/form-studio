@@ -16,7 +16,7 @@ WHAT THE PARSER READS (goal, requirements and constraints are all read)
   "80 x 60 x 20 mm"                   bbox            "80 mm outside diameter"     cylinder (outer)
   "base / overall diameter 160 mm"    cylinder (outer, text "overall Ø160 mm")
   "2.4 mm wall"                       min_wall        "M6 thread"                  thread
-  "two-part"                          part_count
+  "two-part"                          part_count      "four M5 holes on a 100 x 60 mm pattern"  hole_rect
   Not read: a size with two numbers ("60 x 40 mm plate"), a thickness on its own ("8 mm thick"), counts in words
   ("three slots"), anything relative ("twice as wide"). Pass those as assertions.
   Every number that is read becomes an assertion, in the goal too: "bolts a Ø30 tube to a plate" in the goal adds a
@@ -34,7 +34,10 @@ ASSERTION KINDS (assertions=[{...}]; each may carry tol in mm, axis, and feature
                                                the part's axis: a knurled or fluted rim has no face at Ø but has that
                                                envelope (measured_text says "outer envelope")
   bolt_circle   count, hole_d, circle_d        holes of hole_d whose centres lie on circle_d
-  pattern       count, pitch, hole_d           equally spaced holes
+  pattern       count, pitch, hole_d           equally spaced holes in a row
+  hole_rect     count, a, b, hole_d (optional) holes on an a x b rectangle: one at each corner, the rest on it or
+                                               inside it; without hole_d, holes of any one diameter (a screw named,
+                                               not its hole)
   min_wall      t                              the thinnest opposing-wall distance sampled (evidence: computed)
   thread        major, pitch                   a thread present on that diameter (evidence: heuristic)
   tol defaults to 0.1 mm and is then labelled "default tolerance (assumed)". State it when the function needs

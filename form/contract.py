@@ -26,6 +26,9 @@ Assertion kinds (a dict with "kind"; the constructors below make them and can be
                   the part's axis (a knurled rim); with only other faces far from it the row is UNPROVEN, "unmatched"
     bolt_circle   count holes of diameter hole_d with their axes on a circle of diameter circle_d
     pattern       count holes of diameter hole_d in a row, pitch mm apart
+    hole_rect     count holes on an a x b mm rectangle: one at each corner, the rest on its sides or inside it (four
+                  M5 holes on a 100 x 60 mm pattern); hole_d optional (any one diameter, when the brief names a
+                  screw, not the hole)
     min_wall      thinnest wall >= t
     thread        a thread of major diameter `major` (pitch optional) is present
 
@@ -54,7 +57,7 @@ MEASURE = 2                       # how rows are measured (form/proving.py); a c
                                   # 2: a size no face has is UNPROVEN, not a FAIL against another face; outer envelopes
 DEFAULT_TOL = 0.1                 # mm, when the brief states none (Form Studio's default for a remodel as well)
 KINDS = ("bbox", "extent", "volume", "part_count", "face_count", "hole_count", "cylinder", "bolt_circle", "pattern",
-         "min_wall", "thread")
+         "hole_rect", "min_wall", "thread")
 FACE_KINDS = ("plane", "cylinder", "cone", "sphere", "torus", "bspline", "any")
 OPS = ("eq", "min", "max")
 STATUSES = ("PASS", "FAIL", "UNPROVEN")
@@ -131,6 +134,13 @@ def pattern(count: int, pitch: float, hole_d: float, tol: float | None = None) -
               count=int(count), pitch=_pos(pitch, "pitch"), hole_d=_pos(hole_d, "hole_d"))
 
 
+def hole_rect(count: int, a: float, b: float, hole_d: float | None = None, tol: float | None = None) -> dict:
+    """count holes on an a x b mm rectangle (centre to centre): one at each corner, the rest on it or inside it."""
+    what = f"{int(count)} x Ø{hole_d:g} mm" if hole_d else f"{int(count)} holes"
+    return _a("hole_rect", f"{what} on a {a:g} x {b:g} mm rectangle", tol, count=int(count),
+              a=_pos(a, "a"), b=_pos(b, "b"), **({"hole_d": _pos(hole_d, "hole_d")} if hole_d else {}))
+
+
 def wall(t: float, tol: float | None = None) -> dict:
     return _a("min_wall", f"walls at least {t:g} mm", tol, t=_pos(t, "t"))
 
@@ -148,12 +158,14 @@ ASSERTION_FIELDS = {"bbox": ("size", "any_order", "tol"), "extent": ("mm", "axis
                     "hole_count": ("count", "d", "axis", "tol"),
                     "cylinder": ("d", "of", "axis", "count", "length", "length_tol", "tol"),
                     "bolt_circle": ("count", "hole_d", "circle_d", "tol"), "pattern": ("count", "pitch", "hole_d", "tol"),
+                    "hole_rect": ("count", "a", "b", "hole_d", "tol"),
                     "min_wall": ("t", "tol"), "thread": ("major", "pitch", "tol")}
 #: the fields every kind may carry
 ASSERTION_COMMON = ("kind", "id", "feature", "text", "outer", "provenance")
 _REQUIRED = {"bbox": ("size",), "extent": ("mm",), "volume": ("mm3",), "part_count": ("count",), "face_count": ("count",),
              "hole_count": ("count", "d"), "cylinder": ("d",), "bolt_circle": ("count", "hole_d", "circle_d"),
-             "pattern": ("count", "pitch", "hole_d"), "min_wall": ("t",), "thread": ("major",)}
+             "pattern": ("count", "pitch", "hole_d"), "hole_rect": ("count", "a", "b"), "min_wall": ("t",),
+             "thread": ("major",)}
 
 
 def normalise(a: dict, provenance: dict | None = None) -> dict:
@@ -175,6 +187,7 @@ def normalise(a: dict, provenance: dict | None = None) -> dict:
                                              length=a.get("length"), length_tol=a.get("length_tol")),
                 "bolt_circle": lambda: bolt_circle(a["count"], a["hole_d"], a["circle_d"]),
                 "pattern": lambda: pattern(a["count"], a["pitch"], a["hole_d"]),
+                "hole_rect": lambda: hole_rect(a["count"], a["a"], a["b"], a.get("hole_d")),
                 "min_wall": lambda: wall(a["t"]),
                 "thread": lambda: thread(a["major"], a.get("pitch"))}[k]()
     except (TypeError, ValueError) as e:
@@ -185,6 +198,8 @@ def normalise(a: dict, provenance: dict | None = None) -> dict:
         raise ContractError(f"face_count: of is one of {', '.join(FACE_KINDS)}")
     if k == "cylinder" and made["of"] not in ("any", "boss", "bore"):
         raise ContractError("cylinder: of is any, boss or bore")
+    if k == "hole_rect" and made["count"] < 4:
+        raise ContractError("hole_rect: a rectangle has four corners; count is 4 or more")
     if made.get("axis") and made["axis"] not in ("x", "y", "z"):
         raise ContractError(f"{k}: axis is x, y or z")
     out = {**made, **{f: a[f] for f in ("id", "feature", "text", "outer") if a.get(f)}}
@@ -350,6 +365,17 @@ def parse_all(text: str) -> tuple[list, list, list]:
     for m in re.finditer(r"(?<![A-Za-z\d.,])" + _N + r"\s*(?:mm)?\s*x\s*" + _N + r"(?:\s*(?:mm)?\s*x\s*" + _N + r")?\s*(?:mm)?", t, re.I):
         if free(m) and not re.match(r"\s*\d", t[m.end():m.end() + 2]) and _owner(t, m.start(), m.end()) == "component":
             aside(m, "size of a part the design holds or uses")
+    # four M5 counterbored holes on a 100 x 60 mm pattern | 4 x Ø5.5 holes on a 100 x 60 mm rectangle | 4 holes
+    # spaced 100 x 60 mm: holes on a rectangle, never a row 100 mm apart and never the design's size
+    rect = re.compile(_CNT + r"\s*(?:x\s*)?(?:" + _DIA + r"\s*" + _N + r"\s*(?:mm)?\s*)?(?:M\d+(?:\.\d+)?\s*)?"
+                      r"(?:[a-z][a-z-]*\s+){0,4}?holes?\s*,?\s*(?:(?:" + _DIA + r"\s*" + _N + r"\s*(?:mm)?\s*),?\s*)?"
+                      r"(?:on|at|in|spaced(?:\s+at)?|arranged\s+on)\s*(?:an?\s+|the\s+)?" + _N + r"\s*(?:mm)?\s*x\s*"
+                      + _N + r"\s*mm\b\s*(?:(?:rectangular|square|hole|bolt|mounting|screw)\s+)*"
+                      r"(?:pattern|rectangle|grid|centres|centers|spacing|square|apart)?", re.I)
+    for m in rect.finditer(t):
+        if free(m) and _n(m.group(1)) >= 4:
+            hd = m.group(2) or m.group(3)
+            take(m, hole_rect(_n(m.group(1)), _f(m.group(4)), _f(m.group(5)), _f(hd) if hd else None))
     # 3 holes Ø4 in a row 20 mm apart
     for m in re.finditer(_CNT + r"\s*(?:x\s*)?(?:holes?\s*)?" + _DIA + r"\s*" + _N + r"\s*(?:mm)?\s*(?:holes?)?\s*"
                          r"(?:in a (?:row|line)|spaced|pitch(?:ed)?)\s*(?:,?\s*(?:at|of)?\s*)?" + _N + r"\s*mm(?:\s*apart)?",
@@ -465,6 +491,7 @@ def _pitch(major: float, a, b):
 
 CHIP_NAMES = {"bbox": "size", "extent": "length", "volume": "volume", "part_count": "parts", "face_count": "faces",
               "hole_count": "holes", "cylinder": "diameter", "bolt_circle": "bolt circle", "pattern": "pattern",
+              "hole_rect": "hole rectangle",
               "min_wall": "wall", "thread": "thread"}
 
 
@@ -564,6 +591,8 @@ def _subject(a: dict) -> tuple:
         return k, a.get("of", "any")
     if k == "pattern":
         return k, round(a["hole_d"], 3)
+    if k == "hole_rect":
+        return k, round(a.get("hole_d") or 0, 3)
     if k == "extent":
         return k, round(a["mm"], 3), a.get("axis", "")
     return (k,)
@@ -571,7 +600,7 @@ def _subject(a: dict) -> tuple:
 
 def _value(a: dict):
     return {k: a[k] for k in ("size", "mm", "mm3", "count", "d", "hole_d", "circle_d", "pitch", "t", "major", "op", "of",
-                              "any_order", "length") if k in a}
+                              "any_order", "length", "a", "b") if k in a}
 
 
 def _same_subject(a: dict, b: dict) -> bool:
@@ -660,6 +689,17 @@ def audit(assertions: list) -> dict:
             if d > big:
                 impossible.append({"between": [ref(a), ref(boxes[0])], "why": f"Ø{d:g} is larger than the largest size, "
                                    f"{big:g} mm"})
+        if a["kind"] == "hole_rect":
+            hd = a.get("hole_d") or 0.0
+            if hd >= min(a["a"], a["b"]):
+                impossible.append({"between": [ref(a)], "why": f"Ø{hd:g} holes on a {a['a']:g} x {a['b']:g} mm rectangle "
+                                   "overlap"})
+            for bx in boxes:
+                s2 = sorted(bx["size"])
+                lo2, hi2 = sorted((a["a"] + hd, a["b"] + hd))
+                if not any(lo2 <= p + 1e-9 and hi2 <= q + 1e-9 for p, q in ((s2[0], s2[1]), (s2[0], s2[2]), (s2[1], s2[2]))):
+                    impossible.append({"between": [ref(a), ref(bx)], "why": f"holes on a {a['a']:g} x {a['b']:g} mm "
+                                       f"rectangle do not fit on a {' x '.join(f'{v:g}' for v in bx['size'])} mm part"})
         if a["kind"] == "pattern" and a["hole_d"] >= a["pitch"]:
             impossible.append({"between": [ref(a)], "why": f"Ø{a['hole_d']:g} holes {a['pitch']:g} mm apart overlap"})
         if a["kind"] == "min_wall" and boxes and 2 * a["t"] > sorted(boxes[0]["size"])[0]:
@@ -690,6 +730,7 @@ _WORDS_FOR = {
     "hole_count": ("hole", "bore", "drill", "mount", "screw", "bolt", "fixing", "vent", "slot"),
     "bolt_circle": ("bolt", "hole", "mount", "flange", "screw", "fixing", "pcd"),
     "pattern": ("hole", "pattern", "mount", "row", "vent", "screw"),
+    "hole_rect": ("hole", "pattern", "mount", "screw", "bolt", "fixing", "counterbore"),
     "thread": ("thread", "bolt", "nut", "screw", "tap"),
     "min_wall": ("shell", "wall", "hollow", "cavity", "pocket", "body"),
     "cylinder": ("boss", "bore", "shaft", "hub", "post", "pin", "flange", "disc", "spigot", "body", "base"),

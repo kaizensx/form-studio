@@ -309,7 +309,9 @@ sys.stdout.flush()
 
 
 def parse_freecad_output(text: str) -> dict:
-    """The tagged result line from FreeCADCmd's output (which also carries banners and log lines)."""
+    """The tagged result line from FreeCADCmd's output (which also carries banners and log lines). With none,
+    FreeCAD never ran the script (it could not start, here: "Unknown runtime error occurred while initializing
+    FreeCAD" in a sandboxed run, h2h 11_cnc): {"ok": False, "ran": False}, which says nothing about the STEP file."""
     for line in reversed((text or "").splitlines()):
         i = line.find(RESULT_TAG)
         if i >= 0:
@@ -322,12 +324,25 @@ def parse_freecad_output(text: str) -> dict:
 
 
 def freecad_recheck(exe: str, step_path: Path, timeout: float = 120) -> dict:
+    """Re-read a STEP file in FreeCADCmd. FreeCAD runs with a home of its own inside a fresh temporary folder (HOME,
+    and on macOS CFFIXED_USER_HOME, which is where it looks for ~/Library/Application Support/FreeCAD and its
+    preferences whatever HOME says; APPDATA and LOCALAPPDATA on Windows; FREECAD_USER_HOME, _DATA and _TEMP), so a
+    user folder it may not read or write cannot stop it from starting ("Unknown runtime error occurred while
+    initializing FreeCAD" under a sandbox that kept it out of ~/Library, h2h 11_cnc), and the person's own FreeCAD
+    settings and add-ons play no part in the check."""
+    import os
     with tempfile.TemporaryDirectory(prefix="form-fc-") as d:
         script = Path(d) / "form_recheck.py"
         script.write_text(freecad_check_script(str(step_path)), encoding="utf-8")
+        env = dict(os.environ)
+        for k, sub in (("HOME", "home"), ("CFFIXED_USER_HOME", "home"), ("APPDATA", "appdata"),
+                       ("LOCALAPPDATA", "appdata"), ("FREECAD_USER_HOME", "home"), ("FREECAD_USER_DATA", "data"),
+                       ("FREECAD_USER_TEMP", "tmp")):
+            (Path(d) / sub).mkdir(exist_ok=True)
+            env[k] = str(Path(d) / sub)
         try:
             r = subprocess.run([exe, str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
-                               stdin=subprocess.DEVNULL, cwd=d)
+                               stdin=subprocess.DEVNULL, cwd=d, env=env)
         except subprocess.TimeoutExpired:
             return {"ok": False, "ran": False, "error": f"FreeCAD did not finish within {timeout:g} s."}
         except OSError as e:
@@ -346,13 +361,16 @@ def recheck_item(result: dict, brep_volume: float, brep_bbox: list) -> dict:
     base = "Integration validation: FreeCAD and build123d both use the OpenCascade kernel family, so this " \
            "confirms the STEP file reads back the same in another program; it is not an independent proof of the geometry."
     if not result.get("ok") and result.get("ran") is False:
-        # FreeCAD itself did not run (it did not start, finish or report): says nothing about the file
-        return {"id": "freecad", "label": "Re-imported in FreeCAD", "status": "N/A", "value": "FreeCAD did not run here",
-                "detail": f"{result.get('error', 'unknown error')}. The STEP file was not read by FreeCAD, so this says "
-                          f"nothing about it. {base}", "evidence": "none"}
+        # FreeCAD itself did not run (it could not start here, or ran out of time): nothing was learnt about the
+        # STEP file, so the row is not applicable, not a warning on the design
+        return {"id": "freecad", "label": "Re-imported in FreeCAD", "status": "N/A", "value": "FreeCAD did not run",
+                "detail": f"FreeCAD could not run the check here, so the STEP file was not re-read: "
+                          f"{result.get('error', 'unknown error')}. Form Studio's own checks of the STEP stand. {base}",
+                "evidence": "none"}
     if not result.get("ok"):
         return {"id": "freecad", "label": "Re-imported in FreeCAD", "status": "WARN", "value": "could not re-import",
-                "detail": f"{result.get('error', 'unknown error')}. {base}", "evidence": "computed"}
+                "detail": f"FreeCAD ran but could not read the STEP file: {result.get('error', 'unknown error')}. {base}",
+                "evidence": "computed"}
     dv = abs(result["volume_mm3"] - brep_volume) / max(brep_volume, 1e-9)
     db = max(abs(a - b) for lo_hi in zip(result["bbox"], brep_bbox) for a, b in zip(*lo_hi))
     ok = result["valid"] and dv <= 0.001 and db <= 0.01

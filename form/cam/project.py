@@ -106,6 +106,18 @@ def _wave_e_setups(st, p, options: dict) -> tuple[list | None, str]:
         return None, f"the access analysis could not run ({type(e).__name__}); planned from +Z only"
 
 
+def _top_setups(tri, holes) -> tuple[list | None, str]:
+    """+Z when it reaches every feature, +Z and −Z when the underside has some of its own; None when neither does
+    (then the access analysis chooses). A plate's outer walls are cut by the side of the tool from above: a side
+    setup first (the analysis's +X for a plate with a chamfered top, h2h 11_cnc) is never the start."""
+    from . import access
+    if not access.analyse(tri, [[0, 0, 1]], holes)["regions"]:
+        return [[0, 0, 1]], "setups: +Z reaches every feature"
+    if not access.analyse(tri, [[0, 0, 1], [0, 0, -1]], holes)["regions"]:
+        return [[0, 0, 1], [0, 0, -1]], "setups: +Z, and −Z for the features on the underside"
+    return None, ""
+
+
 def plan(st, p: dict, options: dict | None = None, rev: int | None = None, force: bool = False) -> dict:
     """Plan the machining of a revision (head by default) and remember it as the project's current CAM plan."""
     cam = _cam()
@@ -119,7 +131,9 @@ def plan(st, p: dict, options: dict | None = None, rev: int | None = None, force
         eff = dict(o)
         note = None
         if o.get("setups") == "auto":
-            ups, note = _wave_e_setups(st, p, o)
+            ups, note = _top_setups(tri, holes)
+            if ups is None:
+                ups, note = _wave_e_setups(st, p, o)
             eff["setups"] = ups or [[0, 0, 1]]
         got = cam.make_plan(tri, holes, eff, name=p.get("name") or p["id"])
         if o.get("setups") == "auto":

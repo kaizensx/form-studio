@@ -34,7 +34,7 @@ import numpy as np
 
 from .motion import FEED, RAPID
 
-VERSION = 2
+VERSION = 3              # 3: leftover down to the floor a later setup faces to
 LEFTOVER_MIN_CELLS = 3     # a leftover patch smaller than this many cells is the grid's resolution, not a fail
 EPS = 1e-6
 
@@ -291,13 +291,15 @@ def _regions(mask, values, lo, cell, Z, limit: int = 20) -> list:
 
 def simulate(segs: dict, tools: dict, stock: Stock, target: np.ndarray, samples=None, tol: float = 0.05,
              leftover_tol: float | None = None, intended: list | None = None, ops: list | None = None,
-             through: float = 1.0) -> dict:
+             through: float = 1.0, floor: float | None = None) -> dict:
     """Run the motion on the stock and measure the result against the part.
 
     segs: motion.flatten(...). tools: {T number: Tool}. stock: the blank (changed in place). target: the part's
     heights on the stock's grid (−inf outside the part). samples: (points, normals, areas) on the part's surface
     for the gouge measurement. intended: declared edge breaks [{"line": (n, 2) XY, "z": top, "w": width,
-    "depth": allowed}]. Returns the measurements; every one of them is simulated."""
+    "depth": allowed}]. floor: the height below which a later setup removes what is left (the skin under a part
+    that is turned over and faced): leftover is measured down to it, not to the blank's underside. Returns the
+    measurements; every one of them is simulated."""
     leftover_tol = tol if leftover_tol is None else leftover_tol
     start_vol = float(np.maximum(stock.Z - stock.bottom, 0).sum()) * stock.c ** 2
     nseg = len(segs["a"])
@@ -327,9 +329,10 @@ def simulate(segs: dict, tools: dict, stock: Stock, target: np.ndarray, samples=
     Z = stock.Z
     inside = np.isfinite(target)
     domain = fill_outline(inside)
+    base = stock.bottom if floor is None else max(stock.bottom, float(floor))
     T = np.where(inside, target, stock.bottom)
-    # leftover: stock above the part, inside the part's outline
-    left = np.where(domain, np.maximum(Z - np.maximum(T, stock.bottom), 0.0), 0.0)
+    # leftover: stock above the part, inside the part's outline (above the floor a later setup faces to)
+    left = np.where(domain, np.maximum(Z - np.maximum(T, base), 0.0), 0.0)
     lmask = left > leftover_tol
     # cut below the part's surface, seen along the tool axis (the exact measure is the samples' penetration)
     over = np.where(inside, np.maximum(T - Z, 0.0), 0.0)
@@ -345,7 +348,9 @@ def simulate(segs: dict, tools: dict, stock: Stock, target: np.ndarray, samples=
                         "area_mm2": round(float(lmask.sum()) * stock.c ** 2, 3),
                         "regions": _regions(lmask, left, stock.lo, stock.c, Z),
                         "method": f"stock height minus part height at every cell centre ({stock.c:g} mm cells) inside "
-                                  "the part's outline; material narrower than a cell beside a wall is not seen"},
+                                  "the part's outline; material narrower than a cell beside a wall is not seen"
+                                  + ("; under the part, the skin a later setup faces off is not counted" if floor is not None
+                                     and floor > stock.bottom + 1e-9 else "")},
            "overcut_map": {"max_mm": round(float(over.max()) if over.size else 0.0, 4),
                            "volume_mm3": round(float(over.sum()) * stock.c ** 2, 3),
                            "regions": _regions(omask, over, stock.lo, stock.c, Z, 10),

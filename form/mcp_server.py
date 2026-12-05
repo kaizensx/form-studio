@@ -1079,7 +1079,9 @@ def build() -> MCPServer:
         wall", "80 x 60 x 20 mm", "M6 thread", "two-part", "Ø30 bore"); add what words cannot say as assertions:
         [{"kind": "bolt_circle", "count": 4, "hole_d": 5.2, "circle_d": 60}] with kind bbox (size [x, y, z]),
         volume (mm3, op), part_count (count), face_count (count, of), hole_count (count, d), cylinder (d, of
-        any|boss|bore), bolt_circle, pattern (count, pitch, hole_d), min_wall (t), thread (major, pitch); each may
+        any|boss|bore), bolt_circle, pattern (count, pitch, hole_d: in a row), hole_rect (count, a, b, hole_d
+        optional: on an a x b rectangle, "four M5 holes on a 100 x 60 mm pattern"), min_wall (t), thread (major,
+        pitch); each may
         carry feature (the feature that must meet it) and, but for the counts, tol (mm; 0.1 when not given, said to be
         assumed); extent, hole_count and cylinder take axis. A key the kind does not read is refused by name.
         Returns contract.assertions and contract.audit: what is missing, conflicting or impossible in the numbers
@@ -2167,7 +2169,7 @@ def build() -> MCPServer:
         left = max(1.0, wait_s - (time.time() - t0))
         await _run(contract.prove_soon, st, await _run(st.load, project), left)
         d = await _run(digest, st, project)
-        checks = [c for c in d.get("checks") or [] if not str(c).startswith("PASS")]
+        checks = [c for c in d.get("checks") or [] if not str(c).startswith(("PASS", "N/A"))]
         proof = d.get("proof") or {}
         # a complete product (form/selfcheck.py): parts that touch with no joint, a fit with no clearance, a knob
         # with no grip. Open until fixed or said
@@ -2613,13 +2615,20 @@ def build() -> MCPServer:
         """Plan the CNC machining of a design on a 3-axis mill or router. Operations come from the part's shape:
         facing, drilling (pecking when deep) and helical boring, adaptive clearing at constant engagement, 2.5D
         finishing of floors and walls, 3D finishing (parallel and waterline, by drop-cutter), chamfering, and the
-        outline cut through with tabs. tools: short names ("6mm-flat", "3mm-ball", "6mm-bull-r1", "5mm-drill",
+        outline. How the part is held (workholding): "auto" turns it over on a machining centre, a second setup
+        facing its underside to thickness from a blank with a skin under the part (the outline is cut into the skin,
+        no tabs, nothing below the blank); "one" (or "tabs", and a router or a part with no straight side to hold) is
+        a single setup with the outline cut through on tabs. Every setup says what holds it, where, and how deep the
+        cuts go below the blank (workholding.text). tools: short names ("6mm-flat", "3mm-ball", "6mm-bull-r1", "5mm-drill",
         "6mm-chamfer-90") or {kind: flat|ball|bull|drill|chamfer, d, flutes, flute_l, length, holder_d, holder_l,
-        corner_r, angle}; a tool whose flute length or stick-out was not given is "assumed". material: a row of the
-        speeds table (aluminum, brass, steel, stainless, acrylic, polycarbonate, ...); speed and feed are
-        chip load x flutes x RPM from a cited table, each number marked sourced/computed, specified or assumed.
-        options: {machine: {kind: vmc|router, rapid, accel, junction_deviation, max_feed, max_rpm, travel: [x, y,
-        z]}, stock: {margin_xy, margin_top} or {size: [x, y, z]}, setups: "auto" (from the manufacturability check's
+        corner_r, angle, material: carbide|hss}; a tool whose flute length or stick-out was not given is "assumed".
+        material: a row of the speeds table (aluminum, brass, steel, stainless, acrylic, polycarbonate, ...); end
+        mills are chip load x flutes x RPM, drills feed per revolution x RPM, chamfer mills at their effective
+        diameter, each from a cited table and each number marked sourced/computed, specified or assumed.
+        options: {machine: {name: haas-vf2 (published limits), kind: vmc|router, rapid, accel, junction_deviation,
+        max_feed, max_rpm, tool_change_s, travel: [x, y, z]} (none given: a VF-2's limits, assumed and said in
+        machine_assumed), workholding: auto|flip|one|tabs, stock: {margin_xy, margin_top, margin_bottom} or {size:
+        [x, y, z]}, setups: "auto" (from the manufacturability check's
         access analysis) or ["+Z", "-Z", ...], origin: corner|center, zero: top|bottom, ops: [{op: face|adaptive|
         finish|contour|drill|bore|chamfer|raster|waterline, tool, stepover, stepdown, feeds: {rpm, feed, plunge},
         ...}], feeds: {tool_id or operation: {rpm, feed, plunge}} (the person's own numbers: specified), tolerance,

@@ -4,9 +4,13 @@
 # per tooth for each cutter diameter the source lists (chipload_in, keyed by the diameter in inches). Nothing here is
 # interpolated by hand: form/cam/feeds.py interpolates between the listed diameters and says so.
 #
-# What no source here covers is not in this file: drills, chamfer mills, wood and sheet goods, plunge feeds, depths
-# of cut and stepovers. For those the plan uses the person's numbers, or a stated rule of thumb marked "assumed",
-# and a program with an assumed speed or feed cannot be released.
+# Drills are rows of their own (`drills`: surface speed and feed per revolution by drill diameter), and so are chamfer
+# mills in the materials their source covers (`chamfers`: surface speed and chip load by effective diameter); a chamfer
+# mill in another material is taken as an end mill of its effective diameter (`effective` below).
+#
+# What no source here covers is not in this file: wood and sheet goods, plunge feeds of end mills, depths of cut and
+# stepovers. For those the plan uses the person's numbers, or a stated rule of thumb marked "assumed", and a program
+# with an assumed speed or feed cannot be released.
 
 [sources.harvey_gmg]
 title = "General Machining Guidelines"
@@ -16,6 +20,33 @@ published = "undated"
 read = "2026-11-28"
 formula = "RPM = (3.82 x SFM) / D; IPM = RPM x IPT x T"
 note = "Tables “Carbide End Mills, Non-Ferrous” and “Carbide End Mills, Iron, Steel, Stainless”: SFM range and chip load (IPT) by cutter diameter."
+
+[sources.truedge_drills]
+title = "Solid Carbide Drills Feeds and Speeds"
+publisher = "Tru-Edge Grinding"
+url = "https://www.tru-edge.com/wp-content/uploads/2019/11/Feeds-and-Speeds-Drills.pdf"
+published = "2019-11"
+read = "2026-12-05"
+formula = "RPM = (3.82 x SFM) / D; IPM = RPM x IPR"
+note = "One surface speed (SFM) per material and the feed per revolution (IPR) for drills of 1/16, 1/8, 1/4, 1/2 and 3/4 in and over. “HSS Drills Reduce SFM 50%”."
+
+[sources.harvey_chamfer]
+title = "Speeds & Feeds, Chamfer Cutters - Pointed - Long Reach, 4x Reach Multiple, 2 Flutes"
+publisher = "Harvey Tool"
+url = "https://harveyperformance.widen.net/content/hz2w0szlhh/pdf/SF_853900.pdf"
+published = "undated"
+read = "2026-12-05"
+formula = "Effective Cutter Diameter = (Major Diameter + Minor Diameter)/2, for chip load selection and RPM"
+note = "SFM per material and chip load (IPT) by effective cutter diameter, 0.015 to 0.500 in; the Full Chamfer (>= 25° per side) line, which a 90° cutter is."
+
+[sources.harvey_effective]
+title = "Speeds and Feeds 101"
+publisher = "Harvey Performance Company, In The Loupe"
+url = "https://www.harveyperformance.com/in-the-loupe/speeds-and-feeds-101/"
+published = "2017-10-02, updated 2025-02-14"
+read = "2026-12-05"
+formula = "effective cutter diameter = the average diameter along the chamfer, used for all speeds and feeds calculations"
+note = "A chamfer mill in a material with no chamfer row is run as an end mill of its effective diameter from the end mill table."
 
 [[materials]]
 id = "aluminum_wrought"
@@ -133,3 +164,108 @@ sfm = [90, 250]
 chipload_in = { "0.125" = 0.0005, "0.1875" = 0.0005, "0.25" = 0.001, "0.375" = 0.001, "0.5" = 0.002, "0.625" = 0.002, "0.75" = 0.004, "1.0" = 0.006 }
 source = "harvey_gmg"
 quote = "Precipitation | 17/4, 17/7, AF-71, Custom 450/636, 15/7 Mo, 21-6-9 | 90-250 | .0005 | .0005 | .001 | .001 | .002 | .002 | .004 | .006"
+
+# ---- drills (solid carbide; an HSS drill at half the SFM, as the source says) -------------------------------------
+# ipr_in: feed per revolution in inches, keyed by the drill diameter in inches (0.75 is the source's “3/4"+” column:
+# it holds for every larger drill).
+
+[[drills]]
+material = "aluminum_wrought"
+sfm = 350
+ipr_in = { "0.0625" = 0.002, "0.125" = 0.004, "0.25" = 0.006, "0.5" = 0.008, "0.75" = 0.012 }
+source = "truedge_drills"
+quote = "Aluminum Alloys (Si <12%) | -150 | 350 | ZrN | TiXCo3 | 0.002 | 0.004 | 0.006 | 0.008 | 0.012"
+
+[[drills]]
+material = "aluminum_cast"
+sfm = 350
+ipr_in = { "0.0625" = 0.002, "0.125" = 0.004, "0.25" = 0.006, "0.5" = 0.008, "0.75" = 0.012 }
+source = "truedge_drills"
+quote = "Aluminum Alloys (Si <12%) | -150 | 350 | ZrN | TiXCo3 | 0.002 | 0.004 | 0.006 | 0.008 | 0.012"
+
+[[drills]]
+material = "brass"
+sfm = 250
+ipr_in = { "0.0625" = 0.001, "0.125" = 0.002, "0.25" = 0.004, "0.5" = 0.006, "0.75" = 0.01 }
+source = "truedge_drills"
+quote = "Brass and Bronze | -200 | 250 | Tru-PLEX-CT | TiCN-MP | 0.001 | 0.002 | 0.004 | 0.006 | 0.01"
+
+[[drills]]
+material = "copper_alloy"
+sfm = 325
+ipr_in = { "0.0625" = 0.001, "0.125" = 0.003, "0.25" = 0.005, "0.5" = 0.007, "0.75" = 0.01 }
+source = "truedge_drills"
+quote = "Copper | -200 | 325 | ZrN | Tru-PLEX-CT, TiCN-MP | 0.001 | 0.003 | 0.005 | 0.007 | 0.01"
+
+[[drills]]
+material = "cast_iron_gray"
+sfm = 250
+ipr_in = { "0.0625" = 0.001, "0.125" = 0.002, "0.25" = 0.003, "0.5" = 0.005, "0.75" = 0.007 }
+source = "truedge_drills"
+quote = "Cast Iron - Gray | 200 | 250 | TiXCo3 | nACRo, nACo, AlTiN | 0.001 | 0.002 | 0.003 | 0.005 | 0.007"
+
+[[drills]]
+material = "steel_low_alloy"
+sfm = 175
+ipr_in = { "0.0625" = 0.0005, "0.125" = 0.001, "0.25" = 0.002, "0.5" = 0.004, "0.75" = 0.006 }
+source = "truedge_drills"
+quote = "Medium Carbon Steel - 1040, 1140, 4340, 8640 | 250 | 175 | TiXCo3 | AlTiN, nACo | 0.0005 | 0.001 | 0.002 | 0.004 | 0.006 (the slower of the low and medium carbon rows: the row's aliases include 1045)"
+
+[[drills]]
+material = "steel_high_strength"
+sfm = 175
+ipr_in = { "0.0625" = 0.0005, "0.125" = 0.001, "0.25" = 0.002, "0.5" = 0.004, "0.75" = 0.006 }
+source = "truedge_drills"
+quote = "Medium Carbon Steel - 1040, 1140, 4340, 8640 | 250 | 175 | TiXCo3 | AlTiN, nACo | 0.0005 | 0.001 | 0.002 | 0.004 | 0.006"
+
+[[drills]]
+material = "tool_steel"
+sfm = 200
+ipr_in = { "0.0625" = 0.001, "0.125" = 0.003, "0.25" = 0.004, "0.5" = 0.006, "0.75" = 0.008 }
+source = "truedge_drills"
+quote = "Tool Steel - P20, A2, D2, H12 | 250 | 200 | TiXCo3 | AlTiN, nACo | 0.001 | 0.003 | 0.004 | 0.006 | 0.008"
+
+[[drills]]
+material = "stainless_austenitic"
+sfm = 100
+ipr_in = { "0.0625" = 0.0005, "0.125" = 0.001, "0.25" = 0.002, "0.5" = 0.005, "0.75" = 0.006 }
+source = "truedge_drills"
+quote = "Moderate Stainless Steel - 304, 316 | 300 | 100 | TiXCo3 | AlTiN | 0.0005 | 0.001 | 0.002 | 0.005 | 0.006"
+
+[[drills]]
+material = "stainless_free_machining"
+sfm = 75
+ipr_in = { "0.0625" = 0.0005, "0.125" = 0.0008, "0.25" = 0.0015, "0.5" = 0.003, "0.75" = 0.005 }
+source = "truedge_drills"
+quote = "Hard Stainless Steel - 17-4PH, 316L, AM350 | 450 | 75 | TiXCo3 | AlTiN, All4 | 0.0005 | 0.0008 | 0.0015 | 0.003 | 0.005 (316L, one of the row's aliases, is in this row)"
+
+[[drills]]
+material = "stainless_ph"
+sfm = 75
+ipr_in = { "0.0625" = 0.0005, "0.125" = 0.0008, "0.25" = 0.0015, "0.5" = 0.003, "0.75" = 0.005 }
+source = "truedge_drills"
+quote = "Hard Stainless Steel - 17-4PH, 316L, AM350 | 450 | 75 | TiXCo3 | AlTiN, All4 | 0.0005 | 0.0008 | 0.0015 | 0.003 | 0.005"
+
+# ---- chamfer mills (solid carbide, 90° and wider: the Full Chamfer >= 25° per side line) ----------------------------
+# chipload_in keyed by the effective cutter diameter in inches.
+
+[[chamfers]]
+material = "aluminum_wrought"
+sfm = 1000
+chipload_in = { "0.015" = 0.00017, "0.031" = 0.00036, "0.047" = 0.00055, "0.062" = 0.00072, "0.078" = 0.00091, "0.093" = 0.00108, "0.125" = 0.00145, "0.187" = 0.00217, "0.25" = 0.00291, "0.312" = 0.00363, "0.375" = 0.00436, "0.5" = 0.00581 }
+source = "harvey_chamfer"
+quote = "Wrought (1xxx, 2xxx, 3xxx, 5xxx, 6xxx, 7xxx, 8xxx) | 1000; Full Chamfer (>= 25°) | .00017 | .00036 | .00055 | .00072 | .00091 | .00108 | .00145 | .00217 | .00291 | .00363 | .00436 | .00581"
+
+[[chamfers]]
+material = "aluminum_cast"
+sfm = 650
+chipload_in = { "0.015" = 0.00017, "0.031" = 0.00036, "0.047" = 0.00055, "0.062" = 0.00072, "0.078" = 0.00091, "0.093" = 0.00108, "0.125" = 0.00145, "0.187" = 0.00217, "0.25" = 0.00291, "0.312" = 0.00363, "0.375" = 0.00436, "0.5" = 0.00581 }
+source = "harvey_chamfer"
+quote = "Casting - 8%-12% Si (3xx, A3xx, C3xx, 4xx, A4xx, B4xx) | 650 (the slowest casting row up to 12 % Si); Full Chamfer (>= 25°) | .00017 | .00036 | .00055 | .00072 | .00091 | .00108 | .00145 | .00217 | .00291 | .00363 | .00436 | .00581"
+
+[[chamfers]]
+material = "brass"
+sfm = 500
+chipload_in = { "0.015" = 0.00014, "0.031" = 0.00029, "0.047" = 0.00044, "0.062" = 0.00058, "0.078" = 0.00073, "0.093" = 0.00086, "0.125" = 0.00116, "0.187" = 0.00174, "0.25" = 0.00233, "0.312" = 0.00290, "0.375" = 0.00349, "0.5" = 0.00465 }
+source = "harvey_chamfer"
+quote = "Brass (Copper Zinc alloys, C2xxxx, C3xxxx, C4xxxx, C66400-C69800) | 500; Full Chamfer (>= 25°) | .00014 | .00029 | .00044 | .00058 | .00073 | .00086 | .00116 | .00174 | .00233 | .00290 | .00349 | .00465"

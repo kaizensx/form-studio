@@ -12,7 +12,7 @@ and a motion check's pose names the joint position where it was found.
 """
 from __future__ import annotations
 
-CHECKS_VERSION = 10         # 5: every vertex, every thin region (form/thickness.py); 6: structural walls fail; 7: textured STL volume N/A; 8: "closed" is the surface only, size goes to the conversion check; 9: a row that does not pass reads as the problem (worded); 10: a row with a threshold carries it as "limit"
+CHECKS_VERSION = 11         # 11: a FreeCAD that could not start is N/A, not a warning on the STEP; 5: every vertex, every thin region (form/thickness.py); 6: structural walls fail; 7: textured STL volume N/A; 8: "closed" is the surface only, size goes to the conversion check; 9: a row that does not pass reads as the problem (worded); 10: a row with a threshold carries it as "limit"
 STRUCTURAL_LINES = 3    # a structural feature's wall under this many nozzle widths fails the Thinnest-wall check
 NA = "N/A"           # a check that cannot run for this kind of design; never counted as a pass
 

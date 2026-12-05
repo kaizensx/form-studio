@@ -35,11 +35,20 @@ CNC (3-axis unless the person has more)
       when the check passes on the new head; a fix that worsens another rule is a trade and is not applied unless
       accept_trades.
     cam_plan(project, tools=["6mm-flat", "4.5mm-drill"], material="aluminum")
-      operations from the shape, speeds and feeds from a cited table; "assumed" lists what has no source (drill
-      feeds, plunge rates, a tool's stick-out, the machine's limits). Each assumed item blocks a release.
-      machine={kind: "router"|"vmc", travel: [x, y, z]} sets the class of feeds and depths and the envelope; the
-      clearing stepdown is held to the material (half the diameter in steel). "unreached" lists every feature no
-      setup reaches (an underside pocket, a side hole) with proposed_setups: add them (setups=["+Z", "-Z", "+X"]).
+      operations from the shape, speeds and feeds from cited tables: end mills by chip load, drills by feed per
+      revolution (peck when deeper than 3 x D), chamfer mills at their effective diameter; "assumed" lists what has
+      no source (plunge rates, a tool's stick-out, a material with no row, the machine's limits). Each assumed item
+      blocks a release. machine={name: "haas-vf2"} takes a machine's published limits; {kind: "router"|"vmc",
+      rapid, max_rpm, travel: [x, y, z], ...} sets them by hand; with neither, a VF-2's limits are assumed and
+      machine_assumed says so. The clearing stepdown is held to the material (half the diameter in steel).
+      "unreached" lists every feature no setup reaches (an underside pocket, a side hole) with proposed_setups: add
+      them (setups=["+Z", "-Z", "+X"]).
+      workholding: "auto" (default) on a machining centre machines the top, then turns the part over and faces its
+      underside (setup 2), held by its own sides; the blank gets the skin that needs under the part (stock
+      margin_bottom, or the extra of stock size) and the outline is cut round the part into that skin, no tabs. "one"
+      (or "tabs") is a single setup with the outline cut through on tabs, on a plate or spoilboard; a router and a
+      part with no straight side to hold get that. Each setup's workholding.text says what holds it, where and how
+      deep the cuts go below the blank.
     cam_post(project, machine="grbl" | "linuxcnc" | "fanuc" | "haas" | "marlin")
       writes the G-code, reads it back as that controller would and runs it on a stock model: gouge, leftover,
       rapids through stock, holder collisions, cycle time. Always "simulated, not proven on a machine". The verdict

@@ -40,6 +40,30 @@ RAPID, FEED = 0, 1
 MACHINE_DEFAULTS = {"rapid": 3000.0, "accel": 500.0, "junction_deviation": 0.01, "max_feed": 3000.0,
                     "max_rpm": 24000.0, "exact_stop": False, "tool_change_s": 10.0}
 
+# Machines whose limits are published. A plan names one (machine={name: "haas-vf2"}) and takes its numbers as
+# `sourced`; a machining centre nobody named is planned on the first one here and every number says it is assumed
+# (a 3 m/min hobby-router rapid made a machining centre's cycle time half again too long, h2h 11_cnc). Acceleration
+# and junction deviation are not published: they stay the defaults above, assumed.
+PROFILES = {
+    "haas-vf2": {"label": "Haas VF-2 (40-taper VMC)", "kind": "vmc", "aliases": ("vf2", "vf-2", "haas vf-2", "haas_vf2"),
+                 "rapid": 25400.0, "max_feed": 16510.0, "max_rpm": 8100.0, "tool_change_s": 4.2,
+                 "travel": [762.0, 406.0, 508.0],
+                 "source": "Haas Automation, “VF-2 | 40-Taper Mill”, specifications (https://www.haascnc.com/machines/"
+                           "vertical-mills/vf-series/models/small/vf-2.html; read 2026-12-05): rapids X/Y/Z 1000 ipm "
+                           "(25.4 m/min), max cutting 650 ipm (16.5 m/min), spindle 8100 rpm, tool-to-tool (avg) 4.20 s, "
+                           "travels 762 x 406 x 508 mm"},
+}
+DEFAULT_PROFILE = {"vmc": "haas-vf2"}            # router: MACHINE_DEFAULTS (a hobby gantry router's Grbl defaults)
+PROFILE_KEYS = ("rapid", "max_feed", "max_rpm", "tool_change_s")
+
+
+def profile(name) -> tuple[str, dict] | tuple[None, None]:
+    k = str(name or "").strip().lower().replace("_", "-")
+    for pid, p in PROFILES.items():
+        if k == pid or k in p["aliases"]:
+            return pid, p
+    return None, None
+
 
 MACHINE_KEYS = tuple(MACHINE_DEFAULTS) + ("name", "travel", "kind")
 MACHINE_KINDS = ("vmc", "router")
@@ -47,8 +71,10 @@ MACHINE_KINDS = ("vmc", "router")
 
 def machine_spec(given) -> dict:
     """The machine as given, read strictly: unknown keys are refused, kind is vmc (a rigid machining centre or
-    mill) or router (a gantry router: lighter feeds and depths), travel is [x, y, z] in mm."""
+    mill) or router (a gantry router: lighter feeds and depths), travel is [x, y, z] in mm. A string is a name."""
     from ..strict import strict_choice, strict_keys, strict_positive
+    if isinstance(given, str):
+        given = {"name": given}
     g = strict_keys(given, MACHINE_KEYS, "cam options machine")
     if g.get("kind") not in (None, ""):
         g["kind"] = strict_choice(str(g["kind"]).strip().lower(), MACHINE_KINDS, "cam options machine.kind")
@@ -65,16 +91,37 @@ def machine_spec(given) -> dict:
 
 
 def machine(given: dict | None = None) -> dict:
-    """The machine's limits: what was given, and the defaults for the rest (each named as assumed). kind (vmc or
-    router) chooses the class of speeds, feeds and depths (form/cam/feeds.py); not given, it is a vmc, assumed."""
+    """The machine's limits: what was given, a named machine's published numbers (PROFILES) for what was not, and
+    the defaults for the rest (each named as assumed). kind (vmc or router) chooses the class of speeds, feeds and
+    depths (form/cam/feeds.py); not given, it is a vmc, assumed. An unnamed vmc takes DEFAULT_PROFILE's numbers,
+    assumed, and says so in `profile`."""
     g = {k: v for k, v in machine_spec(given).items() if v not in (None, "")}
-    m = {**MACHINE_DEFAULTS, **{k: (bool(v) if k == "exact_stop" else float(v)) for k, v in g.items() if k in MACHINE_DEFAULTS}}
-    m["assumed"] = sorted(k for k in MACHINE_DEFAULTS if k not in g and k != "exact_stop")
+    pid, prof = profile(g.get("name"))
+    kind = g.get("kind") or (prof or {}).get("kind") or "vmc"
+    base = dict(MACHINE_DEFAULTS)
+    named = bool(prof)
+    if prof is None and DEFAULT_PROFILE.get(kind):
+        pid = DEFAULT_PROFILE[kind]
+        prof = PROFILES[pid]
+    if prof:
+        base.update({k: float(prof[k]) for k in PROFILE_KEYS})
+    m = {**base, **{k: (bool(v) if k == "exact_stop" else float(v)) for k, v in g.items() if k in MACHINE_DEFAULTS}}
+    m["assumed"] = sorted(k for k in MACHINE_DEFAULTS if k not in g and k != "exact_stop"
+                          and not (named and k in PROFILE_KEYS))
     for k in ("name", "travel"):
         if k in g:
             m[k] = g[k]
-    m["kind"] = g.get("kind", "vmc")
-    if "kind" not in g:
+    if named and "travel" not in g and prof.get("travel"):
+        m["travel"] = list(prof["travel"])
+    if prof:
+        m["profile"] = {"id": pid, "label": prof["label"], "source": prof["source"], "named": named,
+                        "text": (f"{prof['label']}: its published limits" if named else
+                                 f"machine not named: a {prof['label']}'s published limits are assumed "
+                                 f"(rapid {prof['rapid'] / 1000:g} m/min, feed up to {prof['max_feed'] / 1000:g} m/min, "
+                                 f"{prof['max_rpm']:g} rpm, {prof['tool_change_s']:g} s a tool change); give "
+                                 "machine={name} or its limits")}
+    m["kind"] = kind
+    if "kind" not in g and not named:
         m["kind_assumed"] = True
     return m
 
@@ -210,6 +257,7 @@ def cycle_time(segs: dict, mach: dict) -> dict:
     limits = {"rapid_mm_min": mach["rapid"], "accel_mm_s2": mach["accel"], "junction_deviation_mm": mach["junction_deviation"],
               "max_feed_mm_min": mach["max_feed"], "exact_stop": bool(mach.get("exact_stop")),
               "assumed": list(mach.get("assumed", [])),
+              **({"profile": mach["profile"]["text"]} if mach.get("profile") else {}),
               "model": "trapezoidal speed profile per move, one acceleration for all axes, corner speed by junction "
                        "deviation; tool changes are added by the simulation (machine tool_change_s each); spindle "
                        "run-up and dwell inside the controller are not timed"}

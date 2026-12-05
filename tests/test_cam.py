@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
-from build123d import Box, Cylinder, Pos, Sphere  # noqa: E402
+from build123d import Align, Box, Cylinder, Pos, RectangleRounded, Sphere, chamfer, extrude  # noqa: E402
 
 from form import cam, config  # noqa: E402
 from form.cam import dropcutter, feeds, motion, paths, posts, sim, target, tools  # noqa: E402
@@ -224,6 +224,26 @@ class CycleTime(unittest.TestCase):
         self.assertNotIn("accel", ct["limits"]["assumed"])
 
 
+class Machines(unittest.TestCase):
+    def test_a_named_machine_is_sourced_and_an_unnamed_one_says_what_it_assumed(self):
+        vf = motion.machine({"name": "Haas VF-2"})
+        self.assertEqual((vf["rapid"], vf["max_rpm"], vf["tool_change_s"]), (25400.0, 8100.0, 4.2))
+        self.assertEqual(vf["assumed"], ["accel", "junction_deviation"])     # not published: still the defaults
+        self.assertEqual(vf["travel"], [762.0, 406.0, 508.0])
+        self.assertIn("haascnc.com", vf["profile"]["source"])
+        un = motion.machine({})                                               # a machining centre nobody named
+        self.assertEqual(un["rapid"], 25400.0)                                # not a 3 m/min hobby-router rapid
+        self.assertIn("rapid", un["assumed"])
+        self.assertIn("assumed", un["profile"]["text"])
+        self.assertNotIn("travel", un)                                        # an assumed machine does not fail a plan's size
+        ro = motion.machine({"kind": "router"})
+        self.assertEqual(ro["rapid"], motion.MACHINE_DEFAULTS["rapid"])
+        self.assertNotIn("profile", ro)
+        ct = motion.cycle_time(motion.flatten([("rapid", 0, 0, 0), ("rapid", 300, 0, 0)]), un)
+        self.assertIn("Haas VF-2", ct["limits"]["profile"])
+        self.assertLess(ct["seconds"], motion.cycle_time(motion.flatten([("rapid", 0, 0, 0), ("rapid", 300, 0, 0)]), ro)["seconds"])
+
+
 EVENTS = [("op", 1, "test"), ("tool", 1), ("spindle", 12000), ("rapid", 0, 0, 5), ("rapid", 10, 10, 5), ("rapid", 10, 10, 1),
           ("feed", 10, 10, -2, 300), ("feed", 30, 10, -2, 900), ("arc", 30, 20, -2, 30, 15, False, 900),
           ("arc", 30, 20, -3, 30, 15, False, 900), ("arc", 30, 10, -3, 30, 15, True, 900),
@@ -358,12 +378,55 @@ class Feeds(unittest.TestCase):
     def test_what_has_no_source_is_assumed(self):
         m = motion.machine(MACH)
         self.assertEqual(feeds.for_op(tools.make(FLAT), "oak", m)["provenance"], {"rpm": "assumed", "feed": "assumed", "plunge": "assumed"})
-        self.assertEqual(feeds.for_op(tools.make(DRILL), "aluminum", m)["provenance"]["feed"], "assumed")
+        self.assertEqual(feeds.for_op(tools.make(DRILL), "acrylic", m)["provenance"]["feed"], "assumed")      # no drill row
+        self.assertEqual(feeds.for_op(tools.make(CHAMFER), "acrylic", m)["provenance"]["feed"], "assumed")    # Ø3 effective: under 1/8 in
         self.assertEqual(feeds.for_op(tools.make({**FLAT, "d": 1.0}), "aluminum", m)["provenance"]["feed"], "assumed")   # under 1/8 in
         f = feeds.for_op(tools.make(FLAT), "oak", m, SPEC)
         self.assertEqual(f["provenance"], {"rpm": "specified", "feed": "specified", "plunge": "specified"})
         self.assertEqual(f["assumed"], [])
         self.assertEqual((f["rpm"], f["feed"], f["plunge"]), (12000, 900.0, 300.0))
+
+    def test_drills_and_chamfer_mills_by_hand(self):
+        m = motion.machine(MACH)
+        d = feeds.for_op(tools.make("5.5mm-drill"), "6061", m)                # the head-to-head plate's M5 clearance
+        D = 5.5 / 25.4
+        rpm = 3.82 * 350 / D
+        ipr = 0.004 + (0.006 - 0.004) * (D - 0.125) / 0.125                  # between the 1/8 and 1/4 in columns
+        self.assertEqual(d["rpm"], round(rpm))                                # 6175
+        self.assertAlmostEqual(d["feed"], rpm * ipr * 25.4, delta=0.06)       # 857 mm/min: 0.139 mm/rev, not 0.055
+        self.assertAlmostEqual(d["feed_per_rev_mm"], ipr * 25.4, places=4)
+        self.assertEqual(d["plunge"], d["feed"])                              # a drill's plunge is its feed
+        self.assertEqual(d["provenance"], {"rpm": "computed", "feed": "computed", "plunge": "computed"})
+        self.assertEqual(d["assumed"], [])
+        self.assertIn("Tru-Edge", d["source"])
+        hss = feeds.for_op(tools.make({**DRILL, "d": 5.5, "material": "hss"}), "6061", m)
+        self.assertEqual(hss["rpm"], round(rpm / 2))                          # the source's own rule for HSS
+        big = feeds.for_op(tools.make({**DRILL, "d": 25.0}), "6061", m)       # the 3/4"+ column holds above 3/4 in
+        self.assertAlmostEqual(big["feed_per_rev_mm"], 0.012 * 25.4, places=4)
+        # a 90° chamfer mill at its effective diameter, (6 + 0) / 2 = 3 mm, from the chamfer cutter row
+        c = feeds.for_op(tools.make(CHAMFER), "6061", motion.machine({**MACH, "max_rpm": 40000, "max_feed": 20000}))
+        de = 3.0 / 25.4
+        cl = 0.00108 + (0.00145 - 0.00108) * (de - 0.093) / (0.125 - 0.093)
+        self.assertEqual(c["rpm"], round(3.82 * 1000 / de))
+        self.assertAlmostEqual(c["feed"], round(3.82 * 1000 / de) * cl * 3 * 25.4, delta=0.5)
+        self.assertEqual(c["provenance"]["feed"], "computed")
+        self.assertIn("Chamfer Cutters", c["source"])
+        # a material with no chamfer row: the end mill row at the effective diameter (Ø12: 6 mm effective)
+        st = feeds.for_op(tools.make({**CHAMFER, "d": 12}), "steel", m)
+        self.assertEqual(st["provenance"]["feed"], "computed")
+        self.assertIn("Speeds and Feeds 101", st["source"])
+        self.assertIn("effective diameter", st["calc"])
+
+    def test_drill_and_chamfer_rows_quote_their_lines(self):
+        t = feeds.table()
+        for key, col in (("drills", "ipr_in"), ("chamfers", "chipload_in")):
+            self.assertTrue(t[key])
+            for r in t[key]:
+                self.assertIn(r["source"], t["sources"], r["material"])
+                self.assertTrue(feeds.material(r["material"]), r["material"])
+                self.assertIn(f"{r['sfm']:g}", r["quote"])
+                for v in r[col].values():
+                    self.assertIn(f"{v:g}".lstrip("0"), r["quote"].replace("0.", "."), f"{key} {r['material']} {v}")
 
 
 # ---- the stock simulation on hand-written motion ---------------------------------------------------------------
@@ -552,7 +615,9 @@ class Operations(unittest.TestCase):
 
     def test_holes_are_drilled_and_bored(self):
         body = Box(60, 40, 20) - Pos(-24, 14, 0) * Cylinder(2.5, 40) - Pos(24, -14, 0) * Cylinder(4, 40)
-        plan, s, g, r = run(body, {"tools": [FLAT, DRILL], "material": "aluminum", "stock": {"margin_top": 0}}, "linuxcnc")
+        # one setup on parallels: the holes go through the blank (workholding "flip" leaves a skin; see Workholding)
+        plan, s, g, r = run(body, {"tools": [FLAT, DRILL], "material": "aluminum", "stock": {"margin_top": 0},
+                                   "workholding": "one"}, "linuxcnc")
         ops = {o["op"]: o for o in s["ops"]}
         self.assertIn("drill", ops)
         self.assertIn("bore", ops)
@@ -566,15 +631,15 @@ class Operations(unittest.TestCase):
         self.assertAlmostEqual(r["removed_mm3"], want, delta=0.03 * want)
         self.assertAlmostEqual(r["below_stock_mm"], tools.make(DRILL).cone_h + 0.3, delta=0.12)   # the point breaks through (seen at a cell centre)
         # without a drill of that size the small hole is left, and the simulation says so
-        plan2, s2, g2, r2 = run(body, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0}})
+        plan2, s2, g2, r2 = run(body, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0}, "workholding": "one"})
         self.assertTrue(any("no drill of that size" in n for n in s2["notes"]))
         self.assertTrue(r2["left"])
         self.assertAlmostEqual(r2["leftover"]["above_tolerance_mm3"], math.pi * 2.5 ** 2 * 20, delta=20)
 
     def test_a_contour_leaves_its_tabs(self):
         body = Box(50, 30, 6)
-        plan, s, g, r = run(body, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_xy": 10, "margin_top": 0}},
-                            keep_arrays=True)
+        plan, s, g, r = run(body, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_xy": 10, "margin_top": 0},
+                                   "workholding": "tabs"}, keep_arrays=True)
         con = next(o for o in s["ops"] if o["op"] == "contour")["info"]
         self.assertEqual(con["tabs"]["count"], 4)
         self.assertEqual(r["verdict"], "pass", r["fails"])
@@ -744,7 +809,7 @@ class Operations(unittest.TestCase):
             self.assertAlmostEqual(float(np.linalg.det(R)), 1.0, places=6)
             np.testing.assert_allclose(R @ (np.array(up) / np.linalg.norm(up)), [0, 0, 1], atol=1e-9)
         body = Box(30, 20, 10) - Pos(0, 0, -3) * Box(16, 10, 4)               # the pocket is on the underside
-        top = run(body, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0}})
+        top = run(body, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0}, "workholding": "one"})
         self.assertEqual([o["op"] for o in top[1]["ops"] if not o.get("skipped")], [])     # nothing to cut from +Z
         tri, holes = tris_of(body)
         plan = cam.make_plan(tri, holes, {"tools": [FLAT], "material": "aluminum", "stock": {"margin_top": 0}, "setups": ["-Z"]})
@@ -755,6 +820,130 @@ class Operations(unittest.TestCase):
         self.assertEqual(plan["unreached"]["regions"], [])                    # from −Z the pocket is reached
         self.assertEqual(top[0]["unreached"]["proposed_setups"], ["−Z"])      # from +Z it is not, and −Z is proposed
         self.assertAlmostEqual(r["removed_mm3"], (16 * 10 - 4 * 9 * (1 - math.pi / 4)) * 4, delta=12)
+
+
+BOT = (Align.CENTER, Align.CENTER, Align.MIN)
+PLATE_TOOLS = ["12mm-flat", "6mm-flat", "5.5mm-drill", "6mm-chamfer-90"]
+
+
+def h2h_plate():
+    """The head-to-head CNC plate (task 11_cnc): 120 x 80 x 10, a 60 x 40 x 5 pocket with R4 corners, four Ø5.5
+    holes with Ø10 x 5.5 counterbores on 100 x 60, a 1 mm chamfer round the top edge."""
+    b = Box(120, 80, 10, align=BOT)
+    b = b - Pos(0, 0, 5) * extrude(RectangleRounded(60, 40, 4), 6)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b = b - Pos(sx * 50, sy * 30, -1) * Cylinder(2.75, 12, align=BOT)
+            b = b - Pos(sx * 50, sy * 30, 4.5) * Cylinder(5, 6.5, align=BOT)
+    top = [e for e in b.edges() if abs(e.center().Z - 10) < 1e-3
+           and (abs(abs(e.center().X) - 60) < 1e-3 or abs(abs(e.center().Y) - 40) < 1e-3)]
+    return chamfer(top, 1.0)
+
+
+class Workholding(unittest.TestCase):
+    """A part a shop would turn over: machined from the top, then flipped and its underside faced to thickness, held
+    by its own sides in the vise. No tabs to break off, nothing cut below the blank, the bottom not left as raw stock
+    (h2h 11_cnc: the plate came off on four tabs with its drills and outline 1.95 mm under the blank)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tri, cls.holes = tris_of(h2h_plate())
+        cls.vol = float(h2h_plate().volume)
+
+    def test_the_plate_is_machined_turned_over_and_faced(self):
+        plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061", "origin": "center",
+                                                    "stock": {"margin_xy": 3}})
+        self.assertEqual(plan["workholding"]["mode"], "flip")
+        s1, s2 = plan["setups"]
+        self.assertEqual((s1["name"], s2["name"]), ("+Z", "−Z"))
+        self.assertEqual(s1["stock"]["size"], [126.0, 86.0, 15.5])            # 1 mm on top, 4.5 mm under the part
+        con = next(o for o in s1["ops"] if o["op"] == "contour")["info"]
+        self.assertIsNone(con["tabs"])                                        # no tabs: the skin holds it
+        self.assertAlmostEqual(con["z_mm"], -11.3, places=6)                  # 0.3 mm into the skin, not through
+        self.assertEqual([o["op"] for o in s2["ops"]], ["face"])              # the counterbores are not bored from below
+        self.assertEqual(s1["workholding"]["how"], "vise")
+        self.assertGreaterEqual(s1["workholding"]["grip_mm"], cam.GRIP_MM)
+        self.assertIn("parallels", s1["workholding"]["text"])
+        self.assertIn("turned over", s2["workholding"]["text"])
+        drill = next(o for o in s1["ops"] if o["op"] == "drill")
+        self.assertEqual(drill["feeds"]["provenance"]["feed"], "computed")    # from the drill table, with its source
+        removed, left = 0.0, 0.0
+        for s in plan["setups"]:
+            g = cam.post_setup(plan, s, "haas")
+            r = cam.simulate_setup(plan, s, self.tri, g, "haas")
+            self.assertEqual(r["verdict"], "pass", r["fails"])
+            self.assertEqual(r["below_stock_mm"], 0.0)                        # nothing below the blank in either setup
+            self.assertEqual(r["gouge"]["gouged_samples"], 0)
+            removed += r["removed_mm3"]
+            left += r["leftover"]["above_tolerance_mm3"]
+        # the blank less the part is what the two setups removed: the underside is cut to size, not raw stock (the
+        # holes opened by setup 1 are counted once; their skin over the drill points is the few mm³ allowed here)
+        self.assertAlmostEqual(removed + left, 126 * 86 * 15.5 - self.vol, delta=0.01 * (126 * 86 * 15.5 - self.vol))
+        sheet = cam.setup_sheet(plan, [])
+        self.assertIn("Holding: in the vise", sheet)
+        self.assertIn("Holding: turned over", sheet)
+        self.assertIn("above the stock's underside", sheet)
+        self.assertNotIn("below the stock's underside", sheet)
+        self.assertIn("Haas VF-2", plan["machine_assumed"])                   # the clock's machine is said
+
+    def test_a_wide_margin_is_cleared_so_the_part_comes_free_when_faced(self):
+        # a 10 mm margin round the part and a Ø6 cutter: one slot would leave a frame joined to the part by the skin
+        body = Box(40, 30, 10)
+        tri, holes = tris_of(body)
+        plan = cam.make_plan(tri, holes, {"tools": [FLAT], "material": "6061", "stock": {"margin_xy": 10}, "origin": "center"})
+        s = plan["setups"][0]
+        con = next(o for o in s["ops"] if o["op"] == "contour")["info"]
+        self.assertGreaterEqual(con.get("rings_outside", 0), 1)
+        r = cam.simulate_setup(plan, s, tri, cam.post_setup(plan, s, "grbl"), "grbl", keep_arrays=True)
+        self.assertEqual(r["verdict"], "pass", r["fails"])
+        ar = r["_arrays"]
+        X, Y = np.meshgrid(ar["lo"][0] + (np.arange(ar["Z"].shape[0]) + 0.5) * ar["cell"],
+                           ar["lo"][1] + (np.arange(ar["Z"].shape[1]) + 0.5) * ar["cell"], indexing="ij")
+        box = s["stock"]["box"]
+        ring = (X > box[0]) & (X < box[1]) & (Y > box[2]) & (Y < box[3]) & ((np.abs(X) > 20.5) | (np.abs(Y) > 15.5))
+        self.assertLessEqual(float(ar["Z"][ring].max()), s["floor_z"] - 0.3 + 1e-6)   # nothing of the blank stands round it
+
+    def test_one_setup_says_what_holds_it_and_how_deep_the_cuts_go(self):
+        for opts, how, word in (({"workholding": "tabs"}, "fixture plate", "into the plate"),
+                                ({"machine": {"kind": "router"}}, "spoilboard", "into the spoilboard")):
+            plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061", "origin": "center",
+                                                        "stock": {"margin_xy": 3}, **opts})
+            self.assertEqual(plan["workholding"]["mode"], "one")
+            (s,) = plan["setups"]
+            self.assertEqual(next(o for o in s["ops"] if o["op"] == "contour")["info"]["tabs"]["count"], 4)
+            self.assertEqual(s["workholding"]["how"], how)
+            self.assertIn(word, s["workholding"]["text"])
+            self.assertAlmostEqual(s["workholding"]["below_mm"], tools.make("5.5mm-drill").cone_h + 0.3, delta=1e-3)
+            self.assertIn(f"{s['workholding']['below_mm']:.2f} mm", s["workholding"]["text"])
+
+    def test_a_blank_of_the_part_s_thickness_has_nothing_to_face(self):
+        plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061",
+                                                    "stock": {"size": [120, 80, 10]}})
+        self.assertEqual(plan["workholding"]["mode"], "one")
+        self.assertIn("thickness", plan["workholding"]["why"])
+        self.assertIn("parallels clear of them", plan["setups"][0]["workholding"]["text"])
+        # a cut-to-size blank 14 mm thick: 1 mm on top, the rest under the part, faced off when it is turned over
+        plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061",
+                                                    "stock": {"size": [120, 80, 14]}})
+        self.assertEqual(len(plan["setups"]), 2)
+        self.assertAlmostEqual(plan["setups"][0]["floor_z"] - plan["setups"][0]["stock"]["box"][4], 3.0, places=6)
+        self.assertEqual(plan["warnings"], [])
+        # 12 mm: 1 mm under the part is less than the drill's point needs, and the plan says so
+        plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061",
+                                                    "stock": {"size": [120, 80, 12]}})
+        self.assertTrue(any("1.00 mm under the part" in w for w in plan["warnings"]), plan["warnings"])
+
+    def test_a_counterbore_is_not_reached_from_below_and_top_setups_come_first(self):
+        plan = cam.make_plan(self.tri, self.holes, {"tools": PLATE_TOOLS, "material": "6061", "workholding": "one",
+                                                    "setups": ["+Z", "-Z"]})
+        under = plan["setups"][1]
+        self.assertNotIn("bore", [o["op"] for o in under["ops"]])            # the Ø10 seats open upwards only
+        self.assertIn("taken as open", " ".join(under["notes"]))              # the Ø5.5 holes were drilled from +Z
+        from form.cam import project as cam_project
+        ups, why = cam_project._top_setups(self.tri, self.holes)
+        self.assertEqual(ups, [[0, 0, 1]], why)                               # not +X first (the access analysis' pick)
+        body = Box(30, 20, 10) - Pos(0, 0, -3) * Box(16, 10, 4)               # a pocket on the underside
+        self.assertEqual(cam_project._top_setups(*tris_of(body))[0], [[0, 0, 1], [0, 0, -1]])
 
 
 # ---- the project: keys, staleness, release ---------------------------------------------------------------------
@@ -919,8 +1108,10 @@ class Project(unittest.TestCase):
         self.assertEqual(cam.status(st, self.load())["state"], "current")
         self.assertEqual(cam.status(st, self.load())["physical"], [])         # nor for the new one
         self.assertEqual(out["status"]["label"], "simulated, not proven on a machine")
-        # the pocket is a millimetre deeper, and the simulation measured that solid
-        want = 40 * 30 * 1 + (20 * 14 - (4 - math.pi) * 16) * 5             # the facing and the rounded pocket
+        # the pocket is a millimetre deeper, and the simulation measured that solid: the facing, the rounded pocket and
+        # the 1 mm skin faced off the underside once the part is turned over (the default workholding)
+        self.assertEqual([s_["setup"] for s_ in out["simulation"]["setups"]], [1, 2])
+        want = 40 * 30 * 1 + (20 * 14 - (4 - math.pi) * 16) * 5 + 40 * 30 * 1
         self.assertAlmostEqual(out["simulation"]["summary"]["removed_mm3"], want, delta=0.01 * want)
 
     def test_7_cam_tools_over_mcp_with_a_sized_stock(self):

@@ -132,6 +132,41 @@ class FreeCADFixtures(unittest.TestCase):
         self.assertEqual(cad_bridges.recheck_item(dict(res, volume_mm3=11000), 12000, res["bbox"])["status"], "WARN")
         self.assertEqual(cad_bridges.recheck_item(dict(res, valid=False), 12000, res["bbox"])["status"], "WARN")
         self.assertEqual(cad_bridges.recheck_item({"ok": False, "error": "x"}, 1, res["bbox"])["status"], "WARN")
+        # FreeCAD that never ran the script (it could not start: a sandbox, a broken install) says nothing about the
+        # STEP file: not applicable, never a warning on the design (h2h 11_cnc)
+        log = ("Unknown runtime error occurred while initializing FreeCAD.\n"
+               "Please contact the application's support team for more information.\n")
+        res2 = cad_bridges.parse_freecad_output(log)
+        self.assertIs(res2["ran"], False)
+        row = cad_bridges.recheck_item(res2, 1, res["bbox"])
+        self.assertEqual((row["status"], row["evidence"]), ("N/A", "none"))
+        self.assertIn("was not re-read", row["detail"])
+        self.assertIs(cad_bridges.parse_freecad_output(log + 'FORM_FREECAD_RESULT {"ok": false, "error": "bad file"}\n')["ran"], True)
+        self.assertEqual(cad_bridges.recheck_item({"ok": False, "ran": True, "error": "bad"}, 1, res["bbox"])["status"], "WARN")
+
+    def test_freecad_runs_with_its_own_user_folders(self):
+        # under a sandbox that keeps FreeCAD out of the user's FreeCAD folder and preferences it could not start
+        # ("Unknown runtime error occurred while initializing FreeCAD", h2h 11_cnc): with a home of its own it does
+        import pwd
+        import shutil as sh
+        fc = next((x for x in ("/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd",
+                               sh.which("freecadcmd") or "", sh.which("FreeCADCmd") or "") if x and Path(x).exists()), None)
+        if not fc or sys.platform != "darwin" or not Path("/usr/bin/sandbox-exec").exists():
+            self.skipTest("FreeCAD under macOS sandbox-exec")
+        from build123d import Box, export_step
+        home = pwd.getpwuid(os.getuid()).pw_dir
+        with tempfile.TemporaryDirectory() as d:
+            step = Path(d) / "box.step"
+            export_step(Box(30, 20, 10), str(step))
+            sb = Path(d) / "deny.sb"
+            sb.write_text('(version 1)\n(allow default)\n(deny file-read* file-write* (subpath "%s/Library/Application Support/FreeCAD") '
+                          '(subpath "%s/Library/Preferences"))\n' % (home, home))
+            wrap = Path(d) / "freecadcmd"
+            wrap.write_text(f'#!/bin/sh\nexec /usr/bin/sandbox-exec -f "{sb}" "{fc}" "$@"\n')
+            wrap.chmod(0o755)
+            res = cad_bridges.freecad_recheck(str(wrap), step, timeout=180)
+            self.assertTrue(res.get("ok"), res)
+            self.assertAlmostEqual(res["volume_mm3"], 6000.0, delta=0.01)
 
     def test_freecad_that_did_not_run_says_nothing_about_the_file(self):
         """FreeCAD failing to start ("Unknown runtime error occurred while initializing FreeCAD", a timeout) is not a
