@@ -1,10 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **What's New after skipped versions.** An update from 1.1.0 straight to 1.2.1 showed only the 1.2.1 fix. What's New now covers every version since the last one you saw (up to three): the feature release's highlights first, then each patch's fixes.
+
 ## 1.2.1 (2026-12-06)
 
 ### Fixed
 
-- Windows: an update no longer fails with "files of Form Studio were still in use" when an agent app keeps restarting Form Studio's tool server. The installer now keeps ending any Form Studio program started from the app folder until it has finished copying, so the update goes through and no "Failed to start embedded python interpreter!" message appears.
+- **Windows: updating while an agent app is open.** An agent app (Claude Desktop and others) restarts Form Studio's tool server within a second when it closes. During an update that restarted program held `FORM.exe`, so the installer stopped and the app could be left unable to start ("Failed to start embedded python interpreter!"). The installer now keeps ending any Form Studio program started from the app folder until it has finished copying, so the update goes through with agent apps open. If 1.2.0 no longer starts on your PC, run `FormStudio-windows-x64-setup.exe` once.
 
 ## 1.2.0 (2026-12-05)
 

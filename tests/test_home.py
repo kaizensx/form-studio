@@ -470,6 +470,30 @@ class WhatsNew(Tmp):
         whatsnew.seen(root, "12.0.0")
         self.assertFalse(whatsnew.due(root, "12.0.0", path=self.cl)["show"])
 
+    def test_skipped_versions_lead_with_the_feature_release(self):
+        """1.1.0 straight to 1.2.1 showed only the patch's fix (12-06): the feature release's highlights lead, the
+        patch's fixes follow under "Fixed in", and a long gap is cut to MAX_VERSIONS."""
+        cl = self.tmp / "CHANGELOG-gap.md"
+        cl.write_text("# Changelog\n\n## 12.0.2\n\n### Fixed\n\n- Windows: the update goes through.\n\n"
+                      "## 12.0.1\n\n### Fixed\n\n- **Crash on start.** Fixed.\n\n" + CHANGELOG.split("\n", 1)[1],
+                      encoding="utf-8")
+        root = self.tmp / "gap"
+        whatsnew.seen(root, "11.1.1")
+        d = whatsnew.due(root, "12.0.1", path=cl)
+        self.assertTrue(d["show"])
+        self.assertEqual(d["covers"], ["12.0.1", "12.0.0"])
+        groups = [h["group"] for h in d["highlights"]]
+        self.assertEqual(groups[-1], "Fixed in 12.0.1")
+        self.assertNotIn("Fixed in 12.0.1", groups[:-1])                    # the feature release leads
+        self.assertIn("## Form Studio 12.0.0", d["markdown"])
+        d = whatsnew.due(root, "12.0.2", path=cl)
+        self.assertEqual(d["covers"], ["12.0.2", "12.0.1", "12.0.0"])
+        self.assertIn({"title": "", "text": "Windows: the update goes through.", "group": "Fixed in 12.0.2"},
+                      d["highlights"])                                     # a plain bullet when none is bold-led
+        self.assertFalse(d["more"])
+        whatsnew.seen(root, "12.0.1")                                       # one version since: as before
+        self.assertNotIn("covers", whatsnew.due(root, "12.0.2", path=cl))
+
     def test_upgraded_from_before_the_feature(self):
         root = self.tmp / "old"
         self.assertTrue(whatsnew.due(root, "12.0.0", setup_version="11.1.1", path=self.cl)["show"])

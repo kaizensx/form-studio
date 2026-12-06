@@ -5,6 +5,10 @@ at the top of a checkout), so they are offline and describe exactly the version 
 with a line ``## <version>`` and ends at the next ``## `` heading. A section with a ``### Details`` heading shows only
 what is above it: the short summary for people, not every change (the release notes on GitHub do the same).
 
+After an update that skipped versions (1.1.0 straight to 1.2.1), the notes cover every version since the last one
+shown, at most MAX_VERSIONS of them: the highlights of the feature release (X.Y.0) lead, and a patch's bullets
+follow under "Fixed in X.Y.Z", so a patch never hides what the release it patches brought.
+
 When is it shown? ``<data>/.form-whatsnew.json`` remembers the last version whose notes were shown. A different
 running version shows its notes once. A new data folder (first run) is not shown notes about changes it never saw;
 its version is recorded silently. From Help (About), the notes can be opened at any time.
@@ -17,6 +21,7 @@ import time
 from pathlib import Path
 
 FILE = ".form-whatsnew.json"
+MAX_VERSIONS = 3                      # the most versions one What's New covers after a long gap
 
 
 def changelog_path() -> Path | None:
@@ -124,7 +129,41 @@ def due(root, version: str | None = None, first_run: bool = False, setup_version
             return {**n, "show": False, "last": None}
         last = setup_version
     from . import shown_version                  # the app marks seen what it shows: plain X.Y.Z
-    return {**n, "show": bool(n["found"]) and shown_version(str(last or "")) != shown_version(version), "last": last}
+    show = bool(n["found"]) and shown_version(str(last or "")) != shown_version(version)
+    if show:
+        n = since(str(last or ""), version, n, path)
+    return {**n, "show": show, "last": last}
+
+
+def since(last: str, version: str, n: dict, path: Path | None = None) -> dict:
+    """The notes of every released version after `last` up to `version` (at most MAX_VERSIONS, the newest): the
+    feature releases' highlights first, each patch's after them under "Fixed in X.Y.Z". `n` itself when only one
+    version is covered."""
+    from . import shown_version
+    from .updates import parse
+    p = path or changelog_path()
+    if not p:
+        return n
+    sec = sections(p.read_text(encoding="utf-8"))
+    lo, hi = (parse(shown_version(last)) if last else None), parse(shown_version(version))
+    if hi is None:
+        return n
+    inside = sorted(((parse(k), k) for k in sec if k != "Unreleased" and parse(k) is not None
+                     and (lo is None or parse(k) > lo) and parse(k) <= hi), reverse=True)
+    span = [k for _, k in inside][:MAX_VERSIONS]
+    if len(span) < 2:
+        return n
+    features = [k for k in span if k.split(".")[-1] == "0"]
+    patches = [k for k in span if k not in features]
+    hl = []
+    for k in features:
+        hl += highlights(summary(sec[k]), limit=5)
+    for k in patches:
+        fixes = highlights(summary(sec[k]), limit=3) or [   # a patch's plain bullets when none is bold-led
+            {"title": "", "text": m.group(1).strip()} for m in re.finditer(r"^\s*-\s+(.+)$", summary(sec[k]), re.M)][:3]
+        hl += [{**h, "group": "Fixed in " + k} for h in fixes]
+    md = "\n\n".join(f"## Form Studio {k}\n\n{summary(sec[k])}" for k in span)
+    return {**n, "markdown": md, "highlights": hl[:8], "covers": span, "more": len(inside) > len(span)}
 
 
 def seen(root, version: str | None = None) -> dict:
