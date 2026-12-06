@@ -117,6 +117,13 @@ def run(ui):
     ui.click("talkToggle"); ui.settle(900)
     ui.click("talkToggle"); ui.settle(900)
     ui.check(ui.js("Store.talkCol") > 0, "the same switch brings it back beside the part")
+    ui.run_js("Frame.railOpen = true"); ui.settle(700)
+    ui.shot("chat-beside-rail")
+    ui.click("railTalk"); ui.settle(900)
+    ui.eq(ui.js("Store.talkCol"), 0, "Conversation in the rail puts it away")
+    ui.click("railTalk"); ui.settle(900)
+    ui.check(ui.js("Store.talkCol") > 0, "and Conversation in the rail brings it back beside the part")
+    ui.run_js("Frame.railOpen = false"); ui.settle(500)
 
     # ── the width is the person's ──
     w0 = ui.js("Store.colWidth")

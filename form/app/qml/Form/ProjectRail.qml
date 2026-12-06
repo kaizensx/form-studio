@@ -85,6 +85,10 @@ Glass {
         RailRow { objectName: "railHome"; icon: "home"; label: "Home"; keys: "Ctrl+Shift+H"; tip: pr.open ? "" : "All designs"; onClicked: Store.home() }
         RailRow { objectName: "railBench"; icon: "list_checks"; label: "Bench"; keys: "Ctrl+B"; lit: Store.benchOpen
             tip: pr.open ? "" : "The Bench: every study, route and document"; onClicked: Store.toggleBench() }
+        // the conversation beside the part, where people look for it (owner 12-06: the switch in the top row was not found)
+        RailRow { objectName: "railTalk"; visible: Store.screen === "work"; icon: "message_square"; label: "Conversation"; keys: "Ctrl+J"
+            lit: Store.talkCol > 0; tip: pr.open ? "" : (Store.talkCol > 0 ? "Hide the conversation" : "Show the conversation beside the part")
+            onClicked: Store.toggleTalk() }
         Rule { visible: pr.recent.length > 0 }
         Txt { visible: pr.open && pr.recent.length > 0; kind: "cap"; text: "Recent"; leftPadding: 10; height: 22; verticalAlignment: Text.AlignVCenter; wrapMode: Text.NoWrap }
         Repeater {

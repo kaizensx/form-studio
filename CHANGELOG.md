@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **Conversation in the side menu.** The menu with Home and Bench has a Conversation row (Ctrl+J) that shows or hides the conversation beside the part.
 - **A closed conversation can be found again.** In a wide window, closing the conversation beside the part also removed the bar under it, so the only way back was a small button at the top left or Ctrl+J. The bar now comes back under the part when you close the column: write there, or click its conversation line, to open it again.
 - **Windows: an update you can see.** "Restart to update" now says first that Form Studio closes, installs the update (about 1 to 3 minutes) and opens again by itself. The installer then shows its progress window instead of running out of sight, and asks nothing. If you start Form Studio from its icon while the update is being installed, a message tells you it opens by itself when the update has finished, instead of nothing happening. The message for a started icon comes with the new installer; the notice and the progress window come with the version you update from, so you see them from the update after this one.
 - **What's New after skipped versions.** An update from 1.1.0 straight to 1.2.1 showed only the 1.2.1 fix. What's New now covers every version since the last one you saw (up to three): the feature release's highlights first, then each patch's fixes.
