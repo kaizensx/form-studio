@@ -123,6 +123,32 @@ describe("the dashboard in a DOM", () => {
     expect([...c.querySelectorAll("th")].length).toBeGreaterThan(1);
   });
 
+  it("draws the Updates section: success per system and version, a system under 90 % marked, codes and funnel", async () => {
+    let { main } = await render(sample, "health");
+    const sec = [...main.querySelectorAll(".sec")].find((x) => x.querySelector(".eyebrow")?.textContent === "Updates");
+    expect(sec).toBeDefined();
+    const cardOf = (t) => [...sec.querySelectorAll(".card")].find((c) => c.querySelector("h3 span")?.textContent === t);
+    const bySystem = cardOf("Update success by system");
+    expect(bySystem.querySelector(".empty")).toBeNull();
+    expect(bySystem.querySelector(".card-meta small").textContent).toMatch(/^below 90%: .*windows x64/);
+    expect(bySystem.querySelector(".card-meta small").textContent).not.toContain("macos");
+    const winRow = [...bySystem.querySelectorAll("tbody tr")].find((r) => r.textContent.startsWith("windows x64"));
+    expect(winRow.querySelector(".pill.bad")).not.toBeNull();
+    expect(winRow.querySelector(".meter.fail")).not.toBeNull();
+    const macRow = [...bySystem.querySelectorAll("tbody tr")].find((r) => r.textContent.startsWith("macos arm64"));
+    expect(macRow.querySelector(".pill.bad")).toBeNull();
+    expect(cardOf("Update success by version").textContent).toContain("1.1.0 → 1.2.0");
+    const codes = cardOf("Installer exit codes");
+    expect(codes.textContent).toContain("windows x64 · code 5");
+    expect(codes.textContent).toContain("files still in use");
+    const labels = [...cardOf("Update funnel").querySelectorAll(".f-label")].map((x) => x.textContent);
+    expect(labels.slice(0, 4)).toEqual(["Offered", "Downloaded", "Started", "Ended OK"]);
+    expect(cardOf("Updates that did not end OK, per day").querySelector(".empty")).toBeNull();
+    ({ main } = await render(empty, "health"));
+    const none = [...main.querySelectorAll(".sec")].find((x) => x.querySelector(".eyebrow")?.textContent === "Updates");
+    expect(none.querySelectorAll(".empty").length).toBe(none.querySelectorAll(".card").length);
+  });
+
   it("shows NPS honestly empty: no score without answers", async () => {
     const { main } = await render(empty, "overview");
     const npsTile = [...main.querySelectorAll(".tile")].find((t) => t.querySelector(".k").textContent === "NPS");

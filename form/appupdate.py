@@ -9,7 +9,8 @@
                                 its place and starts it (a copy from the Windows installer: runs the new installer
                                 silently). Returns the helper and the words to show; the app then quits.
     rollback(cfg, busy)         the same helper, the other way round: the previous version goes back in place
-    reconcile(cfg)              at the next start: what the helper did, from its log (success, or failure and why)
+    reconcile(cfg)              at the next start: what the helper did, from its log (success, or failure and why),
+                                counted once in the usage statistics (outcome_kind; form/usage_app.py "update")
     exit_guard(), finish_exit() the app's side: as it closes for an update, it ends its child processes and itself
 
     <data>/.updates/<version>/download/<asset>(.part)      the download (kept while it is resumable)
@@ -43,6 +44,7 @@ Only the packaged app updates itself this way. A source checkout or a pip/uv ins
 from __future__ import annotations
 
 import hashlib
+import re
 import http.client
 import json
 import os
@@ -338,6 +340,11 @@ def prepare(cfg: dict, info: dict, io=None) -> dict:
            "ts": time.time(), "from": updates.__version__, "notes": (info.get("release") or {}).get("notes", ""),
            "mode": "installer" if installer else "swap"}
     (root(cfg) / "pending.json").write_text(json.dumps(rec, indent=1), encoding="utf-8")
+    try:
+        from . import usage_app
+        usage_app.update_step("downloaded", v, rec["mode"], frm=updates.__version__, data_dir=cfg["data"]["dir"])
+    except Exception:                                    # noqa: BLE001
+        pass
     if not installer:
         try:
             got.unlink()                                 # unpacked and checked: the archive is not needed
@@ -376,12 +383,19 @@ def _write(p: Path, d: dict) -> None:
     tmp.replace(p)
 
 
+_CODE_RE = re.compile(r"\bcode (-?\d{1,10})\b")
+_TOOLS_ENDED_RE = re.compile(r"\bended tool server process \d+")
+
+
 def read_log(p: Path) -> dict:
-    """What the helper wrote: {"result": "ok" | "failed" | None, "reason", "kept", "in_use": [...], "last"}.
+    """What the helper wrote: {"result": "ok" | "failed" | None, "reason", "kept", "in_use": [...], "last", "code",
+    "tools_ended"}.
 
     The helper writes "RESULT ok" or "RESULT failed <why>" once, "KEPT <folder>" when it kept the version it replaced,
-    and "  in use by <program> (process <id>) <path>" for each program that still held the app folder."""
-    out = {"result": None, "reason": "", "kept": "", "in_use": [], "last": ""}
+    and "  in use by <program> (process <id>) <path>" for each program that still held the app folder. The installer
+    helper logs "the installer ended with code <n>" (code: that integer, else None), and each agent's tool server the
+    helper ended is a line "ended tool server process <id> ..." (tools_ended: how many)."""
+    out = {"result": None, "reason": "", "kept": "", "in_use": [], "last": "", "code": None, "tools_ended": 0}
     try:
         raw = p.read_bytes()
     except OSError:
@@ -400,7 +414,45 @@ def read_log(p: Path) -> dict:
             out["kept"] = t[5:].strip().strip('"')
         elif t.startswith("in use by "):
             out["in_use"].append(t[len("in use by "):])
+        if "installer ended with code" in t or "installer stopped with code" in t:
+            m = _CODE_RE.search(t)
+            if m:
+                out["code"] = int(m.group(1))
+        if _TOOLS_ENDED_RE.search(t):
+            out["tools_ended"] += 1
     return out
+
+
+def outcome_kind(log: dict, ok: bool, replaced: bool = False) -> str:
+    """How an update or a rollback ended, as the statistics count it (form/usage_app.py UPDATE_OUTCOMES): from the
+    helper's log and which version runs now. ok: the new version runs; replaced: neither version runs."""
+    if ok:
+        return "ok"
+    if replaced:
+        return "replaced"
+    if log.get("result") is None:
+        return "stale"
+    if log.get("result") == "ok":
+        return "not_switched"
+    reason = str(log.get("reason") or "")
+    if "could not be moved back" in reason or "the old one is at" in reason:
+        return "restore_failed"
+    if "could not be put in place" in reason:
+        return "restored"
+    return "failed"
+
+
+def _count(cfg: dict, m: dict, log: dict, kind: str) -> None:
+    """The update's outcome, once, into the local usage log (sent only with the person's yes, by a release build)."""
+    try:
+        from . import usage_app
+        servers = len(m.get("tool_servers") or []) + int(log.get("tools_ended") or 0)
+        usage_app.update_outcome(kind, m.get("mode") if m.get("mode") in usage_app.UPDATE_MODES else "swap",
+                                 str(m.get("from") or ""), str(m.get("version") or ""),
+                                 action=m.get("action") or "apply", code=log.get("code"), tool_servers=servers,
+                                 data_dir=cfg["data"]["dir"])
+    except Exception:                                    # noqa: BLE001 - statistics never get in the update's way
+        pass
 
 
 INNO_CODES = {1: "the installer could not start", 2: "the installer was cancelled",
@@ -482,9 +534,11 @@ def _settle(cfg: dict) -> str:
                              "text": (f"Back on Form Studio {to}." if action == "rollback"
                                       else f"Form Studio {to} is in place.")})
         (r / APPLYING).unlink(missing_ok=True)
+        _count(cfg, m, log, "ok")
         return "ok"
     if here != frm:                                     # neither: the app was replaced by hand since
         (r / APPLYING).unlink(missing_ok=True)
+        _count(cfg, m, log, "replaced")
         return "cleared"
     if log["result"] is None:
         age = time.time() - float(m.get("ts") or 0)
@@ -499,6 +553,7 @@ def _settle(cfg: dict) -> str:
                          "reason": reason, "in_use": log["in_use"], "log": str(Path(m.get("log") or r / LOG)),
                          "text": _failure_text(action, to, reason, log["in_use"])})
     (r / APPLYING).unlink(missing_ok=True)
+    _count(cfg, m, log, outcome_kind(log, ok=False))
     return "failed"
 
 
@@ -989,6 +1044,12 @@ def _begin(cfg: dict, action: str, current: Path, new: Path, keep: Path, to: str
             raise UpdateError(f"The update helper could not start ({e}). Nothing was changed.")
         _write(r / APPLYING, marker)
         _exit.update(restarting=True, helper_pid=marker["helper_pid"], closing=r / CLOSING)
+        try:
+            from . import usage_app
+            usage_app.update_step("started", to, mode, frm=updates.__version__, action=action,
+                                  data_dir=cfg["data"]["dir"])
+        except Exception:                                # noqa: BLE001
+            pass
     verb = "go back to" if action == "rollback" else "put"
     return {"restart": True, "script": str(h["script"]), "version": to, "log": str(log), "mode": mode,
             "text": f"Closing Form Studio to {verb} {to}" + (" in place…" if action != "rollback" else "…")}

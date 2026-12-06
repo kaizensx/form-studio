@@ -324,6 +324,14 @@ def check(cfg: dict | None = None, force: bool = False, data_dir: str | None = N
                 out["apply_outcome"] = got
         except Exception:                               # noqa: BLE001 - never in the way of the check
             pass
+        if out.get("available") and out.get("latest") and not (out.get("release") or {}).get("fake"):
+            try:                                        # the update funnel's first step, once per version
+                from . import usage_app
+                usage_app.update_step("offered", out["latest"], "installer" if out.get("install") == "installer"
+                                      else "swap", frm=__version__, data_dir=out.get("data_dir") or data_dir
+                                      or ((cfg.get("data") or {}).get("dir")))
+            except Exception:                           # noqa: BLE001
+                pass
     if sys.platform.startswith("win"):
         out["installer_url"] = INSTALLER_URL
     return out

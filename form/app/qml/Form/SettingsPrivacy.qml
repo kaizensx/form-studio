@@ -38,7 +38,7 @@ Column {
                 checked: !!Store.stats && !!Store.stats.count && Store.stats.count.setting; enabled: !!Store.stats && !Store.stats.killed
                 onToggled: function (on) { Store.statsCount(on) } } } }
     SettingsGroup { title: "Usage statistics and problem reports"; anchor: "group:stats"; applies: "Applies at once"
-        sub: "A daily summary of timings, failures, the screens used and problem reports, in counts and names from fixed lists. "
+        sub: "A daily summary of timings, failures, the screens used, how app updates went and problem reports, in counts and names from fixed lists. "
              + "Never your designs, chat text, prompts, file paths or names. Off unless you turn it on; See what is sent shows it exactly."
         Rectangle { objectName: "statsShareRow"; width: parent.width; height: 62; radius: 16; color: Theme.glass
             Column { x: 18; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 36 - shareT.width - 12; spacing: 3

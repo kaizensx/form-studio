@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **Anonymous statistics now say how app updates end.** If you share usage statistics, the first start after an in-app update counts how it went: whether the new version runs, or the update failed, was undone or never finished, by system, with the versions it went from and to, the installer's exit code and how many agents' tool servers had to be closed for it. Offered, downloaded and started updates are counted too. No path, folder or program name is sent. Settings › Privacy and the privacy page list it, and the statistics dashboard shows success per system and per version, so an update that breaks on one system is seen within hours.
+
 ### Fixed
 
 - **What's New after skipped versions.** An update from 1.1.0 straight to 1.2.1 showed only the 1.2.1 fix. What's New now covers every version since the last one you saw (up to three): the feature release's highlights first, then each patch's fixes.

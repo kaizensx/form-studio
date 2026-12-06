@@ -214,6 +214,7 @@ main { padding-bottom: 64px; }
 .tbl .meter { width: 72px; height: 5px; border-radius: 3px; background: var(--wash-hover); overflow: hidden; display: inline-block; vertical-align: middle; margin-left: 8px; }
 .tbl .meter i { display: block; height: 100%; width: var(--w, 0%); background: var(--c1); border-radius: 3px; }
 .tbl .meter.pass i { background: var(--pass); }
+.tbl .meter.fail i { background: var(--signal); }
 .scroll { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
 
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--rule2);

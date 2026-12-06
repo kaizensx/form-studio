@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
-import worker, { APP_FIELDS, CRASH_FIELDS, FEEDBACK_FIELDS, FIELDS, INGESTS_PER_DAY, MAX_BODY, MIN_INSTALLS, SYNTHETIC_AGENTS, buildTuning, daily, realRows, shareCap, signPack, syntheticInstalls, validateDay } from "../src/index.js";
+import worker, { APP_FIELDS, CRASH_FIELDS, FEEDBACK_FIELDS, FIELDS, INGESTS_PER_DAY, MAX_BODY, MIN_INSTALLS, SYNTHETIC_AGENTS, buildTuning, daily, realRows, shareCap, signPack, syntheticInstalls, updateStats, validateDay } from "../src/index.js";
 import { makeD1 } from "./d1.js";
 
 const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8"));
@@ -593,5 +593,74 @@ describe("test and development copies, refusals (after 1.1.0)", () => {
     const bad = entry(3);
     bad.tools.create_design.refused = "two";
     expect(() => validateDay(bad)).toThrow();
+  });
+});
+
+describe("in-app updates (form/usage_app.py event update)", () => {
+  const KEY = "apply|installer|1.1.0|1.2.0";
+  const withUpdates = (updates, n = 1) => ({ ...entry(n), updates });
+  const auth = { authorization: "Bearer owner-token-for-tests" };
+
+  it("accepts the outcomes, exit codes, tool servers and steps the app sends", async () => {
+    expect(fixture("day-from-app.json").updates.codes[KEY]).toEqual({ 5: 1 });
+    const ok = { results: { [KEY]: { failed: 1, ok: 2 }, "rollback|swap|1.2.0|1.1.0": { restored: 1 } },
+      codes: { [KEY]: { 5: 1, "-1073741819": 1, 3221225477: 1 } }, tool_servers: { [KEY]: { "2-3": 1 } },
+      steps: { "1.2.0": { offered: 3, downloaded: 2, started: 2 } } };
+    expect(() => validateDay(withUpdates(ok))).not.toThrow();
+    expect(() => validateDay(withUpdates({}))).not.toThrow();
+    expect((await call("POST", "/v1/ingest", batch(ID, [withUpdates(ok)]))).status).toBe(200);
+  });
+
+  it("refuses anything off the lists, a version that is not X.Y.Z, a code out of range and free text", async () => {
+    const bad = [
+      { results: { [KEY]: { exploded: 1 } } },                                   // an outcome not on the list
+      { results: { "apply|msi|1.1.0|1.2.0": { ok: 1 } } },                      // a mode not on the list
+      { results: { "upgrade|swap|1.1.0|1.2.0": { ok: 1 } } },                   // an action not on the list
+      { results: { "apply|swap|1.1.0|1.2.0-dev": { ok: 1 } } },                 // a version with a suffix
+      { results: { "apply|swap|1.1.0|C:/Users/alice/FORM": { ok: 1 } } },       // a path
+      { results: { "apply|swap|1.1.0": { ok: 1 } } },                           // a key too short
+      { results: { [KEY]: { ok: -1 } } },                                       // not a count
+      { results: { [KEY]: { ok: 1.5 } } },
+      { codes: { [KEY]: { 4294967296: 1 } } },                                  // above an unsigned 32-bit code
+      { codes: { [KEY]: { "-2147483649": 1 } } },                               // below a signed one
+      { codes: { [KEY]: { "05": 1 } } },                                        // not a plain integer
+      { codes: { [KEY]: { "five": 1 } } },
+      { tool_servers: { [KEY]: { 7: 1 } } },                                    // a count, not its bucket
+      { steps: { "1.2.0": { installed: 1 } } },                                 // a step not on the list
+      { steps: { latest: { offered: 1 } } },
+      { results: {}, log: { [KEY]: 1 } },                                       // a field that is not known
+      "failed",
+    ];
+    for (const u of bad) {
+      expect(() => validateDay(withUpdates(u)), JSON.stringify(u)).toThrow();
+      expect((await call("POST", "/v1/ingest", batch(ID, [withUpdates(u)]))).status, JSON.stringify(u)).toBe(400);
+    }
+    expect(env.DB.raw.prepare("SELECT COUNT(*) AS n FROM days").get().n).toBe(0);
+  });
+
+  it("sums success per system and per version, keeps the failures' codes, and builds the funnel", async () => {
+    const day = (os, arch, results, codes = {}, steps = {}, n = 1) => ({ day: `D${n}`, d: { ...entry(n), os, arch, updates: { results, codes, tool_servers: {}, steps } } });
+    const rows = [
+      day("windows", "x64", { [KEY]: { failed: 3, ok: 1 } }, { [KEY]: { 5: 3 } }, { "1.2.0": { offered: 4, downloaded: 4, started: 4 } }),
+      day("macos", "arm64", { "apply|swap|1.1.0|1.2.0": { ok: 9 } }, {}, { "1.2.0": { offered: 10, downloaded: 9, started: 9 } }, 2),
+      day("linux", "x64", { "rollback|swap|1.2.0|1.1.0": { ok: 1 } }),
+    ];
+    const u = updateStats(rows);
+    expect(u.by_platform["windows x64"]).toEqual({ total: 4, failed: 3, ok: 1 });
+    expect(u.by_platform["macos arm64"]).toEqual({ total: 9, ok: 9 });
+    expect(u.by_platform["linux x64"]).toBeUndefined();          // a rollback is counted apart
+    expect(u.rollbacks).toEqual({ ok: 1, total: 1 });
+    expect(u.by_path["1.1.0|1.2.0"].total).toBe(13);
+    expect(u.by_path["1.1.0|1.2.0"].modes).toEqual({ installer: 4, swap: 9 });
+    expect(u.by_path["1.1.0|1.2.0"].platforms["windows x64"]).toEqual({ ok: 1, total: 4 });
+    expect(u.codes).toEqual({ "windows x64": { 5: 3 } });
+    expect(u.funnel["1.2.0"]).toEqual({ offered: 14, downloaded: 13, started: 13, ok: 10, not_ok: 3 });
+    expect(u.by_day.D1["windows x64"]).toEqual({ ok: 1, total: 4 });
+
+    expect((await call("POST", "/v1/ingest", batch(ID, [withUpdates(fixture("day-from-app.json").updates)]))).status).toBe(200);
+    const st = await (await call("GET", "/v1/stats?days=30", undefined, auth)).json();
+    expect(st.updates.by_platform["macos arm64"]).toEqual({ total: 1, failed: 1 });
+    expect(st.updates.codes["macos arm64"]).toEqual({ 5: 1 });
+    expect(st.updates.funnel["1.2.0"]).toMatchObject({ offered: 1, downloaded: 1, started: 1, not_ok: 1 });
   });
 });

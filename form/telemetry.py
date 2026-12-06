@@ -85,7 +85,7 @@ SIGNAL_FIELDS = ("parts", "tries_to_pass", "edits_after", "time_to_accept", "pro
                  "topics", "part_routes", "picks", "undo", "exports", "physical", "agents", "cost", "tokens")
 # how the app itself is used (form/usage_app.py, E12) and the two optional questions (E16)
 APP_FIELDS = ("screens", "panels", "session_length", "sessions", "funnel", "discovered", "settings_changed", "start",
-              "frames", "memory", "hardware", "lang", "printers", "slicers", "mcp_clients", "modules")
+              "frames", "memory", "hardware", "lang", "printers", "slicers", "mcp_clients", "modules", "updates")
 FEEDBACK_FIELDS = ("heard_from", "nps")
 # problems and crashes (form/crash.py, E11): {"<kind>|<signature>": count}; each signature's record goes once in the
 # batch's crash_samples
@@ -98,7 +98,8 @@ LEGACY_KINDS = ("design_use",)
 KIND_FIELDS = {"design_use": BASE_FIELDS[5:] + SIGNAL_FIELDS, "app_use": APP_FIELDS + FEEDBACK_FIELDS,
                "problems": CRASH_FIELDS}
 KIND_TEXT = {"design_use": "how long tools take, how designs get to good and how they fail",
-             "app_use": "how the app is used: screens, start time, frame times and the class of your hardware",
+             "app_use": "how the app is used: screens, start time, frame times, how app updates went and the class of "
+                        "your hardware",
              "problems": "problem and crash reports: where in Form Studio's own code something failed"}
 MAX_SAMPLES = 40                    # crash records in one batch
 TRIES_B = ((1, "1"), (2, "2"), (5, "3-5"), (10, "6-10"), (None, "11+"))

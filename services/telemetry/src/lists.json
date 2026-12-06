@@ -734,6 +734,34 @@
   "5-10s",
   "10s+"
  ],
+ "tool_servers": [
+  "0",
+  "1",
+  "2-3",
+  "4+"
+ ],
+ "update_actions": [
+  "apply",
+  "rollback"
+ ],
+ "update_modes": [
+  "installer",
+  "swap"
+ ],
+ "update_outcomes": [
+  "ok",
+  "failed",
+  "restored",
+  "restore_failed",
+  "stale",
+  "not_switched",
+  "replaced"
+ ],
+ "update_steps": [
+  "offered",
+  "downloaded",
+  "started"
+ ],
  "visit": [
   "0-10s",
   "10-60s",

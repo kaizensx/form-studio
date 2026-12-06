@@ -47,7 +47,7 @@ export const BASE_FIELDS = ["day", "app", "os", "arch", "renderer", "tools", "er
 export const SIGNAL_FIELDS = ["parts", "tries_to_pass", "edits_after", "time_to_accept", "proof", "feature_fail", "feature_retries", "topics", "part_routes", "picks", "undo", "exports", "physical", "agents", "cost", "tokens"];
 // how the app is used (E12), the two optional answers (E16) and problem counts (E11): optional, so an older copy
 // still sends a valid day; every key and bucket comes from LISTS (lists.json, written from form/usage_app.py)
-export const APP_FIELDS = ["screens", "panels", "session_length", "sessions", "funnel", "discovered", "settings_changed", "start", "frames", "memory", "hardware", "lang", "printers", "slicers", "mcp_clients", "modules"];
+export const APP_FIELDS = ["screens", "panels", "session_length", "sessions", "funnel", "discovered", "settings_changed", "start", "frames", "memory", "hardware", "lang", "printers", "slicers", "mcp_clients", "modules", "updates"];
 export const FEEDBACK_FIELDS = ["heard_from", "nps"];
 export const CRASH_FIELDS = ["crashes"];
 export const FIELDS = [...BASE_FIELDS, ...SIGNAL_FIELDS, ...APP_FIELDS, ...FEEDBACK_FIELDS, ...CRASH_FIELDS];
@@ -272,6 +272,7 @@ const APP_CHECK = {
   slicers: (v) => mapOf(v, "slicers", L("slicers")),
   mcp_clients: (v) => mapOf(v, "mcp_clients", L("mcp_clients")),
   modules: (v) => mapOf(v, "modules", L("modules"), countsBy(L("results"))),
+  updates: (v) => validateUpdates(v),
   heard_from: (v) => {
     mapOf(v, "heard_from", L("heard"));
     if (Object.keys(v).length > 1) throw new Invalid("heard_from is one answer");
@@ -279,6 +280,25 @@ const APP_CHECK = {
   nps: (v) => mapOf(v, "nps", L("nps")),
   crashes: (v) => mapOf(v, "crashes", CRASH_KEY),
 };
+
+// in-app updates (form/usage_app.py "update"): "<action>|<mode>|<from X.Y.Z>|<to X.Y.Z>", an exit code as an integer
+// within a process exit code's range (signed 32-bit or unsigned 32-bit), outcome and step names from lists.json
+const UPDATE_KEY = (k) => {
+  const p = k.split("|");
+  return p.length === 4 && LISTS.update_actions.includes(p[0]) && LISTS.update_modes.includes(p[1]) && APP.test(p[2]) && APP.test(p[3]);
+};
+export const UPDATE_CODE_MIN = -(2 ** 31);
+export const UPDATE_CODE_MAX = 2 ** 32 - 1;
+const EXIT_CODE = (k) => /^(0|-?[1-9]\d{0,9})$/.test(k) && Number(k) >= UPDATE_CODE_MIN && Number(k) <= UPDATE_CODE_MAX;
+export function validateUpdates(v) {
+  obj(v, "updates");
+  keysOnly(v, ["results", "codes", "tool_servers", "steps"], "updates");
+  if ("results" in v) mapOf(v.results, "updates.results", UPDATE_KEY, countsBy(L("update_outcomes")));
+  if ("codes" in v) mapOf(v.codes, "updates.codes", UPDATE_KEY, countsBy(EXIT_CODE));
+  if ("tool_servers" in v) mapOf(v.tool_servers, "updates.tool_servers", UPDATE_KEY, countsBy(L("tool_servers")));
+  if ("steps" in v) mapOf(v.steps, "updates.steps", (k) => APP.test(k), countsBy(L("update_steps")));
+  return v;
+}
 
 /** Throws Invalid unless every app-use, answer and problem field is counts over its fixed lists. */
 export function validateApp(d) {
@@ -647,9 +667,67 @@ export function aggregate(rows) {
     tools: Object.fromEntries(Object.entries(tools).map(([k, l]) => [k, timing(l)])),
     features,
     signal: sumSignal(rows),
+    updates: updateStats(rows),
     ...appUse(rows),
     note: "Percentiles across installs are means of each day's percentiles, weighted by count: an approximation.",
   };
+}
+
+/** How in-app updates ended, from each row's `updates` (form/usage_app.py), for the dashboard's Updates panel:
+ *   by_platform: { "<os> <arch>": { <outcome>: n, total } }          per system, every outcome summed
+ *   by_path:     { "<from>|<to>": { <outcome>: n, total, modes: { installer|swap: n }, platforms: { "<os> <arch>": { ok, total } } } }
+ *   by_day:      { day: { "<os> <arch>": { ok, total } } }           the day the outcome was read (the next start)
+ *   codes:       { "<os> <arch>": { "<exit code>": n } }             installer exit codes of the outcomes that were not ok
+ *   codes_by_path: { "<from>|<to>": { "<exit code>": n } }
+ *   tool_servers: { bucket: n }                                      agents' tool servers ended for an update
+ *   funnel:      { "<to>": { offered, downloaded, started, ok, not_ok } }
+ * Rollbacks (action "rollback") are counted apart in rollbacks: { <outcome>: n, total }. */
+export function updateStats(rows) {
+  const out = { by_platform: {}, by_path: {}, by_day: {}, codes: {}, codes_by_path: {}, tool_servers: {}, funnel: {}, rollbacks: {} };
+  const add = (m, k, n = 1) => (m[k] = (m[k] ?? 0) + n);
+  for (const { day, d } of rows) {
+    const u = d.updates;
+    if (!u || typeof u !== "object") continue;
+    const plat = `${d.os} ${d.arch}`;
+    for (const [key, outcomes] of Object.entries(u.results || {})) {
+      const [action, mode, from, to] = key.split("|");
+      const n = sumOf(outcomes);
+      const ok = outcomes.ok ?? 0;
+      if (action === "rollback") {
+        deepAdd(out.rollbacks, outcomes);
+        add(out.rollbacks, "total", n);
+        continue;
+      }
+      const p = (out.by_platform[plat] ??= { total: 0 });
+      deepAdd(p, outcomes);
+      p.total += n;
+      const path = (out.by_path[`${from}|${to}`] ??= { total: 0, modes: {}, platforms: {} });
+      deepAdd(path, outcomes);
+      path.total += n;
+      add(path.modes, mode, n);
+      const pp = (path.platforms[plat] ??= { ok: 0, total: 0 });
+      pp.ok += ok;
+      pp.total += n;
+      if (day) {
+        const dd = ((out.by_day[day] ??= {})[plat] ??= { ok: 0, total: 0 });
+        dd.ok += ok;
+        dd.total += n;
+      }
+      const f = (out.funnel[to] ??= { offered: 0, downloaded: 0, started: 0, ok: 0, not_ok: 0 });
+      f.ok += ok;
+      f.not_ok += n - ok;
+      for (const [code, c] of Object.entries(u.codes?.[key] || {})) {
+        add((out.codes[plat] ??= {}), code, c);
+        add((out.codes_by_path[`${from}|${to}`] ??= {}), code, c);
+      }
+      deepAdd(out.tool_servers, u.tool_servers?.[key] || {});
+    }
+    for (const [to, steps] of Object.entries(u.steps || {})) {
+      const f = (out.funnel[to] ??= { offered: 0, downloaded: 0, started: 0, ok: 0, not_ok: 0 });
+      for (const k of ["offered", "downloaded", "started"]) f[k] += steps[k] ?? 0;
+    }
+  }
+  return out;
 }
 
 function authorised(request, env) {

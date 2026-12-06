@@ -130,6 +130,7 @@ name comes from a fixed list in Form Studio's code (`form/usage_app.py`).
 | `printers`, `slicers` | `bambu_x1: 1`, `orca: 1` | Which printers and slicers to support first, by product id from a fixed list (anything else is `other`); never a printer name you gave. |
 | `mcp_clients` | `claude_code: 1` | Which MCP clients call Form Studio, by product id from a fixed list (anything else is `other`). |
 | `modules`: module installs and their result | `slicer.orca: done 1` | Which installs fail. Module ids from Form Studio's own list. |
+| `updates`: how in-app updates of Form Studio go | `apply · installer · 1.1.0 → 1.2.0: failed 1, installer code 5, tool servers ended 1`; steps `1.2.0: offered 1, downloaded 1, started 1` | So an update that breaks on one kind of system is seen within hours and fixed. Counted once, at the first start after an update or a rollback: how it ended (ok, failed, restored, restore_failed, stale, not_switched, replaced), whether it ran the installer or swapped the app folder, the version it came from and went to, the installer's exit code when there is one (a number), and how many agents' tool servers had to be closed for it (`0`, `1`, `2-3`, `4+`). Also counted: an update offered (once per version), downloaded and started. Never a path, a folder name, a process name or the update's log. |
 
 **Two optional questions.** Only if you share, and never more than one at a time: once, "How did you hear about Form
 Studio?" (one answer from a list: GitHub, a search engine, YouTube, Reddit, X/Twitter, Discord, a friend or colleague,

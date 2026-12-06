@@ -100,6 +100,26 @@ export async function fillSample(env, { days = 75, installs = 90, seed = 7 } = {
     }
   }
 
+  // in-app updates, with their own generator (the rows above stay as they were): macOS and Linux land, Windows 1.1.0 →
+  // 1.2.0 through the installer often ends with code 5 (files still in use), as the 1.2.0 release did
+  const ru = rng(seed + 101);
+  const upick = (list) => list[Math.floor(ru() * list.length)];
+  const uint = (a, b) => a + Math.floor(ru() * (b - a + 1));
+  const blank = { renderer: "gpu", tools: {}, errors: {}, sizes: { solids: {}, faces: {} }, by_size: { solids: {}, faces: {} }, features: {}, routes: {}, refine: {} };
+  for (let i = 0; i < 60; i++) {
+    const id = Array.from({ length: 32 }, () => "0123456789abcdef"[Math.floor(ru() * 16)]).join("");
+    const [os, arch, mode] = upick([["macos", "arm64", "swap"], ["macos", "arm64", "swap"], ["windows", "x64", "installer"], ["windows", "x64", "installer"], ["linux", "x64", "swap"]]);
+    const late = ru() < 0.5;
+    const [from, to, n] = late ? ["1.1.0", "1.2.0", -uint(1, 5)] : ["1.0.1", "1.1.0", -uint(8, 30)];
+    const bad = os === "windows" && late ? ru() < 0.4 : ru() < 0.03;
+    const outcome = bad ? upick(os === "windows" ? ["failed", "failed", "failed", "replaced"] : ["restored", "stale"]) : "ok";
+    const key = `apply|${mode}|${from}|${to}`;
+    const servers = os === "windows" ? upick(["0", "0", "1", "2-3"]) : "0";
+    const updates = { results: { [key]: { [outcome]: 1 } }, codes: outcome === "failed" && mode === "installer" ? { [key]: { 5: 1 } } : {},
+      tool_servers: { [key]: { [servers]: 1 } }, steps: { [to]: { offered: 1, downloaded: 1, started: 1 } } };
+    row.run(id, dayOf(n), outcome === "ok" ? to : from, os, arch, "gpu", JSON.stringify({ day: dayOf(n), app: outcome === "ok" ? to : from, os, arch, ...blank, updates }), dayOf(n));
+  }
+
   // the problem samples (one per signature), as the app sends them
   const samp = db.prepare("INSERT OR REPLACE INTO crash_samples (sig, kind, \"where\", error, frames, dropped, app, first_day, last_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
   samp.run("25f4e79d0ecbfe83", "exception", "engine", "KeyError", JSON.stringify(["form.studio:Studio.commit:812", "form.server:make_handler.<locals>.Handler._post:1190"]), 9, "1.1.0", dayOf(-60), dayOf(-1));

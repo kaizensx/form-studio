@@ -350,6 +350,65 @@ async function marketingPage(ctx) {
 }
 
 // ---- Health ----
+// ---- in-app updates (Health) ----
+// a system whose updates succeed less often than this is marked
+export const UPDATE_ALERT = 0.9;
+export const UPDATE_OUTCOMES = ["ok", "failed", "restored", "restore_failed", "stale", "not_switched", "replaced"];
+const OUTCOME_CLS = { ok: "s-pass", failed: "s-fail", restored: "s4", restore_failed: "s-fail", stale: "s-unproven", not_switched: "s3", replaced: "s2" };
+const OUTCOME_LABEL = { ok: "OK", failed: "Failed", restored: "Restored", restore_failed: "Restore failed", stale: "Never finished",
+  not_switched: "Not switched", replaced: "Replaced by hand" };
+// Inno Setup's exit codes (form/appupdate.py INNO_CODES)
+export const INNO = { 1: "could not start", 2: "cancelled", 3: "could not prepare", 4: "stopped part way", 5: "files still in use",
+  6: "ended", 7: "files still in use", 8: "Windows must restart first" };
+const rate = (x) => (x?.total ? (x.ok ?? 0) / x.total : null);
+const rateCell = (x) => { const r = rate(x); const low = r !== null && r < UPDATE_ALERT;
+  return h("span", {}, low ? h("span", { class: "pill bad", text: pct(r, 1) }) : pct(r, 1), meter(r ?? 0, low ? "fail" : "pass")); };
+const notOk = (x) => UPDATE_OUTCOMES.filter((k) => k !== "ok" && x?.[k]).map((k) => `${OUTCOME_LABEL[k].toLowerCase()} ${num(x[k])}`).join(", ") || "—";
+const pathLabel = (k) => k.replace("|", " → ");
+
+/** The Updates section: success per system and per from→to path, the installer's exit codes, and the funnel. */
+export function updatesSection(st, dl) {
+  const u = st.updates || {};
+  const plats = entries(u.by_platform).sort((a, b) => (b[1].total ?? 0) - (a[1].total ?? 0));
+  const low = plats.filter(([, x]) => rate(x) !== null && rate(x) < UPDATE_ALERT).map(([p]) => p);
+  const paths = entries(u.by_path).sort((a, b) => vcmp(a[0].split("|")[1], b[0].split("|")[1]) || (b[1].total ?? 0) - (a[1].total ?? 0));
+  const codes = []; for (const [p, m] of entries(u.codes)) for (const [c, n] of entries(m)) codes.push([p, c, n]);
+  codes.sort((a, b) => b[2] - a[2]);
+  const fun = entries(u.funnel).sort((a, b) => vcmp(a[0], b[0]));
+  const days = dl.filter((d) => u.by_day?.[d]);
+  const dayPlats = [...new Set(days.flatMap((d) => Object.keys(u.by_day[d])))];
+  const HINT = "Appears when installs that share statistics start after an in-app update.";
+  return section("Updates", "Do in-app updates land?",
+    `Counted by the first start after an update, per system. A system under ${pct(UPDATE_ALERT)} success is marked.`,
+    card({ title: "Update success by system", meta: low.length ? `below ${pct(UPDATE_ALERT)}: ${low.join(", ")}` : null,
+      desc: "OK: the new version runs. Anything else, by how it ended.",
+      csv: () => [["system", "updates", ...UPDATE_OUTCOMES], ...plats.map(([p, x]) => [p, x.total, ...UPDATE_OUTCOMES.map((k) => x[k] ?? 0)])],
+      body: plats.length ? table(["System", ["Updates", "r"], ["Success", "r"], "Not OK"], plats.map(([p, x]) => [
+        rate(x) !== null && rate(x) < UPDATE_ALERT ? h("b", { text: p }) : p, num(x.total), rateCell(x), notOk(x)])) : empty("No data yet", HINT) }),
+    card({ title: "Update success by version", desc: "From the version that was running to the one it went to, per system.",
+      csv: () => [["from", "to", "updates", ...UPDATE_OUTCOMES, "installer", "swap"], ...paths.map(([k, x]) => [...k.split("|"), x.total, ...UPDATE_OUTCOMES.map((o) => x[o] ?? 0), x.modes?.installer ?? 0, x.modes?.swap ?? 0])],
+      body: paths.length ? table(["From → to", ["Updates", "r"], ["Success", "r"], "Per system"], paths.slice(0, 12).map(([k, x]) => [
+        pathLabel(k), num(x.total), rateCell(x),
+        entries(x.platforms).map(([p, y]) => `${p} ${pct(rate(y))}`).join(" · ") || "—"])) : empty("No data yet", HINT) }),
+    card({ title: "Installer exit codes", desc: "Codes of the updates that did not end OK, per system (Inno Setup's meaning where it has one).",
+      csv: () => [["system", "code", "count"], ...codes],
+      body: codes.length ? bars(codes.slice(0, 12).map(([p, c, n]) => ({ label: `${p} · code ${c}`, value: n, sub: INNO[c] ?? null, cls: "s-fail" }))) : empty("No data yet", "Appears when an installer update ends with an exit code other than 0.") }),
+    card({ title: "Update funnel", desc: "Per version offered: downloaded, started, and how many ended OK at the next start.",
+      csv: () => [["version", "offered", "downloaded", "started", "ok", "not ok"], ...fun.map(([v, f]) => [v, f.offered, f.downloaded, f.started, f.ok, f.not_ok])],
+      body: fun.length ? h("div", {}, fun.slice(0, 3).map(([v, f]) => h("div", {}, h("span", { class: "pair-k", text: v }),
+        funnel([{ label: "Offered", n: f.offered }, { label: "Downloaded", n: f.downloaded }, { label: "Started", n: f.started },
+          { label: "Ended OK", n: f.ok, note: f.not_ok ? `${num(f.not_ok)} not OK` : "" }])))) : empty("No data yet", HINT) }),
+    card({ title: "Updates that did not end OK, per day", wide: true,
+      csv: () => [["day", "system", "ok", "updates"], ...days.flatMap((d) => entries(u.by_day[d]).map(([p, x]) => [d, p, x.ok, x.total]))],
+      body: days.length ? timeChart(dl, dayPlats.map((p) => ({ key: p, values: dl.map((d) => { const x = u.by_day?.[d]?.[p]; return x ? x.total - x.ok : 0; }) })), { keyLabel: (k) => k }) : empty("No data yet", HINT) }),
+    card({ title: "Tool servers ended for an update", desc: "Agents' tool servers that held the app folder and were closed so the update could go in.",
+      csv: csvMap(["tool servers", "updates"], u.tool_servers),
+      body: has(u.tool_servers) ? hist(u.tool_servers, ["0", "1", "2-3", "4+"]) : empty("No data yet", HINT) }),
+    ...(u.rollbacks?.total ? [card({ title: "Rollbacks", desc: "Going back to the version kept before an update, by how it ended.",
+      csv: () => [["outcome", "count"], ...UPDATE_OUTCOMES.map((k) => [k, u.rollbacks[k] ?? 0])],
+      body: bars(UPDATE_OUTCOMES.filter((k) => u.rollbacks[k]).map((k) => ({ label: OUTCOME_LABEL[k], value: u.rollbacks[k], cls: OUTCOME_CLS[k] }))) })] : []));
+}
+
 async function healthPage(ctx) {
   const [g, st] = await Promise.all([ctx.growth(), ctx.stats()]);
   const dl = ctx.days();
@@ -387,6 +446,7 @@ async function healthPage(ctx) {
           problem(sig, c), h("span", { class: `pill ${KIND_CLS[c.kind] || ""}`, text: pretty(c.kind ?? "—") }), num(c.n), num(c.installs), `${c.first_version ?? "?"} → ${c.last_version ?? "?"}`,
           dl.some((d) => c.days?.[d]) ? h("span", { class: "spark-cell", title: `${sum(dl.map((d) => c.days?.[d] ?? 0))} in the last ${dl.length} days` }, sparkSvg(dl.map((d) => c.days?.[d] ?? 0))) : "—"]))
           : empty("No data yet", "Appears when the app sends problem reports (opt-in, plan row E11).") })),
+    updatesSection(st, dl),
     section("Speed", "Where time goes", null,
       card({ title: "Slowest tools", meta: "p90", desc: "Failed: an unexpected error. Refused: the input was refused with what to change (counted apart after 1.1.0; up to 1.1.0, failed counted both).",
         csv: () => [["tool", "calls", "failed", "refused", "p50 ms", "p90 ms"], ...tools.map(([k, t]) => [k, t.n, t.fail, t.refused ?? 0, t.p50, t.p90])],

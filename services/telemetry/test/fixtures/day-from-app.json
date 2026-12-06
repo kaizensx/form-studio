@@ -250,6 +250,36 @@
    "done": 1
   }
  },
+ "updates": {
+  "results": {
+   "apply|installer|1.1.0|1.2.0": {
+    "failed": 1
+   },
+   "rollback|swap|1.1.0|1.0.1": {
+    "ok": 1
+   }
+  },
+  "codes": {
+   "apply|installer|1.1.0|1.2.0": {
+    "5": 1
+   }
+  },
+  "tool_servers": {
+   "apply|installer|1.1.0|1.2.0": {
+    "1": 1
+   },
+   "rollback|swap|1.1.0|1.0.1": {
+    "0": 1
+   }
+  },
+  "steps": {
+   "1.2.0": {
+    "offered": 1,
+    "downloaded": 1,
+    "started": 1
+   }
+  }
+ },
  "heard_from": {
   "github": 1
  },

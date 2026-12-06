@@ -88,7 +88,19 @@ heard_from: { "<answer>": n }
 nps:        { "0-6": n, "7-8": n, "9-10": n, answered, score }        score: % promoters minus % detractors
 app_use:    every APP_FIELDS field summed as sent (panels, modules, start and first-frame time, frames per screen…)
 hardware:   { cores: {bucket: n}, ram: {bucket: n}, gpu: {class: n}, classes: {class: n} }     install-days
+updates:    { by_platform: {"<os> <arch>": {<outcome>: n, total}}, by_path: {"<from>|<to>": {<outcome>: n, total,
+              modes, platforms: {"<os> <arch>": {ok, total}}}}, by_day: {day: {"<os> <arch>": {ok, total}}},
+              codes: {"<os> <arch>": {"<exit code>": n}}, codes_by_path, tool_servers: {bucket: n},
+              funnel: {"<to>": {offered, downloaded, started, ok, not_ok}}, rollbacks: {<outcome>: n, total} }
 ```
+
+**Updates.** A day's `updates` (form/usage_app.py, event `update`) counts how in-app updates ended, keyed
+`<action>|<mode>|<from>|<to>` (apply or rollback, installer or swap, both X.Y.Z): `results` per outcome (lists.json
+`update_outcomes`), `codes` (installer exit codes of the outcomes that were not ok, integers within a process exit
+code's range), `tool_servers` (agents' tool servers ended for it, in buckets) and `steps` per target version (offered,
+downloaded, started). The Health page's Updates section shows the success rate per system and per from-to path, the
+exit codes and the funnel, and marks a system below 90 %. The outcome is counted by the start after the update, so a
+copy on the hourly schedule shows it within the hour after that start; on the daily schedule, the next day.
 
 `GET /v1/stats/growth` gives `funnel.first_launches`: the anonymous count's `first_day` total in the range.
 

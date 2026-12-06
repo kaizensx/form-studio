@@ -15,6 +15,10 @@ anything that is not on them.
     lang      the interface's language (two letters)                  printer   the printer, by product (PRINTERS)
     slicer    the slicer in use (SLICERS)                             mcp_client  an MCP client, by product (MCP_CLIENTS)
     module    a module install and its result (MODULES, RESULTS)
+    update    an in-app update of Form Studio itself (form/appupdate.py): a step reached (UPDATE_STEPS: offered,
+              downloaded, started) or, at the next start, how it ended (UPDATE_OUTCOMES), with its action and mode,
+              the version it came from and went to (X.Y.Z only), the installer's exit code when there is one (an
+              integer) and how many agents' tool servers had to be ended for it (a count; sent as a bucket)
     heard     "How did you hear about Form Studio?" (HEARD), once, only when the person shares
     nps       "How likely are you to recommend Form Studio?" 0-10, only when the person shares; sent as 0-6, 7-8, 9-10
 
@@ -45,12 +49,26 @@ FEATURES = PANELS + ("export", "chat", "concept_pick", "undo", "release", "mcp",
 FUNNEL = ("app_started", "first_run_shown", "first_run_done", "home_shown", "consent_answered", "first_prompt",
           "first_design", "first_pass", "first_export", "first_accept")
 EVENTS = ("screen", "panel", "session", "funnel", "discover", "setting", "start", "frames", "memory", "hw", "lang",
-          "printer", "slicer", "mcp_client", "module", "heard", "nps")
+          "printer", "slicer", "mcp_client", "module", "heard", "nps", "update")
 GPU = ("apple", "nvidia", "amd", "intel", "software", "other")
 SLICERS = ("bambu", "orca", "prusa", "superslicer", "qidi", "elegoo", "snapmaker", "cura", "other")
 RESULTS = ("done", "failed", "cancelled")
 HEARD = ("github", "search", "youtube", "reddit", "x", "discord", "friend", "blog", "ai_assistant", "other")
 NPS = ("0-6", "7-8", "9-10")
+# in-app updates (form/appupdate.py). How one ended, read at the next start from the helper's log:
+#   ok              the new version runs
+#   failed          the helper or the installer stopped and nothing was changed (Inno Setup undoes its own work)
+#   restored        the new copy could not be put in place and the old one was moved back
+#   restore_failed  the new copy could not be put in place and the old one could not be moved back
+#   stale           the helper stopped before it wrote a result
+#   not_switched    the helper said it was done, but the old version is still the one running
+#   replaced        neither version runs: Form Studio was put in place by hand since (often after a broken update)
+UPDATE_OUTCOMES = ("ok", "failed", "restored", "restore_failed", "stale", "not_switched", "replaced")
+UPDATE_STEPS = ("offered", "downloaded", "started")
+UPDATE_ACTIONS = ("apply", "rollback")
+UPDATE_MODES = ("installer", "swap")
+UPDATE_CODE_MIN, UPDATE_CODE_MAX = -(2**31), 2**32 - 1      # a process exit code, signed or not (Windows NTSTATUS)
+VERSION_RE = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,6}$")
 # product names by pattern (checked on this computer; only the id leaves)
 PRINTER_PATTERNS = (
     ("bambu_x1", r"bambu.*\bx1"), ("bambu_p1", r"bambu.*\bp1"), ("bambu_a1", r"bambu.*\ba1"), ("bambu_h2", r"bambu.*\bh2"),
@@ -80,6 +98,7 @@ MEMORY = ((256, "0-256m"), (512, "256-512m"), (1024, "512m-1g"), (2048, "1-2g"),
           (None, "8g+"))
 CORES = ((2, "1-2"), (4, "3-4"), (8, "5-8"), (16, "9-16"), (None, "17+"))
 RAM = ((4, "0-4g"), (8, "4-8g"), (16, "8-16g"), (32, "16-32g"), (64, "32-64g"), (None, "64g+"))
+TOOL_SERVERS = ((0, "0"), (1, "1"), (3, "2-3"), (None, "4+"))
 NPS_AFTER = 3                 # accepted designs before the satisfaction question
 NPS_EVERY_DAYS = 90
 STATE = "app-state.json"
@@ -135,7 +154,9 @@ def lists() -> dict:
             "per_day": list(names(PER_DAY)), "start": list(names(START)), "frame": list(names(FRAME)),
             "memory": list(names(MEMORY)), "cores": list(names(CORES)), "ram": list(names(RAM)),
             "crash_kinds": list(crash.KINDS), "crash_where": list(crash.WHERE), "crash_fixed": list(crash.FIXED_ERRORS),
-            "model_pattern": usage_signal.MODEL_PATTERN}
+            "model_pattern": usage_signal.MODEL_PATTERN, "update_outcomes": list(UPDATE_OUTCOMES),
+            "update_steps": list(UPDATE_STEPS), "update_actions": list(UPDATE_ACTIONS), "update_modes": list(UPDATE_MODES),
+            "tool_servers": list(names(TOOL_SERVERS))}
 
 
 # ---- local state ------------------------------------------------------------------------------------------------------
@@ -190,10 +211,40 @@ def _num(v, hi=10**9):
     return int(max(0, min(v, hi)))
 
 
+def update_code(v) -> int | None:
+    """An installer's exit code as an integer within a process exit code's range, else None."""
+    if isinstance(v, bool) or not isinstance(v, int) or not UPDATE_CODE_MIN <= v <= UPDATE_CODE_MAX:
+        return None
+    return v
+
+
+def _update(item: str, value: str, nums: dict) -> dict | None:
+    """An update line: a step or an outcome, its mode, action, versions, exit code and tool servers ended."""
+    from . import telemetry
+    frm, to = telemetry.app_version(nums.get("from_v")), telemetry.app_version(nums.get("to_v"))
+    if item not in UPDATE_STEPS + UPDATE_OUTCOMES or value not in UPDATE_MODES or not to:
+        return None
+    action = nums.get("action") if nums.get("action") in UPDATE_ACTIONS else "apply"
+    out = {"item": item, "value": value, "action": action, "to_v": to}
+    if frm:
+        out["from_v"] = frm
+    elif item in UPDATE_OUTCOMES:                     # an outcome is counted by the way it went: both versions known
+        return None
+    if item in UPDATE_OUTCOMES:
+        code = update_code(nums.get("code"))
+        if code is not None:
+            out["code"] = code
+        n = _num(nums.get("n"), 1000)
+        out["n"] = n if n is not None else 0
+    return out
+
+
 def clean(event: str, item=None, value=None, **nums) -> dict | None:
     """The fields of one line, each from its list; None when the event or its item is off the lists."""
     if event not in EVENTS:
         return None
+    if event == "update":
+        return _update(item if isinstance(item, str) else "", value if isinstance(value, str) else "", nums)
     item = item if isinstance(item, str) else ""
     value = value if isinstance(value, str) else ""
     out: dict = {}
@@ -499,7 +550,7 @@ class Frames:
 # ---- the summary (telemetry.summarise) --------------------------------------------------------------------------------
 
 APP_FIELDS = ("screens", "panels", "session_length", "sessions", "funnel", "discovered", "settings_changed", "start",
-              "frames", "memory", "hardware", "lang", "printers", "slicers", "mcp_clients", "modules")
+              "frames", "memory", "hardware", "lang", "printers", "slicers", "mcp_clients", "modules", "updates")
 FEEDBACK_FIELDS = ("heard_from", "nps")
 
 
@@ -563,9 +614,57 @@ def summarise(rows: list[dict]) -> dict:
             out["heard_from"] = {item: 1}
         elif ev == "nps" and n is not None and 0 <= n <= 10:
             _inc(out["nps"], "0-6" if n <= 6 else "7-8" if n <= 8 else "9-10")
+        elif ev == "update":
+            _summarise_update(out["updates"], r)
     if sessions:
         out["sessions"] = {bucket(sessions, PER_DAY): 1}
     return out
+
+
+def _summarise_update(out: dict, r: dict) -> None:
+    """One update line into the day's "updates" (each part re-checked against its list here):
+        results       {"<action>|<mode>|<from>|<to>": {outcome: n}}
+        codes         {"<action>|<mode>|<from>|<to>": {"<installer exit code>": n}}   (outcomes other than ok)
+        tool_servers  {"<action>|<mode>|<from>|<to>": {bucket: n}}   agents' tool servers ended for it
+        steps         {"<to>": {offered | downloaded | started: n}}"""
+    item, mode, action = r.get("item"), r.get("value"), r.get("action")
+    to, frm = r.get("to_v"), r.get("from_v")
+    if mode not in UPDATE_MODES or action not in UPDATE_ACTIONS or not (isinstance(to, str) and VERSION_RE.match(to)):
+        return
+    for k in ("results", "codes", "tool_servers", "steps"):
+        out.setdefault(k, {})
+    if item in UPDATE_STEPS:
+        _inc(out["steps"], to, item)
+    elif item in UPDATE_OUTCOMES and isinstance(frm, str) and VERSION_RE.match(frm):
+        key = f"{action}|{mode}|{frm}|{to}"
+        _inc(out["results"], key, item)
+        code = update_code(r.get("code"))
+        if code is not None and item != "ok":
+            _inc(out["codes"], key, str(code))
+        n = r.get("n") if isinstance(r.get("n"), int) and not isinstance(r.get("n"), bool) and r["n"] >= 0 else 0
+        _inc(out["tool_servers"], key, bucket(n, TOOL_SERVERS))
+
+
+def update_step(step: str, to: str, mode: str, frm: str = "", action: str = "apply", data_dir=None) -> bool:
+    """An in-app update reached a step (UPDATE_STEPS). "offered" is counted once per version on this computer."""
+    try:
+        if step not in UPDATE_STEPS:
+            return False
+        if step == "offered":
+            from . import telemetry
+            v = telemetry.app_version(to)
+            if not v or not usage_log.enabled() or not _once(_data(data_dir), "update_offered", v):
+                return False
+        return record("update", step, mode, data_dir=data_dir, from_v=frm, to_v=to, action=action)
+    except Exception:                                # noqa: BLE001 - statistics never get in an update's way
+        return False
+
+
+def update_outcome(outcome: str, mode: str, frm: str, to: str, action: str = "apply", code=None, tool_servers: int = 0,
+                   data_dir=None) -> bool:
+    """How an in-app update ended (UPDATE_OUTCOMES), recorded once by the start that read the helper's log."""
+    return record("update", outcome, mode, data_dir=data_dir, from_v=frm, to_v=to, action=action, code=code,
+                  n=tool_servers)
 
 
 # ---- the two questions (E16) ------------------------------------------------------------------------------------------

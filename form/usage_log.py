@@ -38,6 +38,8 @@ Problems (form/crash.py, kind "crash"): name is the problem's kind, error its cl
     sig     its signature (16 hex)                          where   app | ui | engine | mcp | kernel | cli
 How the app is used (form/usage_app.py, kind "app"): name is the event, and
     item, value   ids from that module's fixed lists         p50, p95, mb   frame times (ms) and memory (MB)
+    action, from_v, to_v, code   an in-app update's action (apply | rollback), the versions it went from and to
+            (X.Y.Z only) and the installer's exit code (an integer)
 
 Writers call record(...). Every string is checked against TOKEN before it is written: anything that is not a short
 identifier (a path, a sentence, a name) is replaced by "" and so can never reach the summary. Readers call
@@ -113,16 +115,20 @@ def path_for(data_dir, day: str) -> Path:
 
 def _extra(fields: dict) -> dict:
     """The design-outcome fields, each kept only when it is on its list or matches its pattern."""
-    from . import contract, crash, usage_signal as us
+    from . import contract, crash, usage_app, usage_signal as us
     enums = {"part": us.PART_KINDS, "feat": us.FEATURE_KINDS, "req": contract.KINDS, "res": contract.STATUSES,
-             "fmt": us.EXPORT_FORMATS, "who": us.WHO, "effort": us.EFFORTS, "where": crash.WHERE}
+             "fmt": us.EXPORT_FORMATS, "who": us.WHO, "effort": us.EFFORTS, "where": crash.WHERE,
+             "action": usage_app.UPDATE_ACTIONS}
     pats = {"d": us.KEY_RE, "topic": us.TOPIC_RE, "agent": us.AGENT_RE, "model": us.MODEL_RE, "outcome": TOKEN,
-            "sig": crash.SIG_RE, "item": TOKEN, "value": TOKEN}
+            "sig": crash.SIG_RE, "item": TOKEN, "value": TOKEN, "from_v": usage_app.VERSION_RE,
+            "to_v": usage_app.VERSION_RE}
     out = {}
     for k, v in fields.items():
         if k in enums and v in enums[k]:
             out[k] = v
         elif k in pats and isinstance(v, str) and pats[k].match(v):
+            out[k] = v
+        elif k == "code" and usage_app.update_code(v) is not None:
             out[k] = v
         elif k in ("n", "idx", "of", "cost_c", "tokens", "p50", "p95", "mb") and _count(v) is not None:
             out[k] = _count(v)
