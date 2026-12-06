@@ -8,7 +8,7 @@ what the window shows is direction I's table, [design/directions/i/IA.md](design
 Last read by hand: 2026-12-06, release 1.2.0 published (tag `v1.2.0` = `04f0c99` on `main` and `dev`, tagged
 2026-12-05, published 2026-12-06): the outputs folder, replies that give the answer, CNC, cost, sheet metal and
 strength work, strict arguments, toolsets, the conversation beside the part and the Windows agent fixes, all merged;
-183 MCP tools, 28 skills; version `1.2.0`.
+183 MCP tools, 28 skills; version `1.2.1`.
 
 ## Waves
 
@@ -114,6 +114,7 @@ where it is written; the source is the record, this list is the index.
 - **Release 1.1.0 (2026-12-04), published:** the bug pass, Settings in ten pages, Form Studio Live (off until the
   first signed index is published; line `live/lines/1.1` holds its first remedies) and the speed fixes. The Windows
   note for 1.0.0 and 1.0.1 (install with the setup once) is in its changelog section.
+- **Patch 1.2.1 (2026-12-06):** the Windows installer keeps ending any FORM.exe started from the app folder during the file copy, so an update with an agent app open (which restarts the tool server) goes through. Published by hand from the tag build's installers (CI and the nightly were cancelled at the owner's request); in-app updates to 1.2.0 had been paused with `rollout: 0` on its notes.
 - **Release 1.2.0 (tagged 2026-12-05, published 2026-12-06):** every take-away file in the design's `outputs/`
   folder; every reply gives the answer and `verify`; CNC plans with oversize stock, face mills, spot drilling, vise
   clearance and two setups; dated, sourced cost rates, moulds as simple tools plus side actions, cost curves and
