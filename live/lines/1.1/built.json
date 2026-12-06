@@ -1,0 +1,11 @@
+{
+ "app": {
+  "min": "1.1.0",
+  "below": "1.2.0"
+ },
+ "pack_schema": 1,
+ "sha256": "df57469bd72cbedf079303572f1eae967e6886dfa46625e1d353993d8d8ba98f",
+ "size": 1641,
+ "url": "pack-df57469bd72c.json.gz",
+ "rollout": 100
+}

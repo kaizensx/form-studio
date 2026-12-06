@@ -1,0 +1,9 @@
+{
+ "body": "{\"expires\":\"2027-01-20T02:13:08Z\",\"issued\":\"2026-12-06T02:13:08Z\",\"kind\":\"form-live-index\",\"notice\":\"\",\"packs\":[{\"app\":{\"below\":\"1.2.0\",\"min\":\"1.1.0\"},\"pack_schema\":1,\"rollout\":100,\"sha256\":\"df57469bd72cbedf079303572f1eae967e6886dfa46625e1d353993d8d8ba98f\",\"size\":1641,\"url\":\"pack-df57469bd72c.json.gz\"}],\"revoked\":[],\"schema\":1,\"serial\":1}",
+ "sigs": [
+  {
+   "key": "dbd2f71e",
+   "sig": "6fd100ada017655c82fab5175e5cc1a83ccdd1943f44559688e8df93bea2f52f33a039c67d01608d08b5e7811f8f3e641f1051ac934c45fc0daacc93d57c8802"
+  }
+ ]
+}
