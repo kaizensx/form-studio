@@ -1,6 +1,6 @@
 {
   "name": "form",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Form Studio: design parts, products and mechanisms as real, editable CAD with an honest evidence record; 3D printing is optional. Skills for intake, CAD, assemblies, strength, sheet metal, game assets, design review and release, plus the form-mcp server.",
   "author": {
     "name": "Form Studio contributors"

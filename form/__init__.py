@@ -4,7 +4,7 @@ One geometry authority (build123d / OCCT), one project state, and a
 content-hashed artifact graph. Nothing here calls a model or a printer
 unless the user asks for it.
 """
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 
 try:                                 # no console windows for child programs on Windows
     from . import _quiet as _q        # noqa: E402
