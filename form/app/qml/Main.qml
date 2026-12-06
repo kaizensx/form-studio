@@ -178,16 +178,18 @@ Window {
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
             onFinished: talk.letGo() }
         onShownChanged: if (shown && !frozen) { talkGo.stop(); opacity = 1 }
-        // (a wide workspace closed by the person has no bar: the conversation is the column or it is put away, never
-        // also under the part. Calm, folded without being closed, is still the bar: nothing the person does there sets it)
-        bar: frozen ? frozenBar : win.plates && !col && !(Store.screen === "work" && Store.talkWide && !Store.talkCalm)
+        // (a wide workspace with the column open has no bar too: the conversation is the column, never also under the
+        // part. Closed by the person, the bar comes back under the part, so there is always a place to write and to open
+        // the conversation again (owner 12-06: "se fechar o chat de lado não o consigo abrir por lado nenhum"). Calm,
+        // folded without being closed, is still the bar)
+        bar: frozen ? frozenBar : win.plates && !col && !(Store.screen === "work" && Store.talkWide && !Store.talkCalm && Store.talkOpen)
         docked: col
         drawer: frozen ? frozenDrawer : Store.screen !== "work"
         onScreen: shown
         readonly property int minW: 300
         readonly property int maxW: Math.max(minW, Math.min(560, win.width - 760))
         property bool dragging: false
-        readonly property bool shown: Store.screen === "designing" ? true : Store.screen === "work" ? col || !Store.talkWide || Store.talkCalm
+        readonly property bool shown: Store.screen === "designing" ? true : Store.screen === "work" ? col || !Store.talkWide || Store.talkCalm || !Store.talkOpen
                                     : Store.screen === "home" ? Store.talkOpen && !Store.convLeaving && (Store.chatItems.length > 0 || Store.chatBusy) : false
         // the bar: where it may be, and how tall
         readonly property bool tight: win.width < 1300                         // the view buttons fold to one

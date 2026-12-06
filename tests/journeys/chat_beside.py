@@ -107,9 +107,14 @@ def run(ui):
     ui.click("talkToggle"); ui.settle(900)
     ui.eq(ui.js("Store.talkCol"), 0, "the switch at the left of the top row puts the conversation away")
     ui.check(ui.js("Store.talkOpen") is False, "and says so: the conversation is closed")
-    ui.check(ui.js("(function(t){return !t.bar && t.x + t.width <= 0})(%s)" % TALK_ITEM) is True,
-             "nothing of the conversation stands under the part: no bar, the column put away beside the window")
+    # closed by the person, the bar comes back under the part: there is always a place to write and to open it again
+    # (owner 12-06: with no bar a closed conversation could not be found again)
+    ui.wait_until(lambda: ui.js("%s.bar" % TALK_ITEM) is True and ui.exists("composer"), 5,
+                  "the bar under the part, where the conversation can be written to and opened again")
     ui.shot("chat-beside-hidden")
+    ui.click("talkLead"); ui.settle(900)
+    ui.check(ui.js("Store.talkCol") > 0, "a click on the bar's conversation line brings it back beside the part")
+    ui.click("talkToggle"); ui.settle(900)
     ui.click("talkToggle"); ui.settle(900)
     ui.check(ui.js("Store.talkCol") > 0, "the same switch brings it back beside the part")
 

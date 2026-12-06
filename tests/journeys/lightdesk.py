@@ -146,7 +146,7 @@ def run(ui):
     ui.settle(900)
     if wide:
         ui.eq(ui.js("Store.talkCol"), 0, "folded, the column is put away")
-        ui.check(ui.js("Store.talkWide") is True, "and no bar stands under the part in a wide window")
+        ui.check(ui.js("Store.talkWide") is True and ui.exists("composer"), "and the bar stands under the part to open it again")
         ui.shot("lightdesk-conversation-folded")
         ui.click("talkToggle")
         ui.wait_until(lambda: ui.store.get("talkOpen") is True, 3, "the switch at the left of the top row to open it again")
