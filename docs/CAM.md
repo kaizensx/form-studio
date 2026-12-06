@@ -28,6 +28,7 @@ program. The Bench entry is **CNC, 3-axis**.
 | `adaptive` | Clearing at constant engagement. At each level the cutter is steered so that the width of material it meets stays at the stepover asked for; it enters from open stock or down a 3° helix, never straight into a full slot; a radial and an axial allowance stay for finishing. The plan reports the engagement it kept (mean, 95th percentile, maximum) |
 | `finish` | 2.5D finishing: each level floor in rings, then the walls that stand on it, along the exact boundary of where the tool can be. A wall taller than the flutes is taken in steps. A pass runs only where there is material for it to take, so a wall that is the blank's own edge gets none and nothing runs below a blank the size of the part (where the vise holds it); when the part is cut free, no finishing pass goes round the outline below the underside: the contour releases the part, last |
 | `contour` | The part's outline cut through in depth steps, with holding tabs (count, width, height). A contour given before other operations is moved to the end of its setup, and the plan says so |
+| `spot` | A short centre at each vertical hole before the drill, with a pointed chamfer mill or a spot drill (90 to 120° point, stub length) from the tools given, so the drill does not walk: 0.9 × the hole's diameter at the surface (an assumed rule), capped by the tool. Planned before every drilled hole by default; `spot: false` leaves it out, and a plan with no such tool says the holes are drilled without a spot |
 | `drill` | Drilling, pecking by one diameter when the hole is deeper than three; the depth is where the drill's own point meets the part |
 | `bore` | A hole between 1.05 and 1.9 cutter diameters: down a helix, once around at the bottom |
 | `chamfer` | The design's own chamfers (faces the mill's cone lies flat on, found on the model): the tip runs just below the chamfer's lower edge, round where the cone lies on the face, so the chamfer is cut to the model. With a stated `width`, also the edges of level faces broken by it; on a model whose edge is sharp this cuts into the model on purpose: the plan declares it, and the simulation reports it as an edge break, not a gouge |
@@ -42,7 +43,7 @@ the part's size, and only then.
 Without `ops`, the plan takes what the part's shape calls for with the tools given: facing when the stock stands
 above the part (with a face mill on a blank 30 mm or more across: yours, else the library's Ø40 to Ø80 mm face mill
 no wider than 1.5 × the blank, said in the notes and assumed until you give yours; `face_mill: "off"` faces with
-the end mill), drilling for holes with a drill of their size, boring for holes a cutter fits, adaptive clearing,
+the end mill), spotting then drilling for holes with a drill of their size, boring for holes a cutter fits, adaptive clearing,
 finishing with every flat tool (largest first), parallel finishing with a ball when the part has sloped or curved
 faces (and waterline where they are steeper than 56°), the chamfer when the design has chamfers a chamfer mill
 given fits or `chamfer` gives a width, the outline when the stock is larger than the part (into the skin with no
@@ -218,7 +219,10 @@ Form Studio never sends a program to a machine.
 
 ## Files and the viewport's data
 
-Under the project's `artifacts/cam/`: `plan-<key>.json`, the program(s), `sim-<key>.json`, `view-<key>.json`.
+Under the project's `artifacts/cam/`: `plan-<key>.json`, the program(s), `sim-<key>.json`, `view-<key>.json`; each
+post also fills `artifacts/cam/current/` with the last programs only and `setup-sheet.md`. That set is delivered to
+the design's `outputs/cam/` (`<design>_rNN_...`, the head revision's only; `form cam post` and the app deliver the
+same), and the result lists the paths under `delivered`.
 
 `view-<key>.json`, format `form-cam-view/1`, in the design's frame:
 

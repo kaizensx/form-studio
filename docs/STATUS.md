@@ -5,8 +5,10 @@ foot is written by `python scripts/status.py` from git and must never be edited 
 [WORKFLOW.md](WORKFLOW.md); the plan is [plans/2026-11-27-beyond-studio.md](plans/2026-11-27-beyond-studio.md);
 what the window shows is direction I's table, [design/directions/i/IA.md](design/directions/i/IA.md) (*Built so far*).
 
-Last read by hand: 2026-12-04, release 1.1.0 prepared on `rel-110` (the 1.0.4 bug pass, the Settings redesign,
-Form Studio Live and the speed fixes, all merged), 183 MCP tools; version `1.1.0`, not yet tagged.
+Last read by hand: 2026-12-06, release 1.2.0 published (tag `v1.2.0` = `04f0c99` on `main` and `dev`, tagged
+2026-12-05, published 2026-12-06): the outputs folder, replies that give the answer, CNC, cost, sheet metal and
+strength work, strict arguments, toolsets, the conversation beside the part and the Windows agent fixes, all merged;
+183 MCP tools, 28 skills; version `1.2.0`.
 
 ## Waves
 
@@ -109,9 +111,16 @@ where it is written; the source is the record, this list is the index.
   over 1.0.1, the 1.0.2 updater (first real run: 1.0.2 to 1.0.3 in the app), the start window, long messages over
   stdin, the sign-in terminal, Antigravity CLI, the Windsurf and VS Code configs, the setup failure card. Agents
   run live only with Claude Code and Codex (the 1.0.3 agent audit). PETG and ASA have no sourced Poisson's ratio.
-- **Release 1.1.0 (2026-12-04), prepared, not tagged:** the bug pass, Settings in ten pages, Form Studio Live (off
-  until the first signed index is published; line `live/lines/1.1` holds its first remedies) and the speed fixes.
-  The Windows note for 1.0.0 and 1.0.1 (install with the setup once) is in its changelog section.
+- **Release 1.1.0 (2026-12-04), published:** the bug pass, Settings in ten pages, Form Studio Live (off until the
+  first signed index is published; line `live/lines/1.1` holds its first remedies) and the speed fixes. The Windows
+  note for 1.0.0 and 1.0.1 (install with the setup once) is in its changelog section.
+- **Release 1.2.0 (tagged 2026-12-05, published 2026-12-06):** every take-away file in the design's `outputs/`
+  folder; every reply gives the answer and `verify`; CNC plans with oversize stock, face mills, spot drilling, vise
+  clearance and two setups; dated, sourced cost rates, moulds as simple tools plus side actions, cost curves and
+  sensitivity; DIN 6935 sheet metal with BEND_ZONE and a flat STEP; strict arguments for every tool; toolsets with
+  `load_tools`; the conversation beside the part and selectable text; Windows tool servers and agent installs.
+  Its Live surface manifest is on `main` (`live/surfaces/1.2.0.json`). CNC programs stay simulated, not proven on a
+  machine (Not verified, above).
 - **Untracked in the main checkout, in no commit on any branch:** `scripts/ui_headless.sh` and
   `scripts/headless/Dockerfile` (2026-11-25; journeys on a virtual screen in a Linux container). Commit them on a
   branch or delete them on purpose.
@@ -139,10 +148,10 @@ where it is written; the source is the record, this list is the index.
 ## Branches
 
 <!-- branches:start (written by scripts/status.py; do not edit by hand) -->
-Base `origin/dev` at `360520a` (2026-12-04). 1 merged, 0 superseded, 1 to read by hand, 0 with a separate history.
+Base `origin/dev` at `04f0c99` (2026-12-05). 1 merged, 0 superseded, 1 to read by hand, 0 with a separate history.
 
 | Branch | State | Tip | Detail |
 |---|---|---|---|
-| `dev` | merged | `360520a` 2026-12-04 `Merge wp-makers-scoring: design-first makers, eject for recipes, ne...` | merged into dev at `360520a` on 2026-12-04 |
-| `main` | ahead | `968dc20` 2026-12-04 `Live: surface manifest for 1.1.0` | **1 commits not in the base (1 without a patch twin); would change `live/surfaces/1.1.0.json`; 0 of 1629 added lines stand in the base** |
+| `dev` | merged | `04f0c99` 2026-12-05 `CI: a Linux shard has 35 minutes (shard 2 takes about 27 since 1.2....` | merged into dev at `04f0c99` on 2026-12-05 |
+| `main` | ahead | `2b4d85b` 2026-12-06 `Live: surface manifest for 1.2.0` | **1 commits not in the base (1 without a patch twin); would change `live/surfaces/1.2.0.json`; 0 of 1649 added lines stand in the base** |
 <!-- branches:end -->
