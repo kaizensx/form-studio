@@ -1,0 +1,2 @@
+nav open: median first frame 5.6 ms, click call 3.1 ms, screen 307.7 ms, shown 1745.8 ms, built 4043.3 ms, longest frame gap 708.4 ms (71.1 ms of it the app's, the longest frame drawn by the processor 670.0 ms), frames 33
+nav back: median first frame 8.6 ms, click call 157.7 ms, screen 157.9 ms, shown 928.8 ms, built 936.6 ms, longest frame gap 242.8 ms (110.8 ms of it the app's, the longest frame drawn by the processor 164.6 ms), frames 14
