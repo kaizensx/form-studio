@@ -80,6 +80,14 @@ Ghost mode drives the window with synthetic events and gives it Qt's focus witho
 - **QML's JavaScript is ES2016.** No `async/await`, no object spread (`{...a}`; use `Object.assign`). Promises, arrow functions,
   template strings, `?.` and `??` work.
 - **`font.pixelSize` must be a whole number.**
+- **Engine data is compared with null loosely.** The bridge hands each reply to QML as a QVariant, and a Python `None`
+  arrives as `undefined`, so `x === null` on an engine value is never true and an unknown reads as a value. Write
+  `x == null` / `x != null` (null or undefined). `tests/test_qa.py` keeps the interface free of strict null tests.
+- **Words people keep are selectable.** A reply, a message, a log, a result or a note is a `Prose` (or `Md`), whose
+  words can be selected and copied and whose links open; `Txt` stays for labels, buttons and numbers. A command a
+  person runs by hand is a `CommandBox`.
+- **A tooltip is never a target.** `Tip` takes no press, also while it fades: it stands over the control above the one
+  it explains. Never put something to click inside a `Tip`; a control that must answer a click is a `Pop`.
 - **Never mutate Store objects in place.** Replace them (`Store.x = Object.assign({}, Store.x, {...})`), or bindings do not update.
 - **Never hard-code a colour, font or radius.** Use `Theme`. Colour means evidence: `Theme.pass` settled/measured, `Theme.datum`
   specified/selected, `Theme.amber` assumed/simulated/review, `Theme.signal` fail, `Theme.blueprint` draft/compare. One accent per view.
@@ -153,7 +161,11 @@ Shortcuts are written the Qt way everywhere (`"Ctrl+Shift+O"`) and shown the pla
 |---|---|
 | `Txt { kind; mono; tone }` | all text. kind: `body fine cap lead h3 h2 h1 hero`. tone 1–4 = primary…muted |
 | `FeedView { model; delegate; footer; estimate; stick }` | a long column of blocks of very different heights (the transcript). Never a `ListView` for that: it guesses the heights of rows it has not made, so the content's height, the scroll bar and "at the end" all move while you scroll. Blocks keep their place; `stick` follows the newest, `unseen` counts what arrived while the reader was elsewhere |
-| `Md { source }` | Markdown from an agent or a release note. Never `Text.MarkdownText`: Qt indents every list 40 px. `form/app/markdown.py` turns it into rich text with lists on the 8 px grid |
+| `Prose { words; text; textFormat; kind; tone; mono }` | words a person may keep (a reply, a message, a log, a result, a note): the same type as `Txt`, selectable with the mouse and copied with Ctrl/⌘ C or a right click, a web address a link |
+| `MdLive { source; caret }` | a reply while it is written: laid out once per new word for the feed to follow; once written it is an `Md` |
+| `CommandBox { text; sid }` | a command to run by hand: mono, selectable, Copy beside it that says on its own face whether the text reached the clipboard ("Copied", or "Select and copy") |
+| `RemoveHow { label; lead; commands; shell; url }` | how to remove a program Form Studio did not install, folded out under its row: the words, the commands for this computer's shell in a `CommandBox`, the publisher's page, Look again |
+| `Md { source }` | Markdown from an agent or a release note (selectable). Never `Text.MarkdownText`: Qt indents every list 40 px. `form/app/markdown.py` turns it into rich text with lists on the 8 px grid |
 | `Icon { name; size; color }` | Lucide glyph; names are in `Icons.qml` (underscores: `"arrow_left"`) |
 | `Btn { text; icon; kind; small; large; active; busy; tip; keys; onClicked }` | kind: `default primary quiet danger`. `busy` shows a spinner and ignores presses; `keys: "Ctrl+K"` adds the shortcut to the tooltip. Tab reaches it, Space/Enter press it |
 | `Tag { text; kind }` | evidence / status chip; colour from `Theme.evidence(kind)` |
@@ -189,7 +201,7 @@ Shortcuts are written the Qt way everywhere (`"Ctrl+Shift+O"`) and shown the pla
 | `Toasts` (in `Main.qml`) | every toast: `Store.toast(msg, hint, bad)`. A hairline shows the time left and stops while the pointer or the keyboard is on the stack; older toasts stack behind the newest; F6 reaches them, Esc dismisses. Never a toast of your own |
 | `RoundImage { source; radius; fillMode }` · `RoundClip { radius; topRadius; bottomRadius }` | every picture, and every live view (`MiniView`, a small `Viewport`), inside a rounded card: cut to the card's inner radius (its radius less the margin), cropped and centred by default. `clip: true` on a rounded Rectangle cuts to its square bounds and leaves square corners |
 | `ParamRow { p; prov }` | a recipe parameter bound to the draft; `prov: true` adds source and ±σ |
-| `Tip { text; keys; show }` | tooltip, put inside the hovered item. After one has shown, its neighbours open without delay |
+| `Tip { text; keys; show }` | tooltip, put inside the hovered item. After one has shown, its neighbours open without delay. It lets every press through to what is under it |
 | `RowPreview { }` | a row's picture beside the pointer (`track(key, image, title, sub, mapToItem(prev.topLayer, x, y))`, `leave(key)`). Declare it anywhere: its card stands on the window's top layer (`Overlay.overlay`), over every menu, placed by `Place.along` (beside the point, flipped at the far edge, kept 8 px inside). Anything else that floats beside a point uses `Place.js` the same way; popovers get it from `Popup.margins` |
 | `Viewport`, `MiniView { projectId; turning }` | 3D |
 | `BuildLedger { label; at; of; running; pulse }` | the build's caption over the part: the feature arriving, "6 of 12", a progress hairline. The parent places and fades it |

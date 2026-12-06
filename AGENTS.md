@@ -104,6 +104,12 @@ Rules that keep the record honest:
 8. **Done is the server's answer.** Call `verify(project)` before you say a design is done. While `done` is false, fix
    or state every item of `open` (a FAIL, checks not run, an UNPROVEN or pending proof row, a skipped feature, a craft
    fallback, stale exports, a timed-out check). Form Studio's own chat holds a reply to the same rule.
+9. **Hand over files by their whole path.** Every file a person takes away is in the design's `outputs/` folder,
+   head revision only (`outputs/history/` keeps earlier ones): each tool lists what it wrote under `delivered`, and
+   `get_project` and `verify` list the head's `output_files`. Name those paths in full; never point at a cache.
+10. **Arguments are read strictly.** A key, value or option a tool does not read is refused by name with the accepted
+    ones, closest first. Fix the call; never repeat it unchanged. A tool that is not listed (agents that start with
+    the core toolset) is loaded with `load_tools(pack)`.
 
 ## Recipes (internal building blocks)
 
@@ -157,6 +163,15 @@ Skill text is instructions an agent follows: no steps that fetch, download or ru
   a tag or an asset there. `compat.json` only gains fields. Supported Form Studio versions are dev, the latest release
   and the release before it. `docs/WORKFLOW.md` (*The newest version that passes*) and `docs/RELEASING.md` (*Supported
   versions*) have the details.
+- **Nothing given is dropped.** A tool's dicts, lists and choices are read with `form/strict.py` and checked at the MCP
+  entry by a check registered in `form/argcheck/` (`@check("tool")`), whose accepted keys come from the module that
+  reads them. A new tool or option gets its entry check; `tests/test_no_silent_keys.py` calls every object or list
+  argument with a bogus key and it must be refused by name.
+- **Files a person takes away go through `form/outputs.py`.** A tool that writes something to hand on (G-code,
+  drawings, fab files, reports) delivers it to the design's `outputs/` (`outputs.deliver`, `outputs.attach` for a
+  result kept as a document) and returns the paths under `delivered`; `artifacts/` stays the keyed cache. The folder
+  holds the head revision only. Such a tool is listed in `outputs.DELIVERS` (or `NOT_DELIVERED` with the reason);
+  `tests/test_deliver.py` checks every tool whose description names a file it writes.
 - **Project mutations take `Studio.lock(pid)`.** It locks across processes, because the app, MCP servers and the CLI can run at the same time.
 - **No test window is ever seen on the owner's desktop.** On a Mac, journeys, `form.app --shot`, `--check`, `--tree`
   and `--uitest` draw an invisible window by default (`form/app/macghost.py`; real GPU, an accessory app with no Dock icon, alpha 0,
@@ -176,12 +191,14 @@ Skill text is instructions an agent follows: no steps that fetch, download or ru
   an ancestor; the record (`status/nightly.json`, `carried`) and the release gate name where each was carried from.
 - **The interface reuses its shared pieces** (`form/app/qml/CONTRIBUTING-UI.md`, *Components*): a picture or live view
   in a rounded card is `RoundImage` or `RoundClip` (never `clip: true`); the transcript is a `FeedView`; code in a
-  reply is a `CodeBlock`; a message is `Store.toast` (the one `Toasts` stack); a choice of named levels is `Detent`,
+  reply is a `CodeBlock`; words a person may keep are a `Prose` (selectable), a command to run by hand a
+  `CommandBox`; a message is `Store.toast` (the one `Toasts` stack); a choice of named levels is `Detent`,
   a standard size `SizeDrum`, an empty list `EmptyState`, a chart's inspector `ChartProbe`; a Settings row with a state
   is a `StateRow`, a page's "what needs you" a `StatusStrip`, a Live remedy's button a `RemedyBtn`, and the pages,
   groups and search actions of Settings live only in `SettingsPages.js`; colours are `Theme`
   tokens, which the theme from three colours and high contrast derive (`ThemeSeeds.js`). Home and the workspace are
-  built a slice per frame (`form/app/incubate.py`); a plan ticks from the conversation's stream contract
+  built a slice per frame (`form/app/incubate.py`); engine data is compared with null loosely (`== null`: the
+  bridge turns a `None` into `undefined`, `tests/test_qa.py`); a `Tip` takes no press; a plan ticks from the conversation's stream contract
   (`form/chat.py`), never from a guess.
 - **Usage statistics are opt-in and carry nothing identifying** (`docs/PRIVACY.md`). The local log is
   `form/usage_log.py` (`<data>/.metrics/events-*.jsonl`; the anonymous daily count, on by default, is `form/ping.py`:
