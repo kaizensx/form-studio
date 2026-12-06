@@ -22,11 +22,14 @@ OLD_APP=/Applications/FORM.app
 VER=$("$PY" -c "import form; print(form.__version__)")
 echo "Building Form Studio $VER"
 rm -rf "dist/$APP"
+mkdir -p .dev            # build logs (a fresh worktree has none)
 # the Bench's example pictures, rendered by Form Studio from its bundled samples (only those whose samples changed)
 "$PY" scripts/bench_examples.py --if-stale >.dev/bench-examples.log 2>&1 || { tail -20 .dev/bench-examples.log; exit 1; }
 "$PY" -m PyInstaller packaging/form.spec --noconfirm >.dev/deploy-build.log 2>&1 || { tail -40 .dev/deploy-build.log; exit 1; }
 echo "Checking the built app"
-"$PY" scripts/smoke_packaged.py "dist/$APP"
+# this Mac is the owner's, not a test run: its data folder under the temporary folder must not make the app read an
+# empty stand-in home (no slicer presets, so the pipeline step would be blocked)
+FORM_ISOLATED=0 "$PY" scripts/smoke_packaged.py "dist/$APP"
 BACKUP_DIR=${BACKUP_DIR:-"$HOME/Library/Caches/form-studio/previous-apps"}
 mkdir -p "$BACKUP_DIR"
 running() { pgrep -f "$DEST_APP/Contents/MacOS/FORM" >/dev/null 2>&1 || pgrep -f "$OLD_APP/Contents/MacOS/FORM" >/dev/null 2>&1; }
