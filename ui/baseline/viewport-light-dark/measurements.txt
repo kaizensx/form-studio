@@ -1,0 +1,18 @@
+iso: part 151.5 (253 px)  frame 54.9  bright 0.26
+iso: part 151.5 (253 px)  frame 54.9  bright 0.26
+front: part 165.7 (188 px)  frame 46.4  bright 0.39
+side: part 136.1 (100 px)  frame 32.1  bright 0.17
+back: part 139.2 (212 px)  frame 50.6  bright 0.24
+top: part 184.0 (426 px)  frame 83.4  bright 0.41
+under: part 88.8 (292 px)  frame 24.7  bright 0.22
+sweep d=30: darkest el -61 part 85.5, brightest 186.0
+orbiting at distance 30: el -27 → el -25 goes through the part's wall (the cut colour), not compared
+orbiting at distance 30: el -23 → el -21 goes through the part's wall (the cut colour), not compared
+orbiting at distance 30: worst step part 0.067 of iso, frame 0.042
+sweep d=420: darkest el -89 part 84.4, brightest 188.1
+orbiting at distance 420: worst step part 0.105 of iso, frame 0.070
+sweep d=3000: darkest el -25 part 56.8, brightest 144.4
+orbiting at distance 3000: worst step part 0.065 of iso, frame 0.076
+zooming at elevation 28.4: worst step part 0.067 of iso, frame 0.037
+zooming at elevation -30: worst step part 0.028 of iso, frame 0.026
+zooming at elevation 6: worst step part 0.071 of iso, frame 0.037
