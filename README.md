@@ -16,7 +16,7 @@ Open source, AGPL-3.0 licensed, on your own computer: macOS, Windows and Linux.<
 </p>
 
 <p align="center">
-  <sub><a href="https://github.com/kaizensx/form-studio/releases/latest"><b>Form Studio 1.0</b></a>: parametric CAD from words, sketches, photos and meshes, proved on the solid &nbsp;·&nbsp; <a href="#form-studio-10">What it does</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#try">Try it in your browser</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#tour">A tour of the app</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#faq">Questions</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/docs/">Docs</a> &nbsp;·&nbsp; <a href="https://discord.gg/b6ZgyndkmS">Discord</a></sub>
+  <sub><a href="https://github.com/kaizensx/form-studio/releases/latest"><b>Form Studio 1.2</b></a>: parametric CAD from words, sketches, photos and meshes, proved on the solid &nbsp;·&nbsp; <a href="#form-studio-12">What it does</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#try">Try it in your browser</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#tour">A tour of the app</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#faq">Questions</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/docs/">Docs</a> &nbsp;·&nbsp; <a href="https://discord.gg/b6ZgyndkmS">Discord</a></sub>
 </p>
 
 <p align="center">
@@ -857,8 +857,8 @@ Bought parts: 4 x M6 x 16 countersunk screw (ISO 10642); 4 x M5 x 50 socket scre
 
 <!-- showcase:end -->
 
-<a id="form-studio-10"></a>
-## Form Studio 1.0
+<a id="form-studio-12"></a>
+## Form Studio 1.2
 
 <p align="center">
   <picture>
