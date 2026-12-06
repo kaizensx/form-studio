@@ -134,6 +134,8 @@ class ListedEverywhere(unittest.TestCase):
             self.assertIn(f"{n} design skills your agent loads", svg, pic)
         community = (ROOT / "docs" / "community" / "agents-and-mcp.md").read_text(encoding="utf-8")
         self.assertIn(f"{WORDS[n]} design skills", community)
+        features = (ROOT / "docs" / "FEATURES.md").read_text(encoding="utf-8")
+        self.assertIn(f"{WORDS[n]} design skills", features)
 
 
 class WorkedExamplesBuild(unittest.TestCase):

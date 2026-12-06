@@ -766,9 +766,12 @@ and checked again; it is called fixed only by that second check. `form dfm`; MCP
 See [MANUFACTURABILITY.md](MANUFACTURABILITY.md).
 
 **Sheet metal and cut parts.** Bent parts designed from flanges, hems, jogs, reliefs and louvres
-(`form.sheet.build`), unfolded on the exact solid with a K-factor from a cited table or your shop's value, and
-proved by folding the flat back onto the part within 0.01 mm. The flat pattern DXF has cut, bend (up and down, with
-angle, radius and K notes), etch and notes layers. Any DXF can be checked before a laser, waterjet or router cuts
+(`form.sheet.build`), unfolded on the exact solid with a DIN 6935 K-factor worked out from each bend's radius and
+thickness (or a cited table, or your shop's value), and proved by folding the flat back onto the part within 0.01 mm.
+The flat pattern DXF has closed cut contours (holes as circles), bend lines up and down with angle, radius and K
+notes, a BEND_ZONE layer with each bend's tangent lines, etch, and a note block with thickness, material, blank size,
+the K-factor and its source, bend allowance and deduction and the bend order; a proven flat pattern also comes as a
+STEP of the flat blank. Only a flat pattern that folds back is written. Any DXF can be checked before a laser, waterjet or router cuts
 it, every rule with its fabricator source; a bend order is found with a stated press-brake model; flat parts export
 as profiles with optional kerf; a cut-service preflight checks material, thickness, size, flanges, bend radius and holes against dated
 rule tables, each row ✅ ❌ ❓ with its page, without sending anything; the current published specs are fetched only when you ask. `form sheet`; MCP `flat_pattern`, `cut_file_check`, `bend_order`, `service_preflight`. See
@@ -776,8 +779,15 @@ rule tables, each row ✅ ❌ ❓ with its page, without sending anything; the c
 
 **CNC, 3-axis: toolpaths checked on a stock simulation.** Facing, adaptive clearing at constant engagement,
 finishing of floors and walls, the outline with tabs, drilling with pecks and helical boring, chamfering, and 3D
-finishing in parallel passes and waterlines, from the design's own solid with Form Studio's own drop-cutter. Speeds
-and feeds are chip load × flutes × RPM from a cited table; what no source covers is assumed and says so. The G-code
+finishing in parallel passes and waterlines, from the design's own solid with Form Studio's own drop-cutter. Plans
+are made the way a shop works: a sawn blank larger than the part with the outline machined all round, wide faces
+faced with a face mill, every drilled hole spotted first, the model's own chamfers cut, and on a machining centre two
+setups, the part turned over and its underside faced to thickness. Each setup says what holds it (the vise keeps
+3 mm clear under a chamfer, or a plate with how deep the cuts go into it), and coolant follows the material. Speeds
+and feeds are chip load × flutes × RPM from a cited table, drills and chamfer mills from their own cited tables, and
+the cycle time uses the named machine's published limits (a Haas VF-2's when none is named, said as assumed); what no
+source covers is assumed and says so. Each post delivers the G-code of every setup and a setup sheet to the design's
+outputs folder. The G-code
 is written for Grbl, LinuxCNC, Fanuc, Haas or Marlin, read back as that controller reads it, and run on a model of
 the stock with the tools' real shapes: gouge (the exact distance of the part's surface into the cutter), leftover
 volume and where it is, rapids through stock, shank and holder collisions, and the cycle time under your machine's
@@ -793,8 +803,9 @@ process parameter labelled assumed; money is never assumed, and a line nobody pr
 set. Cost per part against quantity, the cheapest process at each quantity and where one process overtakes another
 ("Injection moulding costs less per part than FDM printing from about 628 parts"), each with its arithmetic. Each
 common material of each process has its own dated price (PETG, ASA, TPU, nylon, PC filament; 7075, steel, stainless,
-brass, acetal stock; PC, acetal, PA6 granulate), and the mould is priced today, beside the range moulding services
-publish. The comparison is delivered as a cost curve (CSV and a chart with the crossovers marked), a sensitivity
+brass, acetal stock; PC, acetal, PA6 granulate), CNC is costed at a job shop's full hourly rate with setups counted
+from the CAM plan, and the mould is priced today, beside the range moulding services publish: a small part's tool is a
+simple tool plus each side action, counted as the tool parts that move. The comparison is delivered as a cost curve (CSV and a chart with the crossovers marked), a sensitivity
 table of what moves the numbers most, and a report; a part that fails moulding gets the changes to make, and the
 changed design is costed on the same curve. Your shop's rates and currency in Settings › Costs. `form cost`; MCP `estimate_cost`, `cost_compare`, `cost_rates`; the
 Bench's Cost per process. See [COST.md](COST.md).
@@ -1147,9 +1158,11 @@ and what to do.
 - **Usage limits, calmly.** An agent that reaches its plan's limit is named with when it can work again and what is
   kept; the CLI's upgrade and purchase links are never shown.
 - **Many conversations.** Tied to a design or free-standing; searchable, pinnable, renamable. Opening a conversation
-  opens its design. The conversation is a glass column on the left of the stage: drag its edge to resize it (the width
-  is remembered), fold it to one bar under the part with Ctrl/⌘ J, or click into the 3D view. **Focus** (Ctrl/⌘ .)
-  steps both side columns away and leaves the part alone.
+  opens its design. The conversation is a glass column on the left of the stage and stays beside the part whenever
+  the window is 1200 px or wider: a click into the 3D view, orbiting or Esc leave it open; the button at the left of
+  the top row, the one in its header or Ctrl/⌘ J open and close it, and in a narrower window the closed conversation
+  is a bar under the part. Drag its edge to resize it (the width is remembered); the mouse wheel scrolls it without
+  zooming the part. **Focus** (Ctrl/⌘ .) steps both side columns away and leaves the part alone.
 - **Chosen on Home too.** A chip beside Design it in Home's composer names the agent, the model and the effort the
   next design is made with, and opens the same picker.
 - **One request, one design.** A conversation keeps every design it made or touched, in order, with its role (made,
@@ -1176,9 +1189,14 @@ and what to do.
   offers numbered chips of what can be asked of it.
 - **What the agent may use.** Chips under the prompt name the kernel, the web and your files, and say why one is
   off. The Web chip leaves the web out of your next messages, and the conversation records it.
+- **Every reply gives the answer.** A turn ends on what was made or changed, the key numbers, the files with their
+  full paths, what is assumed and what is open, never only on a pointer to buttons or a view: Form Studio asks the
+  agent once for the answer when it did not give one. What the head revision still has open is added once, in words,
+  under "Still open". `verify(project)` gives an agent the same done-or-open answer in one call.
 - **Replies that read well.** A reply is written at a steady pace with a caret after the last word; scroll up and
   the page stays put, with Latest at the foot to return. Code is a rounded block with its language and Copy.
-  Attached photos show as pictures, one large or several as tiles.
+  Attached photos show as pictures, one large or several as tiles. Replies, your own messages, errors and the steps a
+  request finished can be selected and copied, and a web address in a message is a link.
 - **Questions as cards.** When the agent needs a decision it asks in the conversation with choices, several choices,
   your own words or an approval, and waits for your answer. `form chat` asks in the terminal.
 - **Suggested replies, change cards and revision links.** A reply can end with suggested next messages. A reply that
@@ -1191,9 +1209,10 @@ and what to do.
   open app shows the new revision, labelled with the agent that made it.
 - **Agents know what you make.** The in-app agent and MCP clients are told whether you print and what each design is
   for, so a designer is never asked about a printer.
-- **Design skills.** Thirteen skills carry the practice of designing for manufacture: intake, parametric design,
-  industrial design, design review, variants, FDM engineering, fit calibration, hardware, assemblies, modular storage,
-  print verification, print feedback and release. Claude Code installs them as a plugin
+- **Design skills.** Twenty-eight design skills carry the practice of designing for manufacture: intake, concept
+  generation, brief to contract, parametric design, industrial design, design review, failure recovery,
+  self-verification, tolerances, snap fits, grips, sheet metal and CNC, assemblies and mechanisms, strength studies,
+  FDM engineering, release and more. Claude Code installs them as a plugin
   (`claude plugin marketplace add kaizensx/form-studio`); other agents read the same `SKILL.md` files.
 
 ## Any model, any provider
@@ -1215,6 +1234,16 @@ and what to do.
   reply, the error and what the program wrote, or the command it ran. On Windows the program is also looked for where
   its own installer puts it (Qwen Code's `%USERPROFILE%\.qwen\bin\qwen\qwen.exe`, npm's `.cmd` shims, winget,
   scoop, `%LOCALAPPDATA%\Programs`).
+- **Fewer tools up front.** Agents without tool search (model APIs, Codex, Gemini CLI, Cursor, OpenCode and the other
+  CLIs) start with a core of Form Studio's tools and load a pack (strength, mesh, drawing, board, cam, print,
+  assembly and more) with `load_tools` when the work needs it; Claude Code gets every tool. `[chat] <agent>_toolset`
+  in studio.toml chooses another set. Every tool reads its arguments strictly: a key, value or option it would not
+  use is refused by name with the accepted ones, never dropped.
+- **Agents may think for a long time.** A silent agent is stopped after 20 minutes by default (Settings › Agents ›
+  Stop a silent agent after; 0 never stops it); anything it does starts the count again.
+- **Install and remove the publisher's way.** Each agent app installs with its publisher's own method for your
+  system (PowerShell installers, winget or Homebrew), and How to remove shows the exact command to copy. A program
+  left behind by an uninstall reads Not installed, with the file named and the command that deletes it.
 - **Chat off says so.** With "Chat with an agent in Form Studio" turned off, the prompt, the agent selector and
   Settings say "Chat is off" with Turn on chat, never "No agent is connected"; agents keep their state and Test.
 - **A model menu for hundreds of models.** Search, vendor sections, ↑ ↓ and Return, free models marked, the models you
@@ -1247,6 +1276,13 @@ and what to do.
   `.formstudio` file, and import it on another computer. Clashing ids get new ones and nothing is overwritten; older
   `.formproj` files still import. `form export`, `form import`; MCP `export_project`, `import_project`.
 - **Conversations** export alone as Markdown (to read) or JSON (to import again). `form export-conversation`.
+- **Every file you take away, in one folder.** Each design has `outputs/` in its folder with the head revision's
+  files: STEP, STL, OBJ, GLB (in metres, as glTF is) and 3MF, a STEP and STL per part of an assembly, and every file a
+  tool makes to hand on: G-code and setup sheets (`outputs/cam/`), drawings (`outputs/drawing/`), board fab files with
+  a Gerber zip (`outputs/board/`), robot files, renders, reports, cost curves and flat patterns, named
+  `<design>_rNN_...`. When the design moves to a new revision, the previous files move to `outputs/history/`. Each
+  result lists its files with full paths (`delivered`), and `get_project` and `verify` list the head's
+  (`output_files`); the command line and the app deliver to the same place.
 - **Backups** (`form/backup.py`): every design and conversation on a schedule to a folder you choose, optionally pushed to a Git repository you own with your own credentials (never created for you, never a stored password). One .zip per backup with the SHA-256 of every file, verified after writing, the oldest pruned; a restore writes back the same bytes. Settings › Backups, `form backup`, MCP `backup`.
 - **Recently deleted**: 30 days with the days left and the backup that holds each design; put back with its conversations; after 30 days a design leaves only when a verified backup holds it.
 

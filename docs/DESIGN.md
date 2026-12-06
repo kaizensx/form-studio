@@ -151,7 +151,17 @@ are never two.
 
 ## What this pass changed
 
-1.2:
+1.2.0 (2026-12-05):
+
+- The conversation stays beside the part whenever the window is 1200 px or wider; a click into the view, orbiting
+  and Esc no longer fold it, and the mouse wheel scrolls it without zooming the part.
+- Words in the app can be selected and copied: replies, messages, errors, finished steps, notes and results.
+- A tooltip is never a target: it takes no press, also while it fades out.
+- The strength setup keeps its buttons in view: picking a face no longer opens the selection panel under the pane,
+  and the pane scrolls to what comes next.
+- An out-of-date step says "From r03" with Rebuild, instead of a struck-through "Stale".
+
+1.0.0 (the pass first planned as 1.2, before the versions restarted):
 
 - Four modes (Design, Check, Make, Document) replace the five stages; the Overview holds what Describe held; the
   Bench gives every study, route and document one row grammar, and its results are drawn on the part.
@@ -163,7 +173,7 @@ are never two.
 - The mark is the Matriz: a chamfered plate with the F cut out and the datum square (`#3ee6ff` on the room,
   `#06708d` on paper); the opening screen machines it.
 
-Before 1.2:
+Before that:
 
 - Creation-first shell: no printer or purpose in the top bar; the studio floor instead of a build plate everywhere
   but Fit, Review and Make of a print; conversations open their designs, with a strip for several and "No design yet"
