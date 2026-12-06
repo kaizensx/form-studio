@@ -332,14 +332,14 @@
   {
    "id": "openscad",
    "name": "OpenSCAD",
-   "version": "2026.12.03",
+   "version": "2026.12.06",
    "licence": "GPL-2.0-or-later",
    "home": "https://openscad.org",
-   "tested": "the compatibility watch on 2026-12-04 (linux-x86_64, macos-arm64, macos-x86_64, windows-x86_64), https://github.com/kaizensx/form-studio/actions/runs/47274706358",
+   "tested": "the compatibility watch on 2026-12-06 (linux-x86_64, macos-arm64, macos-x86_64, windows-x86_64), https://github.com/kaizensx/form-studio/actions/runs/47657737363",
    "platforms": {
     "macos-arm64": {
-     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.12.03.dmg",
-     "sha256": "e5fb0e924cf44139c966b2eda2250cd44c4a1e6bea55a14afdcebf29b2120648",
+     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.12.06.dmg",
+     "sha256": "04fc3cb54eef76c5885349f2882e209b3e1ac71916778cb9c4875c32e4a08882",
      "format": "dmg",
      "exe": [
       "OpenSCAD.app/Contents/MacOS/OpenSCAD"
@@ -349,8 +349,8 @@
      "same_as": "macos-arm64"
     },
     "windows-x86_64": {
-     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.12.03-x86-64.zip",
-     "sha256": "f3e3d96032fb08b7fb3e1a32941738e9e2de404b6d634aa29a490b6516b39e24",
+     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.12.06-x86-64.zip",
+     "sha256": "1966938deaad69f74ea6912b0aa3e440ccb48fad087dc01e18826cdf55008297",
      "format": "zip",
      "exe": [
       "openscad.com",
@@ -360,8 +360,8 @@
      ]
     },
     "linux-x86_64": {
-     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.12.03-x86_64.AppImage",
-     "sha256": "c53bf1d50bb9cb4a480130312dcd12e6fd3cce52059eca1ce42005074ae8d8e6",
+     "url": "https://files.openscad.org/snapshots/OpenSCAD-2026.12.06-x86_64.AppImage",
+     "sha256": "3960497f4c8c543a1a773f24b4c5d34d10bd7947c15b13c3243aab6369457f97",
      "format": "appimage",
      "exe": [
       "squashfs-root/AppRun"
@@ -370,12 +370,11 @@
    },
    "sources": [
     {
-     "url": "https://github.com/openscad/openscad/archive/40f83a659dc7e319c971bfe78b31f681b192d40d.tar.gz",
-     "name": "SOURCE-OpenSCAD-2026.12.03-40f83a65.tar.gz",
-     "sha256": "1f040d07054f91cc23ef4c36206ff949a8ceab1d171bceb1fb435d2f47e4eef3",
+     "url": "https://github.com/openscad/openscad/archive/72384698442534aa34c79e36158b4d26d3beb837.tar.gz",
+     "name": "SOURCE-OpenSCAD-2026.12.06-72384698.tar.gz",
+     "sha256": "c576f7764dd184b823632a103d419566ed65ba79dee9c615746d905046a39f01",
      "complete": {
-      "name": "SOURCE-OpenSCAD-2026.12.03-40f83a65-complete.tar.gz",
-     "sha256": "7b591830190f995dec6def7415b6ce94d7182e266788b46040a454eb6c6d42d1"
+      "name": "SOURCE-OpenSCAD-2026.12.06-72384698-complete.tar.gz"
      }
     }
    ]
