@@ -410,5 +410,103 @@ class Entry(Tmp):
         self.assertIn("No module named 'form'", next(self.tmp.glob("startup-*.log")).read_text(encoding="utf-8"))
 
 
+class EntryWhileUpdating(Tmp):
+    """A FORM.exe started while the Windows installer replaces the files ({app}\\.updating, form-studio.iss): told,
+    not left blank, and gone at once; a stale marker is ignored and removed."""
+
+    def entry(self):
+        return _load(ROOT / "packaging" / "entry.py", "form_entry_updating")
+
+    def mark(self, pid="4242", age=0.0):
+        p = self.tmp / ".updating"
+        p.write_text(pid, encoding="ascii")
+        if age:
+            t = time.time() - age
+            os.utime(p, (t, t))
+        return p
+
+    def test_no_marker_no_update(self):
+        self.assertFalse(self.entry()._updating(str(self.tmp)))
+
+    def test_a_marker_of_a_running_setup_holds(self):
+        e, p = self.entry(), self.mark()
+        self.assertTrue(e._updating(str(self.tmp), alive=lambda pid: pid == 4242))
+        self.assertTrue(p.exists())
+
+    def test_a_marker_whose_setup_has_gone_is_removed(self):
+        e, p = self.entry(), self.mark()
+        self.assertFalse(e._updating(str(self.tmp), alive=lambda pid: False))
+        self.assertFalse(p.exists())
+
+    def test_a_marker_older_than_ten_minutes_is_removed(self):
+        e, p = self.entry(), self.mark(age=11 * 60)
+        self.assertFalse(e._updating(str(self.tmp), alive=lambda pid: True))
+        self.assertFalse(p.exists())
+
+    def test_a_marker_without_a_process_id_holds_for_ten_minutes(self):
+        e = self.entry()
+        self.mark(pid="")
+        self.assertTrue(e._updating(str(self.tmp), alive=lambda pid: False))
+
+    def test_a_person_is_told_in_a_box_and_it_exits_at_once(self):
+        e = self.entry()
+        calls = []
+        user32 = types.SimpleNamespace(MessageBoxW=lambda *a: calls.append(a) or 1)
+        fake = types.SimpleNamespace(windll=types.SimpleNamespace(user32=user32))
+        env = {k: v for k, v in os.environ.items() if k not in ("CI", "FORM_NO_DIALOG")}
+        with mock.patch.dict(sys.modules, {"ctypes": fake}), mock.patch.dict(os.environ, env, clear=True):
+            self.assertEqual(e._told_updating([], platform="win32"), 0)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], "Form Studio is being updated and opens by itself when it has finished.")
+        self.assertTrue(calls[0][3] & 0x40000, "in front of other windows")
+
+    def test_a_tool_server_exits_with_a_line_and_no_box(self):
+        e = self.entry()
+        calls = []
+        fake = types.SimpleNamespace(windll=types.SimpleNamespace(user32=types.SimpleNamespace(
+            MessageBoxW=lambda *a: calls.append(a))))
+        with mock.patch.dict(sys.modules, {"ctypes": fake}), mock.patch.object(sys, "stderr", io.StringIO()) as err:
+            self.assertEqual(e._told_updating(["-m", "form.mcp_server"], platform="win32"), 1)
+        self.assertEqual(calls, [])
+        self.assertIn("being updated", err.getvalue())
+
+    def test_main_checks_the_app_folder_before_importing_form(self):
+        e = self.entry()
+        self.mark()
+        exe = self.tmp / "FORM.exe"
+        with mock.patch.object(sys, "frozen", True, create=True), mock.patch.object(sys, "executable", str(exe)), \
+                mock.patch.object(sys, "argv", [str(exe), "-m", "form.mcp_server"]), \
+                mock.patch.object(e, "_pid_alive", lambda pid: True), \
+                mock.patch.object(e, "_run", side_effect=AssertionError("must not start")), \
+                mock.patch.object(sys, "stderr", io.StringIO()):
+            self.assertEqual(e.main(), 1)
+
+    def test_the_installer_writes_and_removes_the_marker(self):
+        iss = (ROOT / "packaging" / "windows" / "form-studio.iss").read_text(encoding="utf-8")
+        mark = iss[iss.index("procedure MarkUpdating"):iss.index("procedure UnmarkUpdating")]
+        self.assertIn("ExpandConstant('{app}\\.updating')", mark)
+        self.assertIn("IntToStr(GetCurrentProcessId)", mark, "its process id: a killed Setup's marker is stale")
+        self.assertIn("DeleteFile(UpdatingMarker)", iss[iss.index("procedure UnmarkUpdating"):])
+        step = iss[iss.index("procedure CurStepChanged"):iss.index("procedure DeinitializeSetup")]
+        on = step[step.index("ssInstall"):step.index("ssPostInstall")]
+        self.assertLess(on.index("MarkUpdating();"), on.index("StartWatcher();"), "marked before the copy starts")
+        self.assertIn("UnmarkUpdating();", step[step.index("ssPostInstall"):])
+        deinit = iss[iss.index("procedure DeinitializeSetup"):iss.index("procedure CurUninstallStepChanged")]
+        self.assertIn("UnmarkUpdating();", deinit, "and after a cancel or a rollback")
+        self.assertIn('Name: "{app}\\.updating"', iss[iss.index("[UninstallDelete]"):iss.index("[Code]")])
+
+    def test_the_watcher_tells_a_person_and_still_ends_it_at_once(self):
+        iss = (ROOT / "packaging" / "windows" / "form-studio.iss").read_text(encoding="utf-8")
+        start = iss[iss.index("procedure StartWatcher"):iss.index("procedure StopWatcher")]
+        self.assertIn("Form Studio is being updated and opens by itself when it ' +\n    'has finished.", start)
+        self.assertIn("Popup(", start)
+        self.assertIn("form.mcp_server", start, "not for a tool server")
+        self.assertIn("$told", start, "once per install")
+        self.assertIn("Start-Process", start, "in its own process: ending FORM.exe does not take the notice with it")
+        body = start[start.index("ForEach-Object"):]
+        self.assertLess(body.index("Stop-Process"), body.index("Start-Process"), "ended first, no grace period")
+        self.assertIn('-Notice "', start)
+
+
 if __name__ == "__main__":
     unittest.main()

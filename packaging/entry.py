@@ -53,9 +53,96 @@ def _fallback_report(e: BaseException) -> None:
             pass
 
 
+# The Windows installer writes this file into the app folder while it replaces the files (form-studio.iss,
+# MarkUpdating: its own process id) and removes it when it has finished, cancelled or rolled back.
+UPDATING = ".updating"
+UPDATING_STALE_S = 600.0                      # one left by a Setup that was killed is ignored after 10 minutes
+UPDATING_TEXT = "Form Studio is being updated and opens by itself when it has finished."
+
+
+def _pid_alive(pid: int) -> bool:
+    """Whether a process with this id runs (standard library only: this runs before anything else is imported)."""
+    if pid <= 0:
+        return False
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            k32 = ctypes.windll.kernel32
+            h = k32.OpenProcess(0x1000, False, pid)          # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return k32.GetLastError() == 5               # access denied: it runs, as another user
+            try:
+                code = ctypes.c_ulong(0)
+                return bool(k32.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259   # STILL_ACTIVE
+            finally:
+                k32.CloseHandle(h)
+        except Exception:                    # noqa: BLE001 - unknown: trust the marker's age alone
+            return True
+    import os
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def _updating(folder: str, now: float | None = None, alive=None) -> bool:
+    """True while the installer replaces the files of the app folder `folder`. A marker older than 10 minutes, or
+    whose Setup process has gone, is stale: removed if possible and ignored."""
+    import os
+    import time
+    path = os.path.join(folder, UPDATING)
+    try:
+        mtime = os.stat(path).st_mtime
+    except OSError:
+        return False
+    try:
+        with open(path, encoding="ascii", errors="replace") as f:
+            pid = int(f.read(32).strip() or 0)
+    except (OSError, ValueError):
+        pid = 0
+    stale = (time.time() if now is None else now) - mtime > UPDATING_STALE_S
+    if not stale and pid:
+        stale = not (alive or _pid_alive)(pid)
+    if stale:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return False
+    return True
+
+
+def _told_updating(argv, platform: str | None = None) -> int:
+    """Started while the installer replaces the files: a person (the desktop icon, the Start menu) is told in a native
+    box that Form Studio opens by itself when the update has finished; a tool server, the CLI or another child exits
+    with one line on stderr. Nothing of Form Studio is imported: its files may be half copied."""
+    import os
+    if not _gui_start(argv):
+        try:
+            sys.stderr.write(UPDATING_TEXT + " Start it again then.\n")
+            sys.stderr.flush()
+        except Exception:                    # noqa: BLE001 - no stderr (a windowed start)
+            pass
+        return 1
+    if (platform or sys.platform) == "win32" and not (os.environ.get("CI") or os.environ.get("FORM_NO_DIALOG")):
+        try:
+            import ctypes                    # information icon, in front of other windows
+            ctypes.windll.user32.MessageBoxW(None, UPDATING_TEXT, "Form Studio", 0x40 | 0x10000 | 0x40000)
+        except Exception:                    # noqa: BLE001 - no box: the installer's progress window says it
+            pass
+    return 0
+
+
 def main() -> int:
     multiprocessing.freeze_support()          # the CAD kernel runs in a spawned worker process
     argv = sys.argv[1:]
+    if getattr(sys, "frozen", False):        # before any heavy import: the installer may be replacing the files
+        import os
+        if _updating(os.path.dirname(sys.executable)):
+            return _told_updating(argv)
     if argv[:1] == ["cli"]:                  # `FORM cli ...` typed in CMD or PowerShell prints there, not nowhere
         try:
             from form.app import startup

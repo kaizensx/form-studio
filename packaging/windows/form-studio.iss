@@ -97,6 +97,8 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 [UninstallDelete]
 ; only the program folder's own bundle; never the data or settings listed at the top
 Type: filesandordirs; Name: "{app}\_internal"
+; left only by a Setup that was killed during an update (see MarkUpdating)
+Type: files; Name: "{app}\.updating"
 Type: dirifempty; Name: "{app}"
 
 [Code]
@@ -165,35 +167,81 @@ end;
 // PowerShell ends every FORM.exe that runs from {app} about every 300 ms. It stops when its marker file goes (at
 // ssPostInstall, or in DeinitializeSetup when Setup was cancelled or rolled back) and after 5 minutes at most; what it
 // ended goes to the setup log.
+//
+// Someone who starts Form Studio meanwhile (the desktop icon, the Start menu) is told why nothing opens: the first
+// FORM.exe the watcher ends that is not a tool server (its command line has no form.mcp_server) brings up one notice,
+// "Form Studio is being updated and opens by itself when it has finished.", shown by a separate PowerShell, so
+// ending FORM.exe never takes the notice with it and the watcher does not wait for it. The watcher still ends that
+// FORM.exe at once: a grace period would let it lock FORM.exe or load half a bundle again, the failure 1.2.1 fixed.
+//
+// The marker {app}\.updating (this Setup's process id) says the same to FORM.exe itself (packaging/entry.py): a
+// FORM.exe that gets as far as Python while the watcher is not running (PowerShell blocked, or the moments around the
+// watcher's start) shows the notice and exits, and a tool server exits with a line on stderr. It is removed at
+// ssPostInstall and in DeinitializeSetup; one left by a Setup that was killed is ignored by FORM.exe once that process
+// has gone or after 10 minutes.
 var
-  WatchMarker, WatchLog: String;
+  WatchMarker, WatchLog, UpdatingMarker: String;
+
+function GetCurrentProcessId: Cardinal; external 'GetCurrentProcessId@kernel32.dll stdcall';
+
+procedure MarkUpdating();
+begin
+  UpdatingMarker := ExpandConstant('{app}\.updating');
+  ForceDirectories(ExpandConstant('{app}'));
+  if SaveStringToFile(UpdatingMarker, IntToStr(GetCurrentProcessId), False) then
+    Log('Marked the app folder as being updated: ' + UpdatingMarker)
+  else
+    Log('Could not write ' + UpdatingMarker);
+end;
+
+procedure UnmarkUpdating();
+begin
+  if UpdatingMarker = '' then
+    Exit;
+  DeleteFile(UpdatingMarker);
+  UpdatingMarker := '';
+end;
 
 procedure StartWatcher();
 var
-  Script: String;
+  Script, Notice: String;
   Code: Integer;
 begin
   WatchMarker := ExpandConstant('{tmp}\form-watch.on');
   WatchLog := ExpandConstant('{tmp}\form-watch.log');
   Script := ExpandConstant('{tmp}\form-watch.ps1');
+  Notice := ExpandConstant('{tmp}\form-notice.ps1');
   SaveStringToFile(WatchMarker, 'installing', False);
+  // 4160 = information icon (64) + always on top (4096); the notice closes itself after 2 minutes
+  SaveStringToFile(Notice,
+    '$null = (New-Object -ComObject WScript.Shell).Popup(''Form Studio is being updated and opens by itself when it ' +
+    'has finished.'', 120, ''Form Studio'', 4160)' + #13#10, False);
   SaveStringToFile(Script,
-    'param([string]$App, [string]$Marker, [string]$Log)' + #13#10 +
+    'param([string]$App, [string]$Marker, [string]$Log, [string]$Notice)' + #13#10 +
     '$dir = $App.TrimEnd([char]92) + [char]92' + #13#10 +
     '$end = (Get-Date).AddMinutes(5)' + #13#10 +
+    '$told = $false' + #13#10 +
+    '$null = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue' + #13#10 +
     'while ((Test-Path -LiteralPath $Marker) -and ((Get-Date) -lt $end)) {' + #13#10 +
     '  Get-Process -Name FORM -ErrorAction SilentlyContinue | Where-Object {' + #13#10 +
     '    try { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } catch { $false }' + #13#10 +
     '  } | ForEach-Object {' + #13#10 +
     '    $id = $_.Id' + #13#10 +
+    '    $cmd = ''''' + #13#10 +
+    '    try { $cmd = [string](Get-CimInstance -ClassName Win32_Process -Filter (''ProcessId='' + $id) -ErrorAction Stop).CommandLine } catch { }' + #13#10 +
     '    Stop-Process -Id $id -Force -ErrorAction SilentlyContinue' + #13#10 +
     '    Add-Content -LiteralPath $Log -Value ((Get-Date -Format ''HH:mm:ss.fff'') + '' ended FORM.exe process '' + $id + '' that started during the install'')' + #13#10 +
+    '    if ((-not $told) -and ($cmd.ToLower().IndexOf(''form.mcp_server'') -lt 0)) {' + #13#10 +
+    '      $told = $true' + #13#10 +
+    '      Start-Process -FilePath (Join-Path $PSHOME ''powershell.exe'') -WindowStyle Hidden -ArgumentList (''-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'' + $Notice + ''"'')' + #13#10 +
+    '      Add-Content -LiteralPath $Log -Value ((Get-Date -Format ''HH:mm:ss.fff'') + '' Form Studio was started during the install; told the person it opens by itself when the update has finished'')' + #13#10 +
+    '    }' + #13#10 +
     '  }' + #13#10 +
     '  Start-Sleep -Milliseconds 300' + #13#10 +
     '}' + #13#10, False);
   if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
       '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + Script + '" -App "' +
-      ExpandConstant('{app}') + '" -Marker "' + WatchMarker + '" -Log "' + WatchLog + '"',
+      ExpandConstant('{app}') + '" -Marker "' + WatchMarker + '" -Log "' + WatchLog + '" -Notice "' + Notice + '"',
       '', SW_HIDE, ewNoWait, Code) then
     Log('Watching for FORM.exe started from the app folder during the install.')
   else
@@ -219,17 +267,22 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssInstall then
   begin
+    MarkUpdating();                            // first: a FORM.exe that starts from here on is told, not left blank
     StopToolServers();                         // any started since PrepareToInstall
     StartWatcher();
   end;
   if CurStep = ssPostInstall then
+  begin
     StopWatcher();
+    UnmarkUpdating();
+  end;
 end;
 
-// Always called as Setup ends: after a cancel or a rollback the watcher is stopped here.
+// Always called as Setup ends: after a cancel or a rollback the watcher is stopped and the marker removed here.
 procedure DeinitializeSetup();
 begin
   StopWatcher();
+  UnmarkUpdating();
 end;
 
 // Uninstall only (an upgrade never comes here). Agents keep no "form" server that points at the deleted FORM.exe;

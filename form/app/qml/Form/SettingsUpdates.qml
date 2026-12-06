@@ -24,11 +24,14 @@ Column {
     property var netInfo: null
     property var bundle: null
     property string closing: ""             // "Closing Form Studio to put 1.0.2 in place…" between the click and the quit
+    property string closingNotice: ""       // what happens next: it closes, installs and opens again by itself
     readonly property var failed: app && app.outcome && app.outcome.state === "failed" ? app.outcome : null
-    // Restart to update / Roll back / Retry: the engine starts the helper, the page says what happens, then the app
-    // quits (a moment later, so the words are seen). A refusal is shown and nothing quits.
+    // Restart to update / Roll back / Retry: the engine starts the helper, the page says what happens (closes, puts it
+    // in place, opens again by itself; the Windows installer takes 1-3 minutes with a progress window), then the app
+    // quits a few seconds later, so the words are read. A refusal is shown and nothing quits.
     function restartFor(path) {
-        return Store.post(path, {}).then(function (r) { sp.closing = r.text || "Closing Form Studio…"; quitSoon.start() },
+        return Store.post(path, {}).then(function (r) { sp.closing = r.text || "Closing Form Studio…"; sp.closingNotice = r.notice || ""
+                                                         quitSoon.interval = sp.closingNotice !== "" ? 4500 : 900; quitSoon.start() },
                                          function (e) { Store.fail(e); sp.loadApp() })
     }
     Timer { id: quitSoon; interval: 900; onTriggered: Qt.quit() }
@@ -82,6 +85,9 @@ Column {
                         else if (u && !u.enabled) Store.updatesOff(u)
                         else if (u && u.latest) Store.toast("Form Studio " + u.current + " is up to date")
                         else Store.toast("Could not reach GitHub", "Nothing changed. Try again later.") }) }) } } }
+        // the moment before the app closes for an update: it opens again by itself, so nobody waits on an empty screen
+        Note { objectName: "setupClosingNotice"; width: parent.width; kind: "blue"; visible: sp.closingNotice !== ""
+            title: "Form Studio opens again by itself"; text: sp.closingNotice }
         // the last update could not be put in place: why (from the helper's log), Retry, and the installer
         Plate { objectName: "setupUpdateFailed"; visible: !!sp.failed
             Line { title: sp.failed && sp.failed.action === "rollback" ? "Going back did not work" : "The update was not put in place"

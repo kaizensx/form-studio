@@ -156,12 +156,28 @@ class WindowsScripts(Fixture):
     def test_an_installer_copy_runs_the_new_installer_silently(self):
         current, h = self.helper(mode="installer")
         text = h["script"].read_bytes().decode("ascii")
-        self.assertIn('start "" /wait "%FU_NEW%" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS '
+        self.assertIn('start "" /wait "%FU_NEW%" /SILENT /SP- /SUPPRESSMSGBOXES /NOCANCEL /NORESTART /CLOSEAPPLICATIONS '
                       '/FORCECLOSEAPPLICATIONS /NORESTARTAPPLICATIONS /DIR="%FU_APP%" /LOG="%FU_SETUPLOG%"', text)
+        # its progress window shows for the 1-3 minutes of the copy (/VERYSILENT left the screen empty), and nothing
+        # asks: no wizard page, no startup prompt, no message box, no "Exit Setup?" box
+        self.assertNotIn("/VERYSILENT", text)
+        for arg in ("/SILENT", "/SP-", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART"):
+            self.assertIn(arg, appupdate.INNO_ARGS)
         self.assertIn('if not "%rc%"=="0" goto setup_failed', text)
         self.assertNotIn('move "%FU_APP%"', text)                       # never swaps an installed folder
         self.assertIn("RESULT failed The installer stopped with code %rc%", text)
         self.assertTrue(h["env"]["FU_SETUPLOG"].endswith("setup-9.9.9.log"))
+
+    def test_the_app_says_it_opens_again_by_itself_before_it_closes(self):
+        text = appupdate.closing_notice("installer", platform_name="win32")
+        self.assertIn("opens again by itself", text)
+        self.assertIn("1 to 3 minutes", text)
+        self.assertIn("progress window", text)
+        swap = appupdate.closing_notice("swap", platform_name="darwin")
+        self.assertIn("opens again by itself", swap)
+        self.assertIn("new version", swap)
+        self.assertNotIn("minutes", swap)
+        self.assertIn("earlier version back", appupdate.closing_notice("swap", "rollback", platform_name="win32"))
 
     def test_the_helper_never_runs_inside_the_app_folder(self):
         cfg = cfg_for(self.tmp / "app")                                  # a portable copy with its data inside

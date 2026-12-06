@@ -56,6 +56,22 @@ def run(ui):
     ui.settle(400)
     crop(ui, up, f"updates-{t}")
 
+    # the moment before it closes for an update (Restart to update quits the app, so the words the engine returns are
+    # set here): it says Form Studio opens again by itself, and on Windows that the installer takes 1 to 3 minutes
+    from form import appupdate as au
+    page_item = ui.item("updatesPage")
+    page_item.setProperty("closing", "Closing Form Studio to put 1.9.0 in place…")
+    page_item.setProperty("closingNotice", au.closing_notice("installer", platform_name="win32"))
+    cn = ui.wait_until(lambda: ui.find(name="setupClosingNotice"), 20, "the closing notice")
+    ui.wait_until(lambda: cn.property("visible"), 20, "the closing notice shows")
+    ui.check(any("opens again by itself" in s for s in ui.texts(cn)), f"it opens again by itself: {ui.texts(cn)}")
+    ui.check(any("1 to 3 minutes" in s for s in ui.texts(cn)), f"how long: {ui.texts(cn)}")
+    ui.scroll_to(cn, 0.1)
+    ui.settle(300)
+    crop(ui, cn, f"update-closing-{t}")
+    page_item.setProperty("closingNotice", "")
+    page_item.setProperty("closing", "")
+
     # offline and network
     off = ui.item("setupOffline")
     ui.scroll_to(off, 0.1)

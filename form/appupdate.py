@@ -882,14 +882,26 @@ def win_swap_script() -> str:
     ] + _win_tail())
 
 
-INNO_ARGS = ("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/FORCECLOSEAPPLICATIONS",
-             "/NORESTARTAPPLICATIONS")
+# /SILENT, not /VERYSILENT: no wizard page and no question, but Inno Setup's progress window shows while the files are
+# copied (1-3 minutes), so nobody stares at an empty screen. /SP- skips the startup prompt, /SUPPRESSMSGBOXES answers
+# every suppressible box with its default, /NOCANCEL keeps the "Exit Setup?" box (not suppressible) from coming up.
+INNO_ARGS = ("/SILENT", "/SP-", "/SUPPRESSMSGBOXES", "/NOCANCEL", "/NORESTART", "/CLOSEAPPLICATIONS",
+             "/FORCECLOSEAPPLICATIONS", "/NORESTARTAPPLICATIONS")
+
+
+def closing_notice(mode: str, action: str = "apply", platform_name: str | None = None) -> str:
+    """What the app says in the moment before it closes for an update or a rollback (Settings › Updates & network)."""
+    if mode == "installer" and (platform_name or sys.platform).startswith("win"):
+        return ("Form Studio closes, installs the update and opens again by itself. This takes about 1 to 3 minutes; "
+                "a progress window shows it.")
+    what = "puts the earlier version back" if action == "rollback" else "puts the new version in place"
+    return f"Form Studio closes, {what} and opens again by itself in a few seconds."
 
 
 def win_installer_script() -> str:
-    """The Windows helper for a copy the installer put there: it runs the new installer silently into the same folder
-    (Inno Setup closes what still holds its files, keeps Apps & features and the shortcuts right), then starts the
-    app. The installer's own log goes to FU_SETUPLOG."""
+    """The Windows helper for a copy the installer put there: it runs the new installer into the same folder with its
+    progress window and no questions (Inno Setup closes what still holds its files, keeps Apps & features and the
+    shortcuts right), then starts the app. The installer's own log goes to FU_SETUPLOG."""
     return "\r\n".join(_win_head() + [
         ":app_closed",
         "call :tools",

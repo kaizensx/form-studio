@@ -219,6 +219,9 @@ def route_post(st, path: str, body: dict):
         from . import appupdate
         fn = appupdate.apply if path.endswith("apply") else appupdate.rollback
         out = _wrap(lambda: fn(cfg, appupdate.busy_reason(st)))
+        # said before the app closes: it opens again by itself (the installer: 1-3 minutes, with a progress window)
+        out.setdefault("notice", appupdate.closing_notice(out.get("mode", ""),
+                                                          "apply" if path.endswith("apply") else "rollback"))
         st.activity(None, "setup", ("Updating to " if path.endswith("apply") else "Going back to ") +
                     f"Form Studio {out['version']} on restart", by="you")
         return out
