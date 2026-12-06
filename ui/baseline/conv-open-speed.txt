@@ -1,0 +1,1 @@
+conv open (processor-drawn, 1440x900): median first frame 43.3 ms, shown 1708.8 ms, built 3035.1 ms, longest frame gap 591.9 ms, longest frame drawn 515.7 ms, frames 37 (9 drawn in over 40 ms before it was built), processor time 12689.0 ms; shader effects alive in the open workspace 46 (QQuickItem 16, QQuickMultiEffect 16, Shadow 10, Room 2, Glow 1, Fade 1)

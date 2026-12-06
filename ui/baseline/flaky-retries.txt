@@ -1,0 +1,1 @@
+flaky retry: test_designing_show_light (designing_show.py) passed on the retry; the first run: FAIL journey_a_design_is_made (38.4s)  screenshot: /home/runner/work/_temp/ui-shots/fail-designing_show-journey_a_design_is_made.png  tree: /home/runner/work/_temp/ui-shots/fail-designing_show-journey_a_design_is_made.json
