@@ -32,6 +32,8 @@ result fields to read: `references/verify.md`, the same text as `design_guide(to
 7. **Report** the revision number, what was verified and how (looked, measured, proved), what is assumed, and what
    was not verified. Words such as "done", "works" and "fits" need a row behind them. Name the files with their
    paths from `verify`'s `output_files`: they are the head revision's only (STEP, STL, 3MF, a pair per part,
-   documents such as the parts list or cost); numbers you quote come from that same revision.
+   documents such as the parts list or cost); numbers you quote come from that same revision. Every file a tool
+   hands on (G-code, drawings, board fab files, renders, reports, flat patterns) is in the design's `outputs/`
+   folder and listed in that tool's `delivered`; earlier revisions' files are in `outputs/history/`.
 
 Stop and fix when any step disagrees with the request. Do not report first and verify later.

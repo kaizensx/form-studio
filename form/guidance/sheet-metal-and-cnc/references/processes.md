@@ -48,11 +48,18 @@ CNC (3-axis unless the person has more)
       margin_bottom, or the extra of stock size) and the outline is cut round the part into that skin, no tabs. "one"
       (or "tabs") is a single setup with the outline cut through on tabs, on a plate or spoilboard; a router and a
       part with no straight side to hold get that. Each setup's workholding.text says what holds it, where and how
-      deep the cuts go below the blank.
+      deep the cuts go below the blank. The vise keeps 3 mm clear under a chamfer cut along a gripped edge and
+      grips lower when it must; with no room left to grip, the plan clamps the part to a plate and says why.
+      stock: not given is a sawn blank 3 mm larger a side, outline machined all round; {"margin_xy": 0} is a
+      cut-to-size blank. Wide faces get a face mill (yours, else one from the library, marked assumed;
+      face_mill: "off" faces with the end mill). Every drilled hole is spotted first with a spot drill or pointed
+      chamfer mill from the tools (spot: false leaves it out; with no such tool the plan says so).
     cam_post(project, machine="grbl" | "linuxcnc" | "fanuc" | "haas" | "marlin")
       writes the G-code, reads it back as that controller would and runs it on a stock model: gouge, leftover,
       rapids through stock, holder collisions, cycle time. Always "simulated, not proven on a machine". The verdict
       fails on leftover beyond leftover_tolerance, on an unreached feature and on a move beyond machine.travel.
+      The programs of every setup (one file per tool on grbl and marlin) and setup-sheet.md are delivered to the
+      design's outputs/cam/ folder, named <design>_rNN_...; the result's delivered lists them. Quote the paths whole.
     cam_simulate(project) says whether that simulation is still current after a change.
 
   Worked block (built as written)
@@ -204,6 +211,9 @@ COST (when the person asks, or to choose a process)
   * Deliverables: the outputs folder gets the report, the lines CSV, the cost curve (CSV and PNG chart, crossovers
     marked, the published mould range as a band) and the sensitivity table. Quote the top sensitivity rows.
   * Mould: the geometry model in today's prices, beside the published low/typical/high tool price (mould_range).
+    A small part's tool is a simple tool plus each side action, counted as the tool parts that move (one slide per
+    side of the tool, one lifter per region); an undercut under 4 mm² is noted, not priced. The "Side actions" line
+    says how the count was made: quote it.
   * A part that fails moulding (thick sections, no draft): redesign lists the changes. Build the cored, drafted
     variant as its own design, check it (manufacturability, injection), then cost_compare(project, variants=[id]).
 

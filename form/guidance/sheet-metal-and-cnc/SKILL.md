@@ -27,17 +27,17 @@ The process shapes the part from the first feature. Rules per process, the calls
 5. **Fix by parameter first.** When the design has the parameter (a corner radius, a wall), change it with
    `commit_change()`; otherwise `apply_fix(project, process=, fix=)` writes the fix as a feature and proves it by
    checking the new head. Run the check again either way.
-6. **Prove the output of that process:** sheet metal `flat_pattern()` (folded back to within 0.01 mm), then
-   `bend_order()`, `cut_file_check()` and, when a service is named, `service_preflight()`; CNC `cam_plan()` then
-   `cam_post(machine=...)`, which simulates the posted file: gouge, leftover, collisions, cycle time. Read the
-   plan's `unreached` (features no setup reaches, with `proposed_setups`) and add those setups; leftover and
-   unreached features fail the verdict. Every option key is strict: a misspelt one is refused, never dropped.
-   Say how the part is held, from the plan's `workholding` and each setup's `workholding.text`: on a machining
-   centre the default turns the part over and faces its underside to thickness (two setups, no tabs, nothing cut
-   below the blank); one setup with tabs only when asked (`workholding="one"`) or when the part cannot be held
-   turned over, and then name the plate or spoilboard under it and how deep the cuts go into it. Quote the
-   machine the cycle time used (`machine_assumed` when none was named). The blank is oversize by default; plan an
-   exact-size blank only when asked. Say a library face mill is assumed, or give the person's own.
+6. **Prove the output of that process:** sheet metal `flat_pattern()` (folded back to within 0.01 mm; K from DIN
+   6935; DXF with BEND_ZONE and notes, flat STEP), `bend_order()`, `cut_file_check()`, `service_preflight()` for a
+   named service; CNC `cam_plan()` then `cam_post(machine=...)`, which simulates the posted file: gouge, leftover,
+   collisions, cycle time. Add the setups in `unreached` (`proposed_setups`); leftover and unreached features fail
+   the verdict. Option keys are strict: a misspelt one is refused, never dropped. Say how the part is held, from
+   `workholding` and each setup's `workholding.text`: on a machining centre the default turns the part over and
+   faces its underside (two setups, no tabs, nothing cut below the blank, 3 mm vise clearance under chamfers); one
+   setup with tabs only when asked (`workholding="one"`) or when it cannot be held turned over, then name the plate
+   under it. Quote `machine_assumed`. The blank is oversize unless asked; say an assumed library face mill and
+   that holes are spot drilled first. Hand over `delivered`: G-code and setup sheet in `outputs/cam/`, flat DXF
+   and STEP, with their whole paths.
 7. **Cost when asked:** `cost_compare(project, quantities=[1, 10, 100, 1000], options={"fdm": {"material": "PETG"},
    "cnc": {"stock": "AL-6061"}, "injection": {"resin": "ABS"}})` says which process is cheapest at each quantity and
    where they cross, in the materials asked; every rate is sourced, the person's or assumed. Hand over its files (the
