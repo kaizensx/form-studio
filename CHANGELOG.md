@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Windows: an update no longer fails with "files of Form Studio were still in use" when an agent app keeps restarting Form Studio's tool server. The installer now keeps ending any Form Studio program started from the app folder until it has finished copying, so the update goes through and no "Failed to start embedded python interpreter!" message appears.
+
 ## 1.2.0 (2026-12-05)
 
 Form Studio 1.2.0 is about what you take away from a design and how much you can trust it. Every file a tool makes

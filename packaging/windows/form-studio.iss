@@ -158,6 +158,80 @@ begin
   Result := '';
 end;
 
+// The watcher. Ending the tool servers once is not enough: an agent app (Claude Desktop and others) starts its tool
+// server again within a second when it dies, and a FORM.exe started while the files are being replaced locks FORM.exe
+// (Setup gave up after 4 s with code 5 and rolled back) or starts on half a bundle ("Failed to start embedded python
+// interpreter!"). So from ssInstall (before [InstallDelete] and the file copy) until the install has finished, a hidden
+// PowerShell ends every FORM.exe that runs from {app} about every 300 ms. It stops when its marker file goes (at
+// ssPostInstall, or in DeinitializeSetup when Setup was cancelled or rolled back) and after 5 minutes at most; what it
+// ended goes to the setup log.
+var
+  WatchMarker, WatchLog: String;
+
+procedure StartWatcher();
+var
+  Script: String;
+  Code: Integer;
+begin
+  WatchMarker := ExpandConstant('{tmp}\form-watch.on');
+  WatchLog := ExpandConstant('{tmp}\form-watch.log');
+  Script := ExpandConstant('{tmp}\form-watch.ps1');
+  SaveStringToFile(WatchMarker, 'installing', False);
+  SaveStringToFile(Script,
+    'param([string]$App, [string]$Marker, [string]$Log)' + #13#10 +
+    '$dir = $App.TrimEnd([char]92) + [char]92' + #13#10 +
+    '$end = (Get-Date).AddMinutes(5)' + #13#10 +
+    'while ((Test-Path -LiteralPath $Marker) -and ((Get-Date) -lt $end)) {' + #13#10 +
+    '  Get-Process -Name FORM -ErrorAction SilentlyContinue | Where-Object {' + #13#10 +
+    '    try { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) } catch { $false }' + #13#10 +
+    '  } | ForEach-Object {' + #13#10 +
+    '    $id = $_.Id' + #13#10 +
+    '    Stop-Process -Id $id -Force -ErrorAction SilentlyContinue' + #13#10 +
+    '    Add-Content -LiteralPath $Log -Value ((Get-Date -Format ''HH:mm:ss.fff'') + '' ended FORM.exe process '' + $id + '' that started during the install'')' + #13#10 +
+    '  }' + #13#10 +
+    '  Start-Sleep -Milliseconds 300' + #13#10 +
+    '}' + #13#10, False);
+  if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+      '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + Script + '" -App "' +
+      ExpandConstant('{app}') + '" -Marker "' + WatchMarker + '" -Log "' + WatchLog + '"',
+      '', SW_HIDE, ewNoWait, Code) then
+    Log('Watching for FORM.exe started from the app folder during the install.')
+  else
+    Log('Could not start the watcher for FORM.exe during the install: ' + SysErrorMessage(Code));
+end;
+
+procedure StopWatcher();
+var
+  Lines: TArrayOfString;
+  I: Integer;
+begin
+  if WatchMarker = '' then
+    Exit;
+  DeleteFile(WatchMarker);
+  WatchMarker := '';
+  Sleep(400);                                  // its last round finishes and writes its log
+  if LoadStringsFromFile(WatchLog, Lines) then
+    for I := 0 to GetArrayLength(Lines) - 1 do
+      Log('Watcher: ' + Lines[I]);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then
+  begin
+    StopToolServers();                         // any started since PrepareToInstall
+    StartWatcher();
+  end;
+  if CurStep = ssPostInstall then
+    StopWatcher();
+end;
+
+// Always called as Setup ends: after a cancel or a rollback the watcher is stopped here.
+procedure DeinitializeSetup();
+begin
+  StopWatcher();
+end;
+
 // Uninstall only (an upgrade never comes here). Agents keep no "form" server that points at the deleted FORM.exe;
 // the modules (several GB) go only on a yes; designs and settings are never deleted.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

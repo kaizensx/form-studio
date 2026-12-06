@@ -277,6 +277,33 @@ class ToolServers(unittest.TestCase):
         self.assertIn("StopToolServers();", unin, "the uninstaller ends them too")
         self.assertIn("CloseApplications=yes", iss, "a window that is open is still asked to close")
 
+    def test_the_installer_keeps_ending_them_during_the_file_copy(self):
+        """An agent app starts its tool server again within a second (the 1.0.3 -> 1.2.0 update on Windows: FORM.exe
+        locked, Setup rolled back with code 5): a watcher ends every FORM.exe from {app} from ssInstall until the
+        install has finished or was rolled back."""
+        iss = (ROOT / "packaging" / "windows" / "form-studio.iss").read_text(encoding="utf-8")
+        start = iss[iss.index("procedure StartWatcher"):iss.index("procedure StopWatcher")]
+        self.assertIn("-Name FORM", start, "every FORM.exe, the app as well as tool servers")
+        self.assertIn("ExpandConstant('{app}')", start, "only those that run from the folder being replaced")
+        self.assertIn("StartsWith($dir", start)
+        self.assertIn("Stop-Process", start)
+        self.assertIn("Start-Sleep -Milliseconds 300", start, "fast enough to beat an agent's restart")
+        self.assertIn("Test-Path -LiteralPath $Marker", start, "it stops when its marker goes")
+        self.assertIn("AddMinutes(5)", start, "and never outlives a Setup that was killed")
+        self.assertIn("ewNoWait", start, "it runs beside the file copy")
+        self.assertIn("-WindowStyle Hidden", start)
+        stop = iss[iss.index("procedure StopWatcher"):iss.index("procedure CurStepChanged")]
+        self.assertIn("DeleteFile(WatchMarker)", stop)
+        step = iss[iss.index("procedure CurStepChanged"):iss.index("procedure DeinitializeSetup")]
+        on = step[step.index("ssInstall"):step.index("ssPostInstall")]
+        self.assertIn("StartWatcher();", on, "started before [InstallDelete] and the copy")
+        self.assertIn("StopToolServers();", on)
+        self.assertIn("StopWatcher();", step[step.index("ssPostInstall"):], "stopped once the install is done")
+        deinit = iss[iss.index("procedure DeinitializeSetup"):iss.index("procedure CurUninstallStepChanged")]
+        self.assertIn("StopWatcher();", deinit, "and after a cancel or a rollback")
+        self.assertEqual(iss.count("procedure CurStepChanged("), 1)
+        self.assertEqual(iss.count("procedure DeinitializeSetup("), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
