@@ -193,7 +193,7 @@ def _err(msg: str, hint: str = ""):
 
 def check_overrides(process: str, overrides) -> dict:
     """overrides={rule id: {"fail": x, "warn": y}}: every id a rule of this process, every limit a number. An unknown
-    id was ignored, and the check ran on the table's limit while the agent believed its own."""
+    id was ignored, and the check ran on the table's limit while the agent believed its own (audit 2026-12-04)."""
     from ..strict import strict_keys
     if not overrides:
         return {}

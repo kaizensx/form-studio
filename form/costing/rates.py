@@ -223,7 +223,7 @@ MATERIAL_PREFIXES = ("fdm.material.", "cnc.stock.", "im.resin.", "lpbf.powder.",
 
 def check_overrides(overrides, ids) -> dict:
     """Rates given for one call: every id one a model reads and every value a number >= 0, else refused naming it.
-    An unknown id was kept and never read, so the estimate silently used the table's rate."""
+    An unknown id was kept and never read, so the estimate silently used the table's rate (audit 2026-12-04)."""
     from ..strict import _closest
     if overrides is None:
         return {}

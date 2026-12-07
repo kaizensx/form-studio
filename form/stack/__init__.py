@@ -400,7 +400,7 @@ def _check_keys(tolerances, dist, specs: dict) -> None:
 
 def _check_alpha(alpha, raw: dict) -> None:
     """alpha={part id | "*": 1/K}: every key a part of this design. A part id it does not have would be ignored and the
-    thermal shift computed without it: refused, naming the parts there are."""
+    thermal shift computed without it (audit 2026-12-04): refused, naming the parts there are."""
     if not alpha:
         return
     parts = {str(x.get("id") if isinstance(x, dict) else x) for x in (raw.get("parts") or [])}

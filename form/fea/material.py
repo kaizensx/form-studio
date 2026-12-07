@@ -118,7 +118,7 @@ def _from_library(key: str) -> dict:
 def check_given(material, where: str = "material") -> dict:
     """A material given as values: every key known, one name per value, each a finite number in its range. Returns
     the dict without None values; raises StudioError naming the key. A value under a key the study does not read
-    would be dropped and the study run on another number."""
+    would be dropped and the study run on another number (audit 2026-12-04)."""
     from ..strict import strict_keys
     given = strict_keys(material, GIVEN_KEYS, where)
     given = {k: v for k, v in given.items() if v is not None}

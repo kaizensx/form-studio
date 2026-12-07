@@ -549,7 +549,7 @@ def _part_ids(st, p: dict, rev: int | None = None) -> list:
 
 def check_part_materials(materials: dict, parts: list) -> None:
     """materials={part id: material} names parts the design has; a part id it does not have would be ignored and the
-    study run with another material, so it is refused, naming the parts there are."""
+    study run with another material (audit 2026-12-04), so it is refused, naming the parts there are."""
     ids = [pid_ for pid_, _ in parts]
     if not ids:
         raise _err(f"materials names part{'s' if len(materials) > 1 else ''} {', '.join(repr(k) for k in materials)}, "

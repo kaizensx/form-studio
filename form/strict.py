@@ -1,6 +1,6 @@
 """Strict reading of the dicts and choices a tool is given: a key or value the tool does not know is refused, never
 dropped. A dropped key is the worst kind of error: the agent states the right number, the tool uses another, and the
-result reads as success (about 25 parsers read with .get() and ignored the rest).
+result reads as success (audit 2026-12-04: about 25 parsers read with .get() and ignored the rest).
 
     strict_keys(fixture, {"type", "faces", "dir"}, "strength_study fixtures[0]")
     strict_choice(zero, ("top", "bottom", "part_top"), "cam_plan zero")
