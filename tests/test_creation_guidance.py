@@ -1,4 +1,4 @@
-"""Guidance, routing and the creation bench (WP4): design_brief's route, plan_design's helper check and executable
+"""Guidance, routing and the creation bench: design_brief's route, plan_design's helper check and executable
 steps, multi-part plans that must declare parts, clearances and magnet stock, exemplars as decomposed steps and
 routed search, the guide's skeleton-first lead (its FeatureDesign example builds), feature-level candidates on a
 shared upstream checkpoint, and the scripted agent's bench on two briefs."""
@@ -127,7 +127,7 @@ class Exemplars(unittest.TestCase):
         cat = [{"name": "x", "route": {"all": ["planter"], "any": ["hex"]}}]
         self.assertEqual(exemplars.routed("a hex planter", cat), ["x"])
 
-    @unittest.skipUnless((ROOT / "form" / "exemplars" / "hero_helmet.py").is_file(), "hero_helmet.py not present yet (WP3)")
+    @unittest.skipUnless((ROOT / "form" / "exemplars" / "hero_helmet.py").is_file(), "hero_helmet.py not present yet")
     def test_failing_query_returns_the_hero_helmet_first(self):
         self.assertEqual(exemplars.search(FAILING_QUERY)[0]["name"], "hero_helmet")
 

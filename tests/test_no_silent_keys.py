@@ -1,7 +1,7 @@
 """No tool drops a key it does not know. For every MCP tool argument that is an object, a list of objects, a list of
 free values or an enum (read from the tools' own schemas, so a new tool is covered the day it is added), the tool is
 called with a bogus key or value and must refuse, naming it. A dropped key is the worst error a tool can make: the
-agent states the right number, the tool uses another, and the result reads as success (audit 2026-12-04).
+agent states the right number, the tool uses another, and the result reads as success.
 
 The probe is cheap: no design is built. Every other argument is a placeholder and the project does not exist, so a tool
 passes only when it reads its arguments strictly before it opens anything (form/strict.py). PROBES gives a tool the

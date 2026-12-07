@@ -1,4 +1,4 @@
-"""Exact SubD to CAD (WP1): creases, open borders, merged B-spline faces, named regions and the measured report.
+"""Exact SubD to CAD: creases, open borders, merged B-spline faces, named regions and the measured report.
 
 Every threshold here is checked against a measurement from form.craft.subd_report (deviation from a level-6
 Catmull-Clark limit mesh, seam angles, BRepCheck, STEP round trip); none is assumed."""

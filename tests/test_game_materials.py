@@ -1,4 +1,4 @@
-"""Game materials, masks and bake (WP7): the procedural library, materials() read from a design's source without
+"""Game materials, masks and bake: the procedural library, materials() read from a design's source without
 running it, request checks that answer 400 not 500, the per-island texel and normal-detail measures, Blender's
 lifetime (killed with Form Studio, stale work folders removed), and (with Blender) one bake with the library.
 

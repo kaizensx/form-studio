@@ -74,7 +74,7 @@ def board_key(board: dict) -> str:
 
 def check_refs(board: dict, heights: dict | None, connectors: dict | None, faces: dict | None) -> None:
     """heights=, connectors= and faces= name parts of this board. A reference it does not have was dropped (a height
-    "not used", an override never applied) while the import read as done (audit 2026-12-04): refused, naming it."""
+    "not used", an override never applied) while the import read as done: refused, naming it."""
     refs = {c["ref"] for c in board["components"]}
     for where, given in (("heights", heights), ("connectors", connectors), ("faces", faces)):
         bad = [k for k in (given or {}) if k not in refs]

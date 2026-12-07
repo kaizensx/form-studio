@@ -73,7 +73,7 @@
       <header class="hx-copy">
         <a class="hx-pill mono" href="https://github.com/kaizensx/form-studio/releases/latest"><b>1.2.1</b><span>Form Studio 1.2.1 is here</span></a>
         <h1 id="hx-title">Describe a part.<br> Get editable CAD.</h1>
-        <p class="hx-lede">Form Studio builds parts and assemblies as parametric CAD, one named feature per operation. Scroll to take this two-stage planetary gearbox apart: each part along its explode vector, each feature with the parameters it reads.</p>
+        <p class="hx-lede">Form Studio builds parts and assemblies as parametric CAD, one named feature per operation. Scroll down to take this two-stage planetary gearbox apart.</p>
         <p class="hx-act"><a class="btn primary" href="#download" id="cta-dl"><span>Download</span></a><a class="btn" href="#demos"><span>See it work</span></a></p>
       </header>
       <div class="hx-view" id="hx-view">
@@ -97,7 +97,7 @@
     <header class="h-head">
       <p class="h-eye mono rv"><span>01</span>History</p>
       <h2 id="hs-title" class="rv">Every feature, in the order it was built.</h2>
-      <p class="h-lede rv">Each feature adds to the part or cuts from it, and keeps its own values. Scroll to rebuild the pan-tilt yoke; point at a feature to see what it does.</p>
+      <p class="h-lede rv">Each feature adds to the part or cuts from it, and keeps its own values. Scroll to rebuild the pan-tilt yoke. Point at a feature to see what it does.</p>
     </header>
     <div class="hs-stage" id="hs-stage">
       <div class="hs-view"><canvas id="hs-c" aria-hidden="true"></canvas><div class="hs-card" id="hs-card" hidden></div></div>
@@ -139,7 +139,7 @@
     <header class="h-head">
       <p class="h-eye mono rv"><span>03</span>Designs</p>
       <h2 id="gal-title" class="rv">Built and checked by the engine.</h2>
-      <p class="h-lede rv">Each design is written as code, built in the kernel and checked part against part. Hover over one, or bring it to the middle of a phone's screen, to take it apart.</p>
+      <p class="h-lede rv">Each design is written as code, built in the kernel and checked part against part. Hover over one to take it apart (on a phone, scroll it to the middle of the screen).</p>
     </header>
     <ul class="gal" id="gal" aria-label="Showcase designs"></ul>
   </div>
@@ -149,8 +149,8 @@
   <div class="wrap">
     <header class="h-head">
       <p class="h-eye mono rv"><span>04</span>See it work</p>
-      <h2 id="demo-title" class="rv">Real output, to work with.</h2>
-      <p class="h-lede rv">Geometry from the kernel, motion from the design's own joints and couplings, numbers from its checks.</p>
+      <h2 id="demo-title" class="rv">Try it on the real designs.</h2>
+      <p class="h-lede rv">The geometry comes from the kernel, the motion from each design's joints and couplings, and the numbers from its checks.</p>
     </header>
     <div class="dm rv" id="dm">
       <div class="dm-tabs" role="tablist" aria-label="Demonstrations" data-scroll>
@@ -158,7 +158,7 @@
         <button role="tab" type="button" id="dt-joint" aria-controls="dp-joint" aria-selected="false" tabindex="-1"><span class="mono">02</span><b>Move the joints</b><em>Pan and tilt, through their checked ranges</em></button>
         <button role="tab" type="button" id="dt-vise" aria-controls="dp-vise" aria-selected="false" tabindex="-1"><span class="mono">03</span><b>Close the vise</b><em>The jaw on its slide, driven by the lead screw</em></button>
         <button role="tab" type="button" id="dt-gear" aria-controls="dp-gear" aria-selected="false" tabindex="-1"><span class="mono">04</span><b>Turn the gearbox</b><em>Driven by its couplings, cut by a section plane</em></button>
-        <button role="tab" type="button" id="dt-recon" aria-controls="dp-recon" aria-selected="false" tabindex="-1"><span class="mono">05</span><b>Mesh to CAD</b><em>Triangles in, features out</em></button>
+        <button role="tab" type="button" id="dt-recon" aria-controls="dp-recon" aria-selected="false" tabindex="-1"><span class="mono">05</span><b>Mesh to CAD</b><em>A mesh rebuilt as features</em></button>
         <button role="tab" type="button" id="dt-proof" aria-controls="dp-proof" aria-selected="false" tabindex="-1"><span class="mono">06</span><b>Prove the brief</b><em>Requirements measured on the solid</em></button>
       </div>
       <div class="dm-stage">
@@ -218,8 +218,8 @@
     <ul class="cap-grid" id="cap-grid">
       <li class="rv"><div class="cap-v" data-v="kernel"><canvas></canvas></div><div class="cap-t"><h3>A parametric CAD kernel</h3><p>Every design is a B-rep solid built from code in a CAD kernel. This is the gearbox cut open: twenty-five solids, the ring gears cut in the housing sections.</p><a href="docs/architecture.html">Architecture</a></div></li>
       <li class="rv"><div class="cap-v" data-v="features"><canvas></canvas></div><div class="cap-t"><h3>One feature per operation</h3><p>Each operation is one named feature in the source, shown here as one colour on the pan-tilt head's yoke. Suppress, restore, move or rename one; an edit rebuilds only the features after it.</p><a href="docs/features.html">Features</a></div></li>
-      <li class="rv"><div class="cap-v cap-html" data-v="params"></div><div class="cap-t"><h3>Every size a parameter</h3><p>Numbers that shape the geometry are lifted into named parameters with ranges; a number left as written says why. Each value records how it is known: measured, specified or assumed.</p><a href="docs/features.html">Parameters</a></div></li>
-      <li class="rv"><div class="cap-v cap-html" data-v="proof"></div><div class="cap-t"><h3>A proof sheet against the brief</h3><p>The numbers in a brief become requirements, audited by arithmetic before any build and measured on the solid after each one. A failed row names the feature that owes it.</p><a href="#demos">Prove the brief</a></div></li>
+      <li class="rv"><div class="cap-v cap-html" data-v="params"></div><div class="cap-t"><h3>Every size a parameter</h3><p>Numbers that shape the geometry are lifted into named parameters with ranges; if a number is left as written, the code says why. Each value records where it came from: measured, specified or assumed.</p><a href="docs/features.html">Parameters</a></div></li>
+      <li class="rv"><div class="cap-v cap-html" data-v="proof"></div><div class="cap-t"><h3>A proof sheet against the brief</h3><p>The numbers in a brief become requirements, audited by arithmetic before any build and measured on the solid after each one. A failed row names the feature responsible.</p><a href="#demos">Prove the brief</a></div></li>
       <li class="rv"><div class="cap-v" data-v="xray"><canvas></canvas></div><div class="cap-t"><h3>Checks on every revision</h3><p>Validity, size, fits and clearances between every pair of parts, and each joint swept through its range, labelled computed, heuristic or model.</p><p class="cap-fact mono" id="cap-checks"></p><a href="measure/">How we measure</a></div></li>
       <li class="rv"><div class="cap-v cap-dwg" data-v="drawing"></div><div class="cap-t"><h3>Engineering drawings</h3><p>Views by hidden-line removal, dimensions bound to parameters, sections and details. PDF, SVG and DXF, and STEP AP242 with the tolerances attached to faces.</p><a href="#drawing">The drawing</a></div></li>
       <li class="rv"><div class="cap-v" data-v="recon"><canvas></canvas></div><div class="cap-t"><h3>Mesh to editable CAD</h3><p>An STL, OBJ or 3MF is assessed, rebuilt as features and dimensions, and measured against the mesh it came from.</p><a href="#demos">Mesh to CAD</a></div></li>
@@ -285,7 +285,7 @@
       <a href="https://github.com/kaizensx/form-studio">Source on GitHub</a>
     </p>
     <div class="h-sponsor rv">
-      <div><b>Free and open source. Sponsor the work.</b><span>Form Studio is AGPL-3.0 licensed and stays free. If it is useful to you, you can support its development on GitHub Sponsors.</span></div>
+      <div><b>Free and open source.</b><span>Form Studio is AGPL-3.0 licensed and stays free. If it is useful to you, you can support its development on GitHub Sponsors.</span></div>
       <a class="btn" href="https://github.com/sponsors/kaizensx"><svg class="ic" aria-hidden="true"><use href="#ic-heart"/></svg>Sponsor on GitHub</a>
     </div>
   </div>
@@ -298,11 +298,11 @@
       <h2 id="faq-title" class="rv">Questions.</h2>
     </header>
     <div class="h-faq rv">
-      <details><summary>Is it real CAD, or a mesh?</summary><div><p>Real CAD: a parametric B-rep solid built feature by feature in a CAD kernel. It goes out as STEP, as STL, 3MF, OBJ or GLB, and as drawings, each derived from the solid of one revision.</p></div></details>
+      <details><summary>Is it CAD or a mesh?</summary><div><p>CAD. Each design is a parametric B-rep solid built feature by feature in a CAD kernel. You can export it as STEP, STL, 3MF, OBJ or GLB, and as drawings, all from the solid of one revision.</p></div></details>
       <details><summary>Can I edit the design myself?</summary><div><p>Yes. Change a parameter, drag a face or type a dimension on the model. The agent sees what you changed by hand, and every change is a revision you can go back to.</p></div></details>
       <details><summary>Do I need a 3D printer?</summary><div><p>No. Printing is optional and off unless you turn it on. When it is on, Form Studio drives the slicer you already use; a slice is a simulation, not a print.</p></div></details>
       <details><summary>Which agents does it work with?</summary><div><p>Any agent that speaks MCP: Claude Code, Codex, Gemini CLI, Cursor, Google Antigravity, VS Code, Claude Desktop and others, on model APIs or local models. In the app, Settings › Agents adds Form Studio to the apps it finds with one click, and the chat can install and sign in an agent for you. Every tool is also a <code>form</code> command.</p></div></details>
-      <details><summary>Where do I set things up?</summary><div><p>In Settings: ten pages, each thing in one place. Every module, app and agent reads the same way, with where it stands and the one thing to do now, and the search opens the exact row.</p></div></details>
+      <details><summary>Where do I set things up?</summary><div><p>In Settings. There are ten pages, every module, app and agent shows its status and what to do next, and search takes you to the exact row.</p></div></details>
       <details><summary>How does it stay up to date?</summary><div><p>Updates come from one release line and install on restart. Between releases, Form Studio Live fetches a small signed file once a day and explains known errors where they appear, with one button to the right place. Nothing about you is sent, and it can be switched off.</p></div></details>
       <details><summary>Does it upload my files?</summary><div><p>No. Form Studio runs on your computer and never uploads your files on its own. With a cloud agent, the conversation and the renders you share go to that agent's provider.</p></div></details>
       <details><summary>Where do the numbers on this page come from?</summary><div><p>From real runs: the engine's build, checks and drawing of the showcase designs, one run of the proof sheet and the agent session, and the published benchmarks. <a href="measure/">How we measure</a> lists each run and how to repeat it.</p></div></details>

@@ -1,4 +1,4 @@
-"""Boards, threads, holes and standard parts read their arguments strictly (audit 2026-12-04): the number the agent
+"""Boards, threads, holes and standard parts read their arguments strictly: the number the agent
 states is the number used, or the call is refused naming what was wrong.
 
     board_route net_classes   "width" (not track_width) refused; a negative width refused; "VBUS" finds "/VBUS";

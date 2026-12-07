@@ -8,7 +8,7 @@ proof sheet: one row per requirement with what was measured, the tolerance, the 
     c = contract.compile_brief(brief)            # {"assertions": [...], "audit": {...}}, kernel-free
     contract.assign(c["assertions"], features)   # each assertion gets the feature that must discharge it
     sheet = contract.prove(st, p)                # measured by the kernel, kept under the solid's key
-    contract.claim_gate(st, p)                   # what an end-of-run summary may and may not claim (WP7)
+    contract.claim_gate(st, p)                   # what an end-of-run summary may and may not claim
 
 Assertion kinds (a dict with "kind"; the constructors below make them and can be used in a design's source as
 @feature(..., expects=[contract.bolt_circle(4, 5.2, 60)])):
@@ -1043,7 +1043,7 @@ def gate_reason(st, p: dict) -> str | None:
 
 
 def claim_gate(st, p: dict, compute: bool = True) -> dict:
-    """What a summary at the end of a run may claim about the head revision. For the chat's claim gate (WP7).
+    """What a summary at the end of a run may claim about the head revision. For the chat's claim gate.
 
         {"rev", "has_contract", "green", "may_claim": [requirement texts that are PASS],
          "must_not_claim": [{"requirement", "status", "measured", "why"}] (FAIL and UNPROVEN),

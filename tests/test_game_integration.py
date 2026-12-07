@@ -1,4 +1,4 @@
-"""WP5 integration: model_mesh and game_asset on the MCP server (model_mesh's stages reach the app as a draft), the
+"""Integration: model_mesh and game_asset on the MCP server (model_mesh's stages reach the app as a draft), the
 purpose "game" everywhere a purpose is offered, Unreal collision names after the exported LOD0 mesh, the baked
 normal-map check, the app's game routes (form/game/app.py), the packaged subd API in form.craft, and the cage design
 source. No Blender, no network: Blender runs are stubbed."""

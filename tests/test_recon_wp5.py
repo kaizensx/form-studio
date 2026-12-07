@@ -1,4 +1,4 @@
-"""Mesh to CAD, WP5: turned bodies and polar patterns in the program route, the stepwise loop, the two honesty numbers,
+"""Mesh to CAD: turned bodies and polar patterns in the program route, the stepwise loop, the two honesty numbers,
 and the optional learned engine (CAD-Recode) as an opt-in that is mocked here: no weights are ever downloaded or
 loaded by these tests. Synthetic parts only (tests/recon_fixtures.py)."""
 import shutil

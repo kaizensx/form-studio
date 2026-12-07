@@ -155,7 +155,7 @@ def _check_driver(d: dict) -> None:
 
 def check_hold(hold, view: dict) -> None:
     """hold={joint id: value}: every key a moving joint of the design (read from the view, before any kinematics). A
-    joint it does not have would be held at 0 instead (audit 2026-12-04): refused, naming the joints there are."""
+    joint it does not have would be held at 0 instead: refused, naming the joints there are."""
     from .studio import StudioError
     if not hold:
         return
