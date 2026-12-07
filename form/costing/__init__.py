@@ -97,7 +97,7 @@ MOULD_BASIS = ("model", "low", "typical", "high")
 
 def clean_options(options) -> dict:
     """options={process: {key: value}}: every process and key one a cost model reads. A flat {"resin": "PC"} or a key a
-    model does not read was dropped and the estimate made with the default (audit 2026-12-04): refused, named."""
+    model does not read was dropped and the estimate made with the default: refused, named."""
     from ..strict import strict_keys
     if not options:
         return {}
@@ -605,7 +605,7 @@ def drivers(D: Design, process: str, R) -> dict:
 def sheet_material_key(mat: str | None) -> str | None:
     """The sheet price a material is read under: aluminium grades and plain or alloy steel by the table's indices;
     any other metal by its own key (sheet.material.STAINLESS, ...: missing unless the shop sets it); None without a
-    material. Never one metal priced as another (every non-aluminium was mild steel: audit 2026-12-04)."""
+    material. Never one metal priced as another (every non-aluminium was mild steel)."""
     if not mat:
         return None
     if mat.startswith("AL-"):

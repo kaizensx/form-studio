@@ -887,7 +887,6 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 
 | | |
 |---|---|
-| ![Wall-thickness map](images/app-thickness.webp) | ![Overhang map](images/app-overhang.webp) |
 | **Wall thickness**, from thousands of surface samples, with the thinnest spot marked. | **Overhangs** by angle, flat ceilings, bridges and plate contact. |
 
 - **Maps on the model:** wall thickness, overhang, layer cross-section and small features, computed from the real
@@ -979,7 +978,6 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 
 ![Annotate: a selection on the solid with its computed numbers](images/annotate.webp)
 
-![Measure: a distance across the part, snapped to its faces](images/app-measure.webp)
 
 ## Revisions, branches and variants
 
@@ -1065,7 +1063,6 @@ far the gap moves. The method, the rules and the verification table are in [TOLE
 
 ## Release
 
-![Release: the gate, the frozen files with hashes, and the history](images/release.webp)
 
 - **A release gate** lists what is current, what is stale and what needs acknowledgement.
 - **One approval, by a person**, freezes STEP, STL, OBJ, GLB, 3MF and G-code with SHA-256 hashes and a report of every
@@ -1332,7 +1329,6 @@ from the top bar. `form new … --purpose model --process cnc`, `form purpose <p
 
 ### Fit
 
-![Fit: a section through the pocket and the modelled chance of fitting](images/app-fit.webp)
 
 The gap between a printed cavity and the object it holds is modelled from three uncertainties: the object's
 dimension (measured, specified or assumed), the printer's bias and spread for this filament, and the tolerance window
@@ -1348,7 +1344,6 @@ Measurements from a printed coupon calibrate the printer profile and are reused 
 
 ### Printers, slicing and print simulation
 
-![The print simulated from the slicer's G-code, layer by layer](images/print-sim.webp)
 
 - **Your slicer, your presets.** The Slicing module: a slicer for most printers, and one each for Bambu, Prusa, QIDI,
   Elegoo and Snapmaker printers. Packed profiles (`.opc`) from the slicer for most printers are read directly; a profile never has to be exported by

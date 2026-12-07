@@ -1,4 +1,4 @@
-"""Strict, honest engineering tools (audit 2026-12-04, package B): a key, value or id the strength studies, costing,
+"""Strict, honest engineering tools: a key, value or id the strength studies, costing,
 sheet metal and manufacturability do not read is refused and named, never dropped; a changed input re-runs a study;
 nothing is priced, bonded or judged as something it is not.
 

@@ -26,7 +26,7 @@ REPO = "https://github.com/kaizensx/form-studio"
 BLOB = REPO + "/blob/main/"
 RAW = "https://raw.githubusercontent.com/kaizensx/form-studio/main/"
 ICON = RAW + "form/app/assets/icon-64.png"
-GUILD_DESCRIPTION = ("Form Studio: describe anything, and an engineer-grade agent builds it as real, editable CAD. "
+GUILD_DESCRIPTION = ("Form Studio: describe a part and an AI agent writes it as parametric CAD you can edit. "
                      "Open source. 3D printing is optional.")
 BOT_DESCRIPTION = ("The Form Studio bot. Posts releases and GitHub activity, answers new help posts with the right "
                    "guides, and keeps the server in shape. "
@@ -333,8 +333,8 @@ SCREENING = {
 # Applied in the browser (the API has no endpoint a bot may use); kept here so it can be set again the same way.
 SERVER_GUIDE = {
     "author": "the server owner",
-    "welcome": ("Hi [@username], welcome to Form Studio: describe anything, and an engineer-grade agent builds it as "
-                "real, editable CAD. Start with the guides below, show what you make, and ask when you are stuck."),
+    "welcome": ("Hi [@username], welcome to Form Studio. Describe a part and an AI agent writes it as parametric "
+                "CAD you can edit. Start with the guides below, show what you make, and ask when you are stuck."),
     # (task, channel, done when: "visit" or "post"); Discord adds "Read the rules" itself
     "todos": [
         ("Read Getting started", "guides", "visit"),
@@ -388,7 +388,7 @@ AUTOMOD_RENAMES = {"Block Mention Spam": "Mention spam", "Block suspected spam":
 # to the channel. "\n\n===\n\n" starts a new message.
 WELCOME = """# Welcome to Form Studio
 
-**Describe anything. An engineer-grade agent builds it as real, editable CAD.**
+**Describe a part. Get editable CAD.**
 
 Form Studio is an open-source desktop app for macOS, Windows and Linux. You say what you need in words, with a photo, a sketch, a drawing or a part you already have. The agent of your choice writes a parametric design, and the CAD kernel builds it as a real solid while you watch: features you can click, parameters you can change, and every revision checked on the solid itself.
 
@@ -530,7 +530,7 @@ WELCOME_DM_TEXT = ("**Welcome to Form Studio.** Three things that help on day on
 
 # The Welcome Screen (shown to new members of a community server when onboarding is off): (channel, description, emoji)
 WELCOME_SCREEN = {
-    "description": "Describe anything, and an engineer-grade agent builds it as real, editable CAD.",
+    "description": "Describe a part and an AI agent writes it as parametric CAD you can edit.",
     "channels": [
         ("guides", "Getting started and every guide", "📘"),
         ("help", "Ask when you are stuck", "🛟"),

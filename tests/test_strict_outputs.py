@@ -1,4 +1,4 @@
-"""The harness never makes an agent's result worse than the agent alone (audit 2026-12-04, WP8 and WP10): a key it
+"""The harness never makes an agent's result worse than the agent alone: a key it
 would drop is refused by name, a number it was given is used as given, and a result it could not complete is not a
 pass. One test per audit probe: tolerance stacks, provenance, drawings (spec, threads, tolerances, PMI), STEP part
 names, ISO 286 coverage, motion studies (gravity, drivers, budget), textures, per-part print settings, robot files

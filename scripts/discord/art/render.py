@@ -95,7 +95,7 @@ def banner():
     """1600 x 900, the server's banner: the lockup over the drawn workspace."""
     return page(1600, 900, f"""
 <img class='lockup' src='{LOCKUP}' style='left:50%;top:54px;height:60px;transform:translateX(-50%)'>
-<p style='position:absolute;left:0;right:0;top:112px;text-align:center;font-size:26px'>Describe anything. An engineer-grade agent builds it as real, editable CAD.</p>
+<p style='position:absolute;left:0;right:0;top:112px;text-align:center;font-size:26px'>Describe a part. Get editable CAD.</p>
 <div class='pane' style='position:absolute;left:210px;top:212px'>{_workspace(1180)}</div>""")
 
 
@@ -103,7 +103,7 @@ def profile_banner():
     """1360 x 480, the bot's profile banner: the lockup beside the drawn workspace."""
     return page(1360, 480, f"""
 <img class='lockup' src='{LOCKUP}' style='left:72px;top:150px;height:58px'>
-<p style='position:absolute;left:72px;top:222px;width:420px;font-size:25px;margin:0'>Describe anything.<br>The open-source AI CAD studio.</p>
+<p style='position:absolute;left:72px;top:222px;width:420px;font-size:25px;margin:0'>Describe a part.<br>Get editable CAD.</p>
 <div class='pane' style='position:absolute;left:560px;top:44px'>{_workspace(860)}</div>""")
 
 

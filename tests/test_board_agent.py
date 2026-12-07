@@ -1,4 +1,4 @@
-"""The agent designs the enclosure; the board flow gives it the facts, a skeleton and a gate (form/board, WP1).
+"""The agent designs the enclosure; the board flow gives it the facts, a skeleton and a gate (form/board).
 
 board_import makes no shell: it returns the board's facts, the fit contract and a skeleton source. Two enclosures
 an agent might write on that skeleton (a wall-mount box with keyholes and a separate lid printed beside it; a

@@ -1,4 +1,4 @@
-"""Refinement is asked for, never imposed (WP2): automatic refinement is off by default (and a studio.toml that never
+"""Refinement is asked for, never imposed: automatic refinement is off by default (and a studio.toml that never
 set it reads as off, one that set it keeps its value); create_design starts no refine job; proposals leave the head
 as it is; apply lands exactly the named proposals; the brief's proof sheet is a gate (a regression is never kept);
 automatic runs keep unlabelled features frozen and never run the operators that add parts or paint; no style is

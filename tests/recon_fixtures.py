@@ -240,7 +240,7 @@ def box_with_square_hole():
     return body, {"holes": sorted([5.5] * 4), "prismatic": True}
 
 
-# The three failure classes of WP8 (docs/RECON_EDITABILITY.md), built synthetically: the
+# The three failure classes (docs/RECON_EDITABILITY.md), built synthetically: the
 # shapes of the parts that failed, none of their geometry. Each has a large share of plane faces, so the mixed result
 # (form/recon/mixed.py) must make at least half of its surface editable.
 

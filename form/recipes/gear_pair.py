@@ -21,7 +21,7 @@ GAP = 6.0
 
 # Lewis form factor Y for 20° full-depth teeth in the module form, sigma = Ft / (b m Y) (Shigley's Mechanical
 # Engineering Design, Table 14-2). The earlier 0.154 - 0.912 / z is the circular-pitch form y = Y / pi: used with the
-# module it overstated the stress by pi (z = 20: 0.108 where Y is 0.322; audit 2026-12-04).
+# module it overstated the stress by pi (z = 20: 0.108 where Y is 0.322).
 LEWIS_Y = ((12, 0.245), (13, 0.261), (14, 0.277), (15, 0.290), (16, 0.296), (17, 0.303), (18, 0.309), (19, 0.314),
            (20, 0.322), (21, 0.328), (22, 0.331), (24, 0.337), (26, 0.346), (28, 0.353), (30, 0.359), (34, 0.371),
            (38, 0.384), (43, 0.397), (50, 0.409), (60, 0.422), (75, 0.435), (100, 0.447), (150, 0.460), (300, 0.472),

@@ -4,8 +4,8 @@ The project's goals: the brief every contributor works from.
 
 ## The product
 
-**Form Studio is the open-source AI CAD studio: describe anything, and an engineer-grade agent builds it as real,
-editable CAD.** A part, a product shell, a mechanism or an organic form: you describe it, add a photo, a sketch, a
+**Form Studio is an open-source CAD app for AI agents: you describe a part and an agent writes it as parametric
+CAD you can edit.** A part, a product shell, a mechanism or an organic form: you describe it, add a photo, a sketch, a
 drawing or a mesh, and the agent designs it with a parametric CAD kernel while you watch. Every design stays editable:
 named parameters, features you can select and change, a revision history and checks that say honestly what is known.
 

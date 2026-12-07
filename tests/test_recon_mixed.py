@@ -1,4 +1,4 @@
-"""Mesh to CAD, WP8: editability follows recognition. The mixed result (form/recon/mixed.py: recognised features on the
+"""Mesh to CAD: editability follows recognition. The mixed result (form/recon/mixed.py: recognised features on the
 kept solid, the rest frozen), patterns first (form/recon/patterns.py: one tooth and a polar pattern), and the budget by
 predicted gain (the floor, the program route's gate, Layer 1 and the feature search after it).
 

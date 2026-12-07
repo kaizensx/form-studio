@@ -1,4 +1,4 @@
-"""The harness never makes the agent's result worse than the agent alone (audit 2026-12-04, work packages 4 and 5):
+"""The harness never makes the agent's result worse than the agent alone:
 what a tool is given reaches the result, and what it cannot do is said, never passed.
 
 * CAM: a feature no setup reaches (a pocket on the underside, a hole across the tool axis) is named with the setups

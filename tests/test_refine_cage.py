@@ -2,7 +2,7 @@
 
 The planner, operator and schema tests always run. The Blender tests run the ops in the fixed runner and skip cleanly
 without Blender: support loops with pinned corners (true corners, no pills), a Geometry Nodes ring of kit parts at a
-constant pitch, and the WP3 acceptance numbers on the exemplars (wall brick corner radius under 15 % of the brick's
+constant pitch, and the acceptance numbers on the exemplars (wall brick corner radius under 15 % of the brick's
 short side, helmet 64 px convexity deficit at least double the old one, tread pitch spread under 5 %)."""
 import math
 import unittest
@@ -15,7 +15,7 @@ from form.adapters import blender_model as bm
 from form.refine import Analysis, Design, ops_cage
 
 HAS_BLENDER = bl.resolve({})["available"]
-HELMET_BEFORE = 0.0488            # LOD0 of the helmet before WP3 (game bench, 2026-11-24, Blender 5.2.3)
+HELMET_BEFORE = 0.0488            # LOD0 of the helmet before the cage refinement (game bench, 2026-11-24, Blender 5.2.3)
 
 
 def _crease_map(cage):
@@ -287,7 +287,7 @@ class InBlender(unittest.TestCase):
 
 @unittest.skipUnless(HAS_BLENDER, "Blender is not installed")
 class Acceptance(unittest.TestCase):
-    """The WP3 numbers on the exemplars' cages (the game bench measures the same on the built assets)."""
+    """The acceptance numbers on the exemplars' cages (the game bench measures the same on the built assets)."""
 
     def test_wall_brick_corners_are_true_corners(self):
         from form.craft import subd

@@ -1,4 +1,4 @@
-"""Design refinement wired into Form Studio (WP5): a plain Recipe is wrapped so refine features can follow it, the
+"""Design refinement wired into Form Studio: a plain Recipe is wrapped so refine features can follow it, the
 opt-outs hold (automatic refinement is off unless turned on), recorded edits undo alone, frozen faces are compared on the B-rep, the analysis does not count fillets
 or grip grooves against a design, geomdiff leaves the kernel's shapes alone, and the background job lands one
 revision "Refined: N changes" whose changes undo one by one. Kernel tests use a real Studio in a temporary folder."""
