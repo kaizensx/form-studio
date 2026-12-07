@@ -1,12 +1,12 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner.png">
-    <img src="docs/readme/banner-light.png" width="828" alt="Form Studio. Describe anything. The open-source AI CAD studio. AGPL-3.0, macOS, Windows, Linux. Beside it, the two-stage planetary gearbox pulled apart, drawn as CAD.">
+    <img src="docs/readme/banner-light.png" width="828" alt="Form Studio. Describe a part. Get editable CAD. AGPL-3.0, macOS, Windows, Linux. Beside it, the two-stage planetary gearbox pulled apart, drawn as CAD.">
   </picture>
 </p>
 
-<p align="center"><b>Describe a part or a product. An agent writes it as parametric CAD, and Form Studio checks it on the solid.</b><br>
-Open source, AGPL-3.0 licensed, on your own computer: macOS, Windows and Linux.</p>
+<p align="center"><b>You describe a part. An AI agent writes it as parametric CAD, and Form Studio builds and checks it.</b><br>
+Open source under AGPL-3.0. It runs on your computer, on macOS, Windows and Linux.</p>
 
 <p align="center">
   <a href="https://github.com/kaizensx/form-studio/releases/latest/download/FORM-macos-arm64.zip"><img src="docs/readme/download-macos-arm64.svg" width="168" height="56" alt="Download for macOS, Apple silicon"></a>
@@ -16,7 +16,7 @@ Open source, AGPL-3.0 licensed, on your own computer: macOS, Windows and Linux.<
 </p>
 
 <p align="center">
-  <sub><a href="https://github.com/kaizensx/form-studio/releases/latest"><b>Form Studio 1.2</b></a>: parametric CAD from words, sketches, photos and meshes, proved on the solid &nbsp;·&nbsp; <a href="#form-studio-12">What it does</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#try">Try it in your browser</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#tour">A tour of the app</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#faq">Questions</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/docs/">Docs</a> &nbsp;·&nbsp; <a href="https://discord.gg/b6ZgyndkmS">Discord</a></sub>
+  <sub><a href="https://github.com/kaizensx/form-studio/releases/latest"><b>Form Studio 1.2</b></a> &nbsp;·&nbsp; <a href="#form-studio-12">What it does</a> &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#try">Try it in your browser</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#tour">A tour of the app</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/#faq">Questions</a> &nbsp;·&nbsp; <a href="https://kaizensx.github.io/form-studio/docs/">Docs</a> &nbsp;·&nbsp; <a href="https://discord.gg/b6ZgyndkmS">Discord</a></sub>
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@ Open source, AGPL-3.0 licensed, on your own computer: macOS, Windows and Linux.<
   <a href="https://github.com/sponsors/kaizensx"><img alt="Sponsor" src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-db61a2?logo=githubsponsors&logoColor=white&style=flat-square"></a>
 </p>
 
-**Form Studio is an open-source CAD studio for AI agents.** Type what you need, drop a photo or a sketch, or bring a part. The agent of your choice writes a parametric design as code, and the CAD kernel builds it as a B-rep solid while you watch: features you can click, parameters you can change, and every revision checked on the solid itself. Take it out as STEP for your CAD program or a CNC shop, as meshes for renders and the web, or to your own slicer if you print. Everything runs on your computer.
+Form Studio is a CAD app you use with an AI agent. You type what you need, or drop in a photo, a sketch or a part you already have. The agent writes the design as code and the CAD kernel builds it while you watch. Each feature shows up in a tree you can click, each value is a parameter you can change, and each revision gets checked. When you are done you export STEP for your CAD program or a machine shop, meshes for renders and the web, or you send it to your own slicer if you print. Everything runs locally.
 
 <p align="center">
   <picture>
@@ -873,17 +873,17 @@ Bought parts: 4 x M6 x 16 countersunk screw (ISO 10642); 4 x M5 x 50 socket scre
 
 | | |
 |---|---|
-| **Design from anything** | Words, a sketch with real dimensions, a photo with a card or coin for scale, a PDF drawing, a link, or a mesh, STEP or point cloud from any program. New ideas come back as several concepts, each real CAD; the one you pick becomes the design. |
-| **Parametric, editable CAD** | The design grows feature by feature while you watch. One feature makes one operation, every value is a named parameter, and a change rebuilds only what depends on it. Drag a face, type a dimension on the model, pick a fillet's edges again or edit the code beside the tree. |
-| **The proof sheet** | A brief becomes a contract: each requirement with its tolerance and source, measured by the kernel on the solid and marked PASS, FAIL or UNPROVEN. Every number says how it is known. |
-| **Design intelligence** | Twelve sourced design rules, a critique with ranked fixes you can undo, intent edits ("taller", "stronger", "lighter") that keep ratios and leave fits alone, and repairs for a failing fillet, boolean, loft or shell. Preflight catches 20 of 20 of each new mistake before the kernel runs, with 0 false alarms on 67 exemplars ([benchmark](docs/benchmarks/design-intel.md)). |
-| **Assemblies and mechanisms** | Joints form chains, mates are fits rather than collisions, every joint is swept through its range, and parts drag along their joints. Gears, hinges, snaps and threads, and parts from the makers' own drawings. |
-| **Mesh to CAD** | A mesh, scan or sculpt is repaired, every repair listed, and rebuilt as clean CAD checked against it. Routes compare side by side, each with its deviation map. |
-| **Engineering engines on the solid** | Drawings with ISO 286 fits, GD&T and STEP with PMI; 3-axis CNC toolpaths run on a stock model; sheet metal with flat patterns; strength studies with a stated error and a second solver; tolerance stack-ups, topology optimisation, lattices, textures and scan checks. |
-| **Printing, when you want it** | Off until you turn it on. Your own slicer slices every revision with your printer's presets, the print plays back from the G-code, and every printer you have is compared side by side. |
-| **183 MCP tools, 28 skills and the CLI** | Any agent app, model API or local model. Every action is also a `form` command that prints JSON. |
-| **Long requests that keep going** | The live line names the tool that runs and the feature being built. A dropped network is waited for, and the request resumes from its last finished step. |
-| **Modules pinned from Form Studio's own mirror** | Every module, program and data file installs at the version it was tested with, checked by SHA-256, and a daily compatibility watch runs each new upstream release through the adapters. |
+| **Inputs** | Words, a sketch with dimensions, a photo with a card or coin for scale, a PDF drawing, a link, or a mesh, STEP or point cloud. For a new idea you get a few concepts to pick from, and the one you pick becomes the design. |
+| **Parametric and editable** | The part is built one feature at a time. Each feature is one operation and each value is a named parameter, so changing a value only rebuilds what depends on it. You can drag a face, type a dimension on the model, re-pick a fillet's edges or edit the code next to the tree. |
+| **Proof sheet** | The numbers in your brief become requirements with a tolerance. After each build the kernel measures them and marks each one PASS, FAIL or UNPROVEN. |
+| **Design review** | Twelve design rules with their sources, a critique with fixes you can undo, edits like "taller", "stronger" or "lighter" that keep the proportions and leave fits alone, and repairs for fillets, booleans, lofts and shells that fail. Preflight caught 20 of 20 planted mistakes with 0 false alarms on 67 example designs ([benchmark](docs/benchmarks/design-intel.md)). |
+| **Assemblies and mechanisms** | Joints chain together, mates are treated as fits, each joint is checked across its range, and you can drag parts along their joints. Gears, hinges, snaps and threads are included, plus parts modelled from manufacturers' drawings. |
+| **Mesh to CAD** | A mesh, scan or sculpt is repaired (every repair is listed) and rebuilt as CAD, then compared back to the original. You can compare the different rebuild routes side by side with their deviation maps. |
+| **Engineering tools** | Drawings with ISO 286 fits, GD&T and STEP with PMI. 3-axis CNC toolpaths simulated on stock. Sheet metal with flat patterns. Strength studies that report their error and check against a second solver. Tolerance stack-ups, topology optimisation, lattices, textures and scan checks. |
+| **Printing, if you want it** | Off by default. When you turn it on, your own slicer slices each revision with your printer's presets, you can play the print back from the G-code, and you can compare all your printers. |
+| **183 MCP tools, 28 skills and a CLI** | Works with agent apps, model APIs and local models. Everything is also a `form` command that prints JSON. |
+| **Long requests** | The status line shows which tool is running and which feature is being built. If the network drops, the request waits and picks up from the last finished step. |
+| **Pinned modules** | Every module and program installs at the version it was tested with, checked by SHA-256, from Form Studio's own mirror. A daily job tests new upstream releases against the adapters. |
 
 Every change is in the [changelog](CHANGELOG.md).
 
@@ -900,7 +900,7 @@ Every change is in the [changelog](CHANGELOG.md).
   </picture>
 </p>
 
-Form Studio sits between your agent and the CAD kernel and keeps the record of what was designed, checked and released. Every number carries how it is known, every revision is kept, and an output is current only when it exists under the hash of its inputs, so a changed clearance invalidates exactly what depends on it.
+Form Studio sits between your agent and the CAD kernel and keeps track of what was designed, checked and released. Each number records where it came from, every revision is kept, and outputs are stored under a hash of their inputs, so changing one clearance only invalidates the files that depend on it.
 
 <details>
 <summary><b>What runs where</b></summary>
@@ -920,13 +920,13 @@ flowchart LR
   class agent,engine,kernel,checks,out plate
 ```
 
-| Principle | What it means |
+| | |
 |---|---|
-| **Local** | Form Studio never uploads your files on its own. With a cloud AI agent, the conversation and the renders you share go to that agent's provider. |
-| **Private by default** | One anonymous daily count (version, OS, whether it started cleanly; no id of any kind), with an off switch. Usage statistics are off unless you choose Share: a daily summary of timings and failures, never designs, text, paths or names, kept 12 months in the EU and deleted on request ([Privacy](docs/PRIVACY.md)). |
-| **A person releases** | Agents propose and build; only you approve the files. |
-| **Every number says how it is known** | Computed, heuristic, modelled, simulated, measured or assumed. |
-| **Nothing exists only in the window** | Every action is also a `form` command and an MCP tool. |
+| **Local** | Form Studio never uploads your files on its own. If you use a cloud AI agent, the conversation and the renders you share go to that agent's provider. |
+| **Private by default** | One anonymous daily count (version, OS, whether it started cleanly, no ID of any kind) that you can turn off. Usage statistics are off unless you pick Share. They are a daily summary of timings and failures, never designs, text, paths or names, kept for 12 months in the EU and deleted on request ([Privacy](docs/PRIVACY.md)). |
+| **You approve releases** | Agents propose and build. Only you approve the files. |
+| **Numbers have a source** | Each value is marked computed, heuristic, modelled, simulated, measured or assumed. |
+| **Everything is scriptable** | Every action is also a `form` command and an MCP tool. |
 
 More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 </details>
@@ -940,17 +940,17 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
   </picture>
 </p>
 
-Work on a design follows four modes: **Design** (features and parameters), **Check** (every check and study with its evidence), **Make** (approval, the released files and the routes to make the part) and **Document** (drawings, parts lists, instructions and reports). The **Bench** lists every study, route and document of the design with its state, its number and the word that says how that number is known; the pane beside the part is the Bench's chapter for the mode you are in.
+The workspace has four modes. **Design** is features and parameters, **Check** is checks and studies with their evidence, **Make** is approval, released files and ways to make the part, and **Document** is drawings, parts lists, instructions and reports. The **Bench** lists every study, route and document for the design with its state and its number, and the pane next to the part shows the Bench chapter for the mode you're in.
 
 | | |
 |---|---|
-| **Results on the part** | Select a row and its result is drawn on the design from the file its engine stored: the stress field with its peak, held faces and loads, singular zones hatched; manufacturability per face with each fix previewed as a ghost; CNC toolpaths with a timeline and the simulated stock; bends folding flat and back; motion over its cycle with the smallest gap; the tolerance loop's faces; the drawing sheet, whose dimensions you type over. A strip under the part gives the scale, how the result is known and what it does not tell. |
-| **Analysis maps and shading** | Zebra stripes, curvature (mean, Gaussian or largest) and draft against a pull direction with a threshold, computed from the B-rep, each legend stating its limits. Five shadings: Studio, Clay, Technical with hidden edges dashed, X-ray and Silhouette. A hatched section cap, before and after on the stage, and a view cube with all 26 views. |
-| **Change it where it stands** | Drag a face or a round feature's handle and the part rebuilds in the kernel as it moves; move, rotate and scale with the gizmo, written into the design; type the value while you drag; double-click an overall dimension on the model and type the size, and Form Studio solves the parameter that sets it. Each is one revision, refused with the reason when the design cannot take it. |
-| **A card for every feature** | Fillets, chamfers, holes, patterns, shells, extrudes, cuts, revolves, sweeps, lofts, ribs, mirrors and drafts open as property cards. Extrude and cut take end conditions (blind, through all, up to next, up to a face or a vertex, offset, mid-plane, a second direction, draft, thin wall), previewed in the kernel with the change in volume, then OK or Cancel. |
-| **Every number editable** | Sizes, offsets, angles, counts and radii an agent writes become parameters named after the feature, and a code feature's card shows each operation's numbers. One feature makes one operation, and a click picks one part alone, then its feature, its face and its edge. |
-| **Knowledge** | The Overview's Knowledge page keeps what the design is, its notes, decisions and open questions, each with its evidence, and requirements, a PRD, an FMEA or a design review from templates. Your agent reads it in every conversation. |
-| **A first run that builds something** | Welcome, the agent to start with, 3D models or 3D printing, then three parts to try, each a real brief built in the kernel, and a guided first edit. |
+| **Results on the part** | Pick a row and its result is drawn on the part: the stress field with its peak, fixed faces and loads, singular zones hatched; manufacturability per face with each fix shown as a ghost; CNC toolpaths with a timeline and the simulated stock; bends folding flat and back; motion over its cycle with the smallest gap; the faces in a tolerance loop; the drawing sheet, where you can type over dimensions. A strip under the part shows the scale and how the result was obtained. |
+| **Analysis and shading** | Zebra stripes, curvature (mean, Gaussian or largest) and draft against a pull direction, computed from the B-rep. Five shading modes: Studio, Clay, Technical with dashed hidden edges, X-ray and Silhouette. Section views with a hatched cap, and a view cube with all 26 views. |
+| **Direct edits** | Drag a face or a round feature's handle and the part rebuilds as you move. Move, rotate and scale with the gizmo. Type a value while dragging, or double-click an overall dimension on the model and type the size you want, and Form Studio solves for the parameter behind it. Each edit is one revision, and if the design can't take it you get the reason. |
+| **Feature cards** | Fillets, chamfers, holes, patterns, shells, extrudes, cuts, revolves, sweeps, lofts, ribs, mirrors and drafts each open a property card. Extrude and cut support blind, through all, up to next, up to a face or vertex, offset, mid-plane, two directions, draft and thin wall, with a preview and the volume change before you hit OK. |
+| **Parameters everywhere** | Sizes, offsets, angles, counts and radii the agent writes become parameters named after their feature. Clicking picks one part first, then its feature, face and edge. |
+| **Knowledge** | The Knowledge page keeps notes, decisions and open questions for the design, plus requirements, a PRD, an FMEA or a design review from templates. Your agent reads it at the start of every conversation. |
+| **First run** | You pick an agent, choose 3D models or 3D printing, then try one of three starter parts and make a guided first edit. |
 
 More in [docs/APP.md](docs/APP.md).
 
@@ -959,46 +959,46 @@ More in [docs/APP.md](docs/APP.md).
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-start-dark.svg">
-    <img src="docs/readme/feature-start-light.svg" width="414" alt="Start from anything: words, a photo with a coin for scale, a sketch with real dimensions, a STEP, STL or 3MF part, a PDF drawing or a link, in one composer.">
+    <img src="docs/readme/feature-start-light.svg" width="414" alt="What you can start from: words, a photo with a coin for scale, a sketch with real dimensions, a STEP, STL or 3MF part, a PDF drawing or a link, in one composer.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-shape-dark.svg">
-    <img src="docs/readme/feature-shape-light.svg" width="414" alt="Shapes, not just boxes: an ergonomic mouse shell, 64.1 × 118.6 × 38.0 mm, lofted through rounded sections and hollowed to an even 1.8 mm wall, with a thumb scoop, split buttons and a wheel slot.">
+    <img src="docs/readme/feature-shape-light.svg" width="414" alt="Lofted shapes: an ergonomic mouse shell, 64.1 × 118.6 × 38.0 mm, lofted through rounded sections and hollowed to an even 1.8 mm wall, with a thumb scoop, split buttons and a wheel slot.">
   </picture>
 </p>
 
-Start from words, a photo with a card or coin for scale, a sketch with real dimensions, a part to design around, a PDF drawing or a link. For a new idea the agent proposes several different concepts, each a real CAD model, and you pick one. When a number decides the fit, it asks you to measure it and shows where. The result is a parametric design, not a frozen mesh: every face belongs to a named feature, and every parameter has a unit, a range and a source.
+You can start from words, a photo with a card or coin for scale, a sketch with dimensions, a part to design around, a PDF drawing or a link. For a new idea the agent proposes a few different concepts and you pick one. If a measurement decides the fit, it asks you to measure it and shows you where. What you get is a parametric design: every face belongs to a named feature and every parameter has a unit, a range and a source.
 
-**Design intelligence** reviews what was built. Twelve design rules, each with its source, are checked on the design's parameters; a score covers manufacturability, strength proxies, aesthetics and editability, and the fixes are ranked as edits you can apply as one revision and undo rule by rule. Say "taller", "stronger" or "lighter" and the change keeps the design's ratios and leaves its fits alone. A failing fillet, chamfer, boolean, loft or shell gets the known rewrites tried for it, a design table makes a checked family of variants, and any design can be explained in words. The [benchmark](docs/benchmarks/design-intel.md) runs it on 57 exemplars.
+**Design review** looks at what was built. Twelve design rules, each with a source, are checked against the parameters. A score covers manufacturability, rough strength, looks and how easy it is to edit, and the suggested fixes can be applied as one revision and undone rule by rule. Asking for "taller", "stronger" or "lighter" keeps the proportions and doesn't touch the fits. When a fillet, chamfer, boolean, loft or shell fails, the known workarounds get tried. A design table makes a checked family of variants, and any design can be explained in plain words. The [benchmark](docs/benchmarks/design-intel.md) runs this on 57 example designs.
 
 ## Engineer
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-gears-dark.svg">
-    <img src="docs/readme/feature-gears-light.svg" width="414" alt="Mechanisms that mesh: the planetary gear stage seen from above, turning with the carrier held: sun 12, planets 18, ring 48 teeth; 1 : 5 with the ring held, 1 : 4 reversed with the carrier held.">
+    <img src="docs/readme/feature-gears-light.svg" width="414" alt="Gears: the planetary gear stage seen from above, turning with the carrier held: sun 12, planets 18, ring 48 teeth; 1 : 5 with the ring held, 1 : 4 reversed with the carrier held.">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-move-dark.svg">
-    <img src="docs/readme/feature-move-light.svg" width="414" alt="Assemblies that move: the pan-tilt head turns on its tilt joint from -90 to 90 degrees; tilt moves freely, 0 mm³ at 121 positions.">
+    <img src="docs/readme/feature-move-light.svg" width="414" alt="Joints: the pan-tilt head turns on its tilt joint from -90 to 90 degrees; tilt moves freely, 0 mm³ at 121 positions.">
   </picture>
 </p>
 
-Agents design with engineering parts that carry their sources: ISO 273 screw clearances, heat-set insert pockets, nut traps, bearing seats, printable threads and involute gears. Assemblies are declared as parts, joints and mates; every joint is swept through its range and checked for collisions, with Assembled and Exploded views and assembly instructions as a PDF. Constraints refuse impossible combinations with the feature, the parameters and a way forward, and an optimiser finds the best values under the requirements you state.
+The agent works with standard engineering parts that cite their sources: ISO 273 screw clearances, heat-set insert pockets, nut traps, bearing seats, printable threads and involute gears. Assemblies are declared as parts, joints and mates. Each joint is swept through its range and checked for collisions, and you get Assembled and Exploded views plus assembly instructions as a PDF. Constraints reject impossible combinations and tell you which feature and parameters are involved, and an optimiser can find the best values for requirements you set.
 
-The **parts catalogue** carries maker hardware from the makers' own drawings: NEMA 8 to 23 steppers, T-slot profiles with their nuts and brackets, miniature linear rails, bearings and idlers, single-board computers and microcontroller boards, servos, fans, micro switches, buttons and DC jacks. Each is a parametric model whose every number names the datasheet, where on it and the date it was read; see it over its mating cut, and place it on a picked hole or face in one action, with the cut made, the part in the parts list and the fit checked ([docs/PARTS_CATALOGUE.md](docs/PARTS_CATALOGUE.md)).
+The **parts catalogue** has hardware modelled from the manufacturers' drawings: NEMA 8 to 23 steppers, T-slot profiles with nuts and brackets, miniature linear rails, bearings and idlers, single-board computers and microcontroller boards, servos, fans, micro switches, buttons and DC jacks. Each number in a model cites the datasheet, where on it and when it was read. You can place a part on a hole or face in one step, which makes the mounting cut, adds it to the parts list and checks the fit ([docs/PARTS_CATALOGUE.md](docs/PARTS_CATALOGUE.md)).
 
-Under the design, the engineering engines run on the solid itself: strength studies with a stated error and named singularities, engineering drawings with ISO 286 fits and GD&T, STEP with PMI, tolerance stack-ups found through the mates, inverse design and topology optimisation written back as features, lattices, calculators that write the part, mass properties from the B-rep and motion studies.
+There are also strength studies that report their error and singularities, engineering drawings with ISO 286 fits and GD&T, STEP with PMI, tolerance stack-ups traced through the mates, inverse design and topology optimisation written back as features, lattices, calculators that write the part, mass properties from the B-rep and motion studies.
 
-Bring a circuit board (a `.kicad_pcb` board file or IDF) and the agent designs an enclosure for it and for where it goes (a handheld remote, a wall box, a DIN-rail case, a windshield mount), from the board's facts: mounting holes and inserts, plug envelopes, every button, light, sensor and display. The board is checked against the enclosure on the solids at every revision, so a moved connector or a taller part shows up as a failed check; with the Board module installed, its DRC and ERC run on the board and it writes the fab files ([docs/BOARDS.md](docs/BOARDS.md)).
+If you bring a circuit board (a `.kicad_pcb` file or IDF), the agent can design an enclosure for it and for where it will live (a handheld remote, a wall box, a DIN-rail case, a windshield mount) using the board's mounting holes, connectors, buttons, lights, sensors and display. The board is checked against the enclosure on every revision, so a moved connector or a taller part shows up as a failed check. With the Board module installed you also get DRC and ERC and the fab files ([docs/BOARDS.md](docs/BOARDS.md)).
 
-A library of design helpers gives the agent proven building blocks for mechanisms (hinges, snap fits, bayonets, ratchets, cams, gear trains and planetary sets), for surfaces (lofts, sweeps, shells and variable fillets), for organic forms (helmet shells, grips, handles) and for texture (knurls and embossed patterns on the solid itself, fine grain as a mesh texture), each with typed fallbacks and a clear error when a value cannot work.
+The agent also has a library of building blocks: mechanisms (hinges, snap fits, bayonets, ratchets, cams, gear trains and planetary sets), surfaces (lofts, sweeps, shells and variable fillets), organic shapes (helmet shells, grips, handles) and textures (knurls and embossed patterns on the solid, fine grain as a mesh texture). Each one has fallbacks and gives a clear error when a value can't work.
 
 ## Reconstruct
 
-Bring the part you already have, from whatever program or scanner made it: STEP, IGES, STL, OBJ, 3MF, PLY, glTF, Collada, VRML, VTK, a point cloud (XYZ, PTS, LAS, E57), a DXF or SVG drawing, or a zip of them. A board, a phone or a motor becomes a reference the design is built around, with clearance cut from the real geometry. A photo of a broken part with a card or coin beside it starts **Replace a broken part**: sizes estimated from the photo stay *assumed* until you measure the ones that decide the fit, then the agent designs the replacement and strengthens it where it broke.
+You can bring a part from whatever program or scanner made it: STEP, IGES, STL, OBJ, 3MF, PLY, glTF, Collada, VRML, VTK, a point cloud (XYZ, PTS, LAS, E57), a DXF or SVG drawing, or a zip of them. A board, a phone or a motor can be used as a reference to design around, with clearances cut from its real geometry. A photo of a broken part next to a card or coin starts **Replace a broken part**. Sizes taken from the photo stay marked *assumed* until you measure the ones that matter for the fit, and then the agent designs the replacement and makes it stronger where the old one broke.
 
-Whatever you bring is assessed first. **Triage** reads a mesh, a STEP, a photo, a sketch, a PDF, a link or plain words, says what it is and takes the right route by itself; `form triage FILE` prints the same assessment in a terminal. A mesh is repaired on a copy (sliver triangles, flipped faces, small holes, flat openings, loose debris; every repair is listed and no vertex is moved) and classed mechanical, organic or mixed from its own surface.
+Anything you bring is looked at first. **Triage** reads a mesh, STEP, photo, sketch, PDF, link or plain text, says what it is and picks a route. `form triage FILE` does the same in a terminal. Meshes are repaired on a copy (slivers, flipped faces, small holes, flat openings, loose debris; every repair is listed and no vertex is moved) and classified as mechanical, organic or mixed.
 
 | What you bring | What it becomes |
 |---|---|
@@ -1008,7 +1008,7 @@ Whatever you bring is assessed first. **Triage** reads a mesh, a STEP, a photo, 
 | Several closed bodies | One design, one part per body |
 | A surface that does not close | A reference to design around; nothing is guessed |
 
-**Make editable** turns a mechanical mesh or scan into CAD you can change: it always builds an exact solid from the triangles, then fits planes, cylinders, cones, spheres and tori where the surface allows and, for a part that is one extrusion or one revolution, rebuilds the profile, holes and patterns as parameters. A report gives the two-sided deviation, the volume change and how much of the area became parametric; anything that does not fit within tolerance stays exact rather than being guessed.
+**Make editable** turns a mechanical mesh or scan into CAD you can change. It always builds an exact solid from the triangles first. Then it fits planes, cylinders, cones, spheres and tori where it can, and if the part is a single extrusion or revolution it rebuilds the profile, holes and patterns as parameters. The report gives the two-sided deviation, the volume change and how much of the surface became parametric. Anything that doesn't fit within tolerance is kept exact instead of guessed.
 
 ## Review
 
@@ -1019,13 +1019,13 @@ Whatever you bring is assessed first. **Triage** reads a mesh, a STEP, a photo, 
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-proved-dark.svg">
-    <img src="docs/readme/feature-proved-light.svg" width="414" alt="Proved on the solid: 7 of 8 checks pass on the planetary gearbox and one asks for a look; 7 computed and 1 heuristic.">
+    <img src="docs/readme/feature-proved-light.svg" width="414" alt="Checks: 7 of 8 checks pass on the planetary gearbox and one asks for a look; 7 computed and 1 heuristic.">
   </picture>
 </p>
 
-**The proof sheet.** The numbers in a brief (sizes, hole counts and diameters, a bolt circle, wall thickness, threads, the number of parts) become requirements with a tolerance and a source. An audit refuses a brief whose numbers cannot all hold, before any code. After each build the kernel measures every requirement on the solid and marks it PASS, FAIL or UNPROVEN, with the feature that must meet it; a failing row blocks release.
+**Proof sheet.** The numbers in a brief (sizes, hole counts and diameters, a bolt circle, wall thickness, threads, number of parts) become requirements with a tolerance and a source. If the numbers contradict each other, the brief is rejected before any code is written. After each build the kernel measures every requirement and marks it PASS, FAIL or UNPROVEN, along with the feature responsible. A failing row blocks the release.
 
-Every revision is checked on the B-rep and its mesh: a valid solid, a closed export mesh, the STL against the CAD volume, the STEP re-imported in FreeCAD, fits, joints and loads. Each result says whether it was computed, a stated rule of thumb or a model. Compare any two revisions on the solids themselves, branch, keep variants, and go back at any point. Only a person approves a release, and its files are frozen with their hashes and a report of every check. For the part you made, a test plan says what to measure, with which instrument and limits, and the results report holds only what was measured: it is never a pass while anything is unchecked. **Scan check** measures a 3D scan of the made part against the design: aligned, its signed deviation drawn on the part, the regions beyond the tolerance, fitted spheres, cylinders and planes with their uncertainties, and the scan's accuracy kept assumed until you give it ([docs/SCAN_CHECK.md](docs/SCAN_CHECK.md)). Designs and conversations are backed up on a schedule to a folder you choose, or a Git repository you own.
+Each revision is checked on the B-rep and its mesh: a valid solid, a closed mesh, STL volume against CAD volume, the STEP re-imported in FreeCAD, fits, joints and loads. Each result says whether it was computed, a rule of thumb or a model. You can compare two revisions on the solids, branch, keep variants and go back to any point. Only you can approve a release, and its files are frozen with their hashes and a report of every check. For a part you've made, a test plan says what to measure and with what, and the results report only contains what was actually measured. **Scan check** compares a 3D scan of the made part with the design and shows the deviation on the part, the areas out of tolerance and fitted spheres, cylinders and planes with their uncertainty ([docs/SCAN_CHECK.md](docs/SCAN_CHECK.md)). Designs and conversations can be backed up on a schedule to a folder or to a Git repository you own.
 
 ## Make it
 
@@ -1036,39 +1036,37 @@ Every revision is checked on the B-rep and its mesh: a valid solid, a closed exp
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-release-dark.svg">
-    <img src="docs/readme/feature-release-light.svg" width="414" alt="Release what you approved: STEP, STL, OBJ and GLB of the planetary gear stage with their SHA-256 hashes.">
+    <img src="docs/readme/feature-release-light.svg" width="414" alt="Released files: STEP, STL, OBJ and GLB of the planetary gear stage with their SHA-256 hashes.">
   </picture>
 </p>
 
-One design, the output you need:
+Outputs:
 
 | Output | What you get |
 |---|---|
-| **CAD exchange** | STEP from the B-rep, re-imported in FreeCAD as a check; a native FreeCAD PartDesign feature tree (sketches, pads, holes, fillets, patterns, a spreadsheet of the parameters) with editable history, recomputed in FreeCAD and checked against the solid; and OpenSCAD designs welcome as a source. |
-| **CNC, laser and moulding** | Mark a design *Just a 3D model* for its process: its thinnest feature is compared with what that process can make, and no print checks get in the way. Give it an engineering material (aluminium 6061 or 7075, steel, stainless, brass, titanium, woods, POM and more) for its look and its computed mass. 3-axis toolpaths planned the way a shop works (an oversize blank, face mills, spot drilling, two setups with the holding said) and G-code run on a stock model that measures gouge and leftover; manufacturability for CNC, moulding and printing comes with fixes that are proved by checking again; and cost per process comes from sourced, dated rates. |
-| **Sheet metal and cut services** | Bent parts from flanges, hems and reliefs, a flat pattern with a DIN 6935 K-factor proved by folding back, its DXF with bend zones and notes and the flat blank as STEP, and a preflight against a cut service's dated rule tables per material and thickness, each row ✅, ❌ or ❓ with its page and date. Nothing is uploaded and nothing is ordered. |
-| **Textures** | Knurl, hex, leather, wood, carbon, brick, Voronoi or any grayscale image as one feature with two parameters: the STEP keeps the smooth solid, the meshes carry the texture, and every result is audited closed with no crossing triangles ([docs/TEXTURES.md](docs/TEXTURES.md)). |
-| **Process meshes** | Watertight, sliver-free meshes of the solid at a target edge length, with min angle, aspect, slivers and deviation from the surface stated beside the kernel's own tessellation ([docs/MESHING.md](docs/MESHING.md)). |
+| **CAD exchange** | STEP from the B-rep, re-imported in FreeCAD as a check. A native FreeCAD PartDesign tree (sketches, pads, holes, fillets, patterns and a spreadsheet of parameters) with editable history, recomputed in FreeCAD and compared with the solid. OpenSCAD files work as a source too. |
+| **CNC, laser and moulding** | Mark a design as *Just a 3D model* and pick a process. Its thinnest features are compared with what that process can make, and print checks are skipped. Engineering materials (aluminium 6061 or 7075, steel, stainless, brass, titanium, woods, POM and more) set the look and the mass. 3-axis toolpaths are planned like a shop would (oversize blank, face mill, spot drill, two setups with the workholding stated) and the G-code is simulated on stock to measure gouges and leftover material. Manufacturability checks for CNC, moulding and printing suggest fixes and re-check them, and cost per process uses dated, sourced rates. |
+| **Sheet metal** | Flanges, hems and reliefs, a flat pattern with a DIN 6935 K-factor checked by folding it back, a DXF with bend zones and notes, the flat blank as STEP, and a check against a cut service's published rules per material and thickness. Nothing is uploaded or ordered. |
+| **Textures** | Knurl, hex, leather, wood, carbon, brick, Voronoi or any grayscale image as one feature with two parameters. The STEP stays smooth, the meshes get the texture, and every result is checked to be closed with no self-intersections ([docs/TEXTURES.md](docs/TEXTURES.md)). |
+| **Process meshes** | Watertight meshes at a target edge length, with min angle, aspect ratio, slivers and deviation reported next to the kernel's own tessellation ([docs/MESHING.md](docs/MESHING.md)). |
 | **Renders and the web** | OBJ and GLB, four-view sheets, turntable videos and photoreal renders in Blender. |
-| **Game engines (Beta)** | Four levels of detail inside triangle budgets, UVs, baked textures and collision, for Unreal, Unity, Godot and glTF. Every asset passes its technical checks; visual quality is still improving. |
-| **3D printing (optional)** | Your own slicer with your printer's presets, slices played back layer by layer, every printer you have compared, fits modelled against your printer's accuracy. Turn it on when you print; it stays out of the way when you do not. |
+| **Game engines (Beta)** | Four LODs within triangle budgets, UVs, baked textures and collision, for Unreal, Unity, Godot and glTF. The technical checks pass; the visual quality still needs work. |
+| **3D printing (optional)** | Your own slicer with your printer's presets, layer-by-layer playback, side-by-side printer comparison, and fits modelled against your printer's accuracy. It stays off until you turn it on. |
 
-Also in Form Studio: makers' generators for name tags, lithophanes, Gridfinity bins, knobs, hooks, hinged boxes, threaded jars and spur gears in one click, refinement on request, with proposed changes you pick and undo one by one, a switch in Settings for every engine you install, concepts that come back as several different designs, screw bosses and snap-fit hooks placed with a click, text on any flat face, what changed between two revisions on the solids, assembly instructions as a PDF and turntable videos. All of it is in the [changelog](CHANGELOG.md) and [docs/FEATURES.md](docs/FEATURES.md).
+There's more: generators for name tags, lithophanes, Gridfinity bins, knobs, hooks, hinged boxes, threaded jars and spur gears; refinement on request, with each proposed change shown so you can pick or undo it; a Settings switch for every engine you install; screw bosses and snap-fit hooks placed with a click; text on any flat face; a diff of two revisions on the solids; assembly instructions as a PDF; and turntable videos. The full list is in the [changelog](CHANGELOG.md) and [docs/FEATURES.md](docs/FEATURES.md).
 
 > [!NOTE]
-> The showcase pictures are the kernel's own meshes from the export files in [`showcase/`](showcase/), and every value beside them is read from those files. The other pictures come from a fresh run of the engine on two designs written as parametric CAD code, built through the same `create_design` tool an agent calls; the checks, ratios, G-code layer, joint sweep and file hashes are what that run produced.
+> The showcase pictures are drawn from the meshes exported to [`showcase/`](showcase/), and every value next to them is read from those files. The other pictures come from a fresh engine run on two designs built through the same `create_design` tool an agent uses; the checks, ratios, G-code layer, joint sweep and file hashes are from that run.
 
 ## Install
 
-Download the app for your platform and open it. The first start installs what is missing (the standard-parts libraries, an agent and its sign-in, and a slicer only if you print), one click of consent each, in its own window.
+Download the app for your platform and open it. On first start it asks what you want to make (mechanical parts, an agent, photoreal renders, CAD exchange, mesh to CAD or 3D printing) and installs only what that needs, asking before each one. You can add the rest later in Settings › General › Set up for.
 
-The first start asks what you want to make and installs only that: mechanical parts, an agent, photoreal renders, CAD exchange, mesh to CAD, or 3D printing. Turn any of them on later in Settings › General › Set up for.
+**Modules come from Form Studio's own mirror.** Each file a module or program needs is listed in a lock file that ships with the app, with its size and SHA-256. It installs into Form Studio's own folder, not a system folder, and doesn't need admin rights. If you already have a program installed you can use your own copy. A daily job runs each new upstream release through Form Studio's adapters on macOS, Windows and Linux, and Settings › Modules shows whether the version you have is known to work ([Compatibility](https://kaizensx.github.io/form-studio/compat/)). From Settings › Modules you can install what you're missing in one click and run Repair. App updates come through Settings › Updates & network and apply on restart. Portable, macOS and Linux copies keep the previous version for one-click rollback. A copy installed with the Windows setup does not ([docs/SETUP_AND_UPDATES.md](docs/SETUP_AND_UPDATES.md)).
 
-**Modules come from Form Studio's own mirror, at the version it was tested with.** Every file a module or program uses is listed in a lock that ships with the app, with its size and SHA-256, and installs from the mirror into Form Studio's own folder, never a system folder and without administrator rights; a copy you installed yourself can run instead. A daily compatibility watch runs every new release of each program through Form Studio's adapters on macOS, Windows and Linux, and Settings › Modules says on each row whether the version that runs is known to work ([Compatibility](https://kaizensx.github.io/form-studio/compat/)). Settings › Modules lists what you have and what you need for what you make, sets it all up in one click and checks the health of what is installed with Repair; Settings › Updates & network takes app updates from one release line, applied on restart; a portable, macOS or Linux copy keeps the previous version for one-click rollback, a copy installed with the Windows setup does not ([docs/SETUP_AND_UPDATES.md](docs/SETUP_AND_UPDATES.md)).
+Settings has ten pages, and modules, apps and agents all show their status and the next thing to do. Search jumps to the exact row. To remove everything Form Studio installed, use the button at the bottom of Modules; your designs are kept.
 
-**Settings keep each thing in one place.** Ten pages; every module, app and agent reads the same way, with where it stands and the one thing to do now; search opens the exact row. Remove everything Form Studio installed is one button at the foot of Modules, and your designs stay.
-
-**Form Studio Live explains known errors between releases.** Once a day the app fetches a small signed file; when an error you hit has a published explanation, it appears where the error is, with one button to the right place. Nothing about you is sent, and `form live off` turns it off.
+**Form Studio Live** fetches a small signed file once a day with explanations for known errors. If you hit one of them, the explanation shows up next to the error with a button to the right place. Nothing about you is sent, and `form live off` turns it off.
 
 <details>
 <summary><b>macOS</b> &nbsp;·&nbsp; Apple silicon and Intel</summary>
@@ -1117,16 +1115,17 @@ Every release ships with `SHA256SUMS`, signed build provenance and an SBOM, and 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-talk-dark.svg">
-    <img src="docs/readme/feature-talk-light.svg" width="414" alt="Talk to any model. Agent apps: Claude Code, Codex, Gemini CLI, Cursor CLI, OpenCode, Qwen Code, GitHub Copilot CLI, Antigravity CLI. Model APIs: Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek, Groq. Local: Ollama, LM Studio, llama.cpp.">
+    <img src="docs/readme/feature-talk-light.svg" width="414" alt="Agents and models. Agent apps: Claude Code, Codex, Gemini CLI, Cursor CLI, OpenCode, Qwen Code, GitHub Copilot CLI, Antigravity CLI. Model APIs: Anthropic, OpenAI, Gemini, OpenRouter, Mistral, xAI, DeepSeek, Groq. Local: Ollama, LM Studio, llama.cpp.">
   </picture>
 </p>
 
-There are two ways to connect an agent, with the same tools, the full set:
+You can connect an agent in two ways, and both get the full set of tools.
 
-- **Chat here.** The app's own chat runs an agent on your account. When none is set up, the chat offers one: a single button installs it, opens its sign-in in a terminal window and sends a test message.
-- **Use Form Studio from your app.** Form Studio is an MCP server. Add it once to Cursor, Claude Desktop, VS Code, Google Antigravity, Windsurf or an agent in your terminal, and it can design, check, review and prepare a release from its own window while the open app follows along. Settings › Agents adds it to the apps it finds with one click; `form setup` does the same from a terminal.
+**Chat in the app.** The built-in chat runs an agent on your own account. If none is set up yet, one button installs it, opens its sign-in in a terminal and sends a test message.
 
-The entries below use `form-mcp`, which a terminal install (pip, uv or a source checkout) puts on your PATH. The downloaded app is its own server: use the full path to its program as the command and `-m form.mcp_server` as the arguments (`/Applications/Form Studio.app/Contents/MacOS/FORM` on macOS, `%LOCALAPPDATA%\Programs\Form Studio\FORM.exe` on Windows, `FORM/FORM` on Linux), or let **Add** in Settings write it.
+**Use Form Studio from your own app.** Form Studio is an MCP server. Add it once to Cursor, Claude Desktop, VS Code, Google Antigravity, Windsurf or a terminal agent, and the agent can design, check, review and prepare a release while the open app follows along. Settings › Agents adds it to the apps it finds with one click, and `form setup` does the same from a terminal.
+
+The examples below use `form-mcp`, which a terminal install (pip, uv or a source checkout) puts on your PATH. The downloaded app works as its own server: use the full path to its program as the command and `-m form.mcp_server` as the arguments (`/Applications/Form Studio.app/Contents/MacOS/FORM` on macOS, `%LOCALAPPDATA%\Programs\Form Studio\FORM.exe` on Windows, `FORM/FORM` on Linux), or let **Add** in Settings write it for you.
 
 <details>
 <summary><b>Claude Code</b></summary>
@@ -1202,14 +1201,14 @@ code --add-mcp '{"name":"form","type":"stdio","command":"form-mcp"}'
 ```
 </details>
 
-Agents follow the same rules as the app: units in millimetres, preview before commit, provenance recorded for every value, and no release without a person. The guide for coding agents is [AGENTS.md](AGENTS.md); every tool is in [docs/MCP.md](docs/MCP.md).
+Agents follow the same rules as the app: millimetres, preview before commit, a recorded source for every value, and no release without you. The guide for coding agents is [AGENTS.md](AGENTS.md) and every tool is listed in [docs/MCP.md](docs/MCP.md).
 
 ## Headless
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/feature-headless-dark.svg">
-    <img src="docs/readme/feature-headless-light.svg" width="414" alt="Everything headless: form state planetary-gearbox prints the design as JSON, with every parameter's provenance and every check.">
+    <img src="docs/readme/feature-headless-light.svg" width="414" alt="Command line: form state planetary-gearbox prints the design as JSON, with every parameter's provenance and every check.">
   </picture>
 </p>
 
@@ -1253,7 +1252,7 @@ form tool get_project '{"project": "bracket"}'                                  
 
 ## Community
 
-**[Join the Form Studio Discord](https://discord.gg/b6ZgyndkmS)**: help, the things people made, ideas and every release as it ships.
+**[Join the Form Studio Discord](https://discord.gg/b6ZgyndkmS)** for help, things people made, ideas and release announcements.
 
 | | |
 |---|---|
@@ -1263,17 +1262,13 @@ form tool get_project '{"project": "bracket"}'                                  
 | **[Show and tell](https://github.com/kaizensx/form-studio/discussions/categories/show-and-tell)** | The things you made, and how they came out. |
 | **[Printers and slicers](https://github.com/kaizensx/form-studio/discussions/categories/printers-slicers)** | Presets, filaments and slicer questions, answered by people who print. |
 
-**Contributing.** Design helpers, agent integrations, software adapters and measured results are all welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Branch from `dev` and open the pull request against it.
+**Contributing.** Design helpers, agent integrations, software adapters and measured results are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Branch from `dev` and open the pull request against it.
 
 **Security.** Report a vulnerability privately as described in [SECURITY.md](SECURITY.md). [Code of Conduct](CODE_OF_CONDUCT.md) · [Support](SUPPORT.md) · [Changelog](CHANGELOG.md)
 
 ## Support the project
 
-Form Studio is free and open source, and it stays that way. If it saves you time or you build on it at work, you can
-support its development through [GitHub Sponsors](https://github.com/sponsors/kaizensx). Sponsorship pays for the
-build and test machines, the module mirror and the time that goes into the engine. Reporting a bug, sharing a measured
-result or a design in [Show and tell](https://github.com/kaizensx/form-studio/discussions/categories/show-and-tell)
-helps just as much.
+Form Studio is free and open source and will stay that way. If it saves you time or you use it at work, you can support it through [GitHub Sponsors](https://github.com/sponsors/kaizensx). That pays for the build and test machines, the module mirror and the time spent on the engine. Bug reports, measured results and designs shared in [Show and tell](https://github.com/kaizensx/form-studio/discussions/categories/show-and-tell) help just as much.
 
 ## Licence
 

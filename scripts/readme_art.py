@@ -1125,10 +1125,10 @@ def hero(data, light: bool):
     svg.text(W - 40, 59, "Open source  ·  macOS, Windows, Linux", 14, 520, p["ink3"], anchor="end")
     h1 = svg.anim([(0, {"opacity": "0", "transform": "translateY(14px)"}), (0.15, {"opacity": "0", "transform": "translateY(14px)"}),
                    (0.95, {"opacity": "1", "transform": "translateY(0px)"})], dur=1.0, once=True)
-    svg.text(W / 2, 162, "Describe anything.", 76, 640, p["ink"], anchor="middle", ls=-2.8, cls=h1)
+    svg.text(W / 2, 162, "Describe a part.", 76, 640, p["ink"], anchor="middle", ls=-2.8, cls=h1)
     h2 = svg.anim([(0, {"opacity": "0", "transform": "translateY(10px)"}), (0.35, {"opacity": "0", "transform": "translateY(10px)"}),
                    (1.15, {"opacity": "1", "transform": "translateY(0px)"})], dur=1.2, once=True)
-    svg.text(W / 2, 208, "An engineer-grade agent builds it as real, editable CAD.", 21, 450, p["ink2"], anchor="middle", cls=h2)
+    svg.text(W / 2, 208, "An AI agent writes it as parametric CAD you can edit.", 21, 450, p["ink2"], anchor="middle", cls=h2)
     drawn_part(svg, p, gear, (56, 258, 400, 290), -30, 34, 0.5, 3.0, 2.7, 3.6)
     drawn_part(svg, p, shell, (500, 290, 272, 236), -142, 24, 1.1, 3.4, 3.1, 4.0, rings_=False)
     cap = svg.anim([(0, {"opacity": "0"}), (3.4, {"opacity": "0"}), (4.2, {"opacity": "1"})], dur=4.2, once=True)
@@ -1139,7 +1139,7 @@ def hero(data, light: bool):
         svg.text(x, H - 62, name, 15, 600, p["ink"], anchor="middle")
         svg.text(x, H - 40, sub, 13, 450, p["ink3"], anchor="middle")
     svg.end()
-    desc = ("Form Studio. Describe anything. An engineer-grade agent builds it as real, editable CAD. Two designs written as "
+    desc = ("Form Studio. Describe a part, and an AI agent writes it as parametric CAD you can edit. Two designs written as "
             "parametric CAD code and built by the CAD kernel draw themselves as their B-rep edges and fill in: a %s (%s) and an "
             "%s (%s mm)." % (G["name"].lower(), g_sub, M["name"].lower(), M["size"]))
     return [("hero", svg.render(desc))]
@@ -1731,7 +1731,7 @@ def card_words(svg: Svg, p, title: str, sentence: str):
 
 
 def f_start(data, light):
-    title = "Start from anything"
+    title = "What you can start from"
     svg, p = card(title, light, 10.0)
     chips = ["“a hook for my desk”", "photo.jpg", "sketch, in mm", "bracket.step", "part.stl", "drawing.pdf", "a link"]
     x, y = 27, 34
@@ -1791,7 +1791,7 @@ def gear_split(d) -> dict:
 
 
 def f_gears(data, light):
-    title = "Mechanisms that mesh"
+    title = "Gears"
     d = data["planetary-gear-stage"]
     G = model_facts(d)
     v = d["view"]["values"]
@@ -1835,7 +1835,7 @@ def f_gears(data, light):
 
 
 def f_shape(data, light):
-    title = "Shapes, not just boxes"
+    title = "Lofted shapes"
     d = data["ergonomic-mouse-shell"]
     M = model_facts(d)
     loop = 10.0
@@ -1854,7 +1854,7 @@ LOCAL = ["Ollama", "LM Studio", "llama.cpp"]
 
 
 def f_talk(data, light):
-    title = "Talk to any model"
+    title = "Agents and models"
     picks = [(0, 0), (1, 0), (2, 0), (0, 1), (1, 2), (2, 1), (0, 6), (1, 4)]
     step = 1.15
     svg, p = card(title, light, step * len(picks))
@@ -1884,7 +1884,7 @@ def arc_path(cx, cy, r, a0, a1) -> str:
 
 
 def f_proved(data, light):
-    title = "Proved on the solid"
+    title = "Checks"
     d = data[PRINT_ID]
     F = stand_facts(d)
     loop = 10.0
@@ -1923,7 +1923,7 @@ def f_proved(data, light):
 
 
 def f_move(data, light):
-    title = "Assemblies that move"
+    title = "Joints"
     d = data[MOVE_ID]
     asm = d["asm"]
     joint = next(j for j in asm["joints"] if j["id"] == MOVE_JOINT)
@@ -2064,7 +2064,7 @@ def f_slicer(data, light):
 
 
 def f_release(data, light):
-    title = "Release what you approved"
+    title = "Released files"
     d = data["planetary-gear-stage"]
     loop = 10.0
     svg, p = card(title, light, loop)
@@ -2086,7 +2086,7 @@ def f_release(data, light):
 
 
 def f_headless(data, light):
-    title = "Everything headless"
+    title = "Command line"
     d = data[PRINT_ID]
     loop = 10.0
     svg, p = card(title, light, loop)
