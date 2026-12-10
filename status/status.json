@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-09T15:24:12Z",
+ "generated": "2026-12-10T18:07:05Z",
  "versions": {
   "stable": {
    "version": "1.2.1",
@@ -16,11 +16,11 @@
  },
  "nightly": {
   "last": {
-   "date": "2026-12-09T15:23:41Z",
+   "date": "2026-12-10T18:06:39Z",
    "commit": "b09bb7e7bfbaccf44646769fa2ebd0de23df6cbd",
    "version": "1.2.1",
-   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/48305660798",
-   "result": "failed",
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/48580086701",
+   "result": "passed",
    "release": "passed",
    "release_parts": [
     "unit",
@@ -30,7 +30,7 @@
     "linux": {
      "unit": "passed",
      "essentials": "passed",
-     "journeys": "failed",
+     "journeys": "passed",
      "required": [
       "essentials",
       "journeys",
@@ -62,53 +62,53 @@
     "unit:linux": "passed",
     "unit:macos": "passed",
     "unit:windows": "passed",
+    "journeys:Linux x64:2/6": "passed",
     "essentials:Linux x64": "passed",
-    "journeys:macOS arm64:4/6": "passed",
-    "journeys:Linux x64:3/6": "passed",
-    "journeys:Linux x64:1/6": "passed",
     "journeys:macOS arm64:2/6": "passed",
-    "journeys:macOS arm64:6/6": "passed",
-    "essentials:macOS arm64": "passed",
-    "essentials:Windows x64": "passed",
-    "journeys:macOS arm64:3/6": "passed",
-    "journeys:Windows x64:2/6": "passed",
-    "journeys:macOS arm64:5/6": "passed",
-    "journeys:Windows x64:3/6": "passed",
     "journeys:Linux x64:6/6": "passed",
+    "journeys:Linux x64:4/6": "passed",
+    "journeys:Linux x64:5/6": "passed",
+    "journeys:Linux x64:1/6": "passed",
+    "journeys:Windows x64:3/6": "passed",
+    "journeys:macOS arm64:4/6": "passed",
+    "journeys:Windows x64:2/6": "passed",
     "journeys:macOS arm64:1/6": "passed",
-    "journeys:Windows x64:1/6": "passed",
+    "journeys:macOS arm64:5/6": "passed",
     "journeys:Windows x64:5/6": "passed",
     "journeys:Windows x64:6/6": "passed",
+    "journeys:Windows x64:1/6": "passed",
+    "essentials:Windows x64": "passed",
+    "journeys:Linux x64:3/6": "passed",
     "journeys:Windows x64:4/6": "passed",
-    "journeys:Linux x64:5/6": "failed",
-    "journeys:Linux x64:4/6": "passed",
-    "journeys:Linux x64:2/6": "passed"
+    "journeys:macOS arm64:3/6": "passed",
+    "essentials:macOS arm64": "passed",
+    "journeys:macOS arm64:6/6": "passed"
    }
   },
   "systems": {
    "linux": {
-    "date": "2026-12-09T15:23:41Z",
+    "date": "2026-12-10T18:06:39Z",
     "commit": "b09bb7e7bfbaccf44646769fa2ebd0de23df6cbd",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/48305660798",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/48580086701",
     "unit": "passed",
     "essentials": "passed",
-    "journeys": "failed"
+    "journeys": "passed"
    },
    "macos": {
-    "date": "2026-12-09T15:23:41Z",
+    "date": "2026-12-10T18:06:39Z",
     "commit": "b09bb7e7bfbaccf44646769fa2ebd0de23df6cbd",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/48305660798",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/48580086701",
     "unit": "passed",
     "essentials": "passed",
     "journeys": "passed"
    },
    "windows": {
-    "date": "2026-12-09T15:23:41Z",
+    "date": "2026-12-10T18:06:39Z",
     "commit": "b09bb7e7bfbaccf44646769fa2ebd0de23df6cbd",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/48305660798",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/48580086701",
     "unit": "passed",
     "essentials": "passed",
     "journeys": "passed"
@@ -116,7 +116,7 @@
   }
  },
  "compat": {
-  "date": "2026-12-08T16:45:05Z",
+  "date": "2026-12-09T18:47:16Z",
   "apps": {
    "1.2.0": {
     "works": 22,
