@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-13T16:50:14Z",
+ "generated": "2026-12-13T20:15:10Z",
  "versions": {
   "stable": {
    "version": "1.2.1",
@@ -116,7 +116,7 @@
   }
  },
  "compat": {
-  "date": "2026-12-12T20:20:35Z",
+  "date": "2026-12-13T19:51:03Z",
   "apps": {
    "1.2.0": {
     "works": 32,
@@ -166,16 +166,16 @@
   }
  },
  "mirror": {
-  "date": "2026-12-06T14:40:11Z",
+  "date": "2026-12-13T20:14:03Z",
   "result": "passed",
   "tags": [
    {
     "tag": "modules-1.0.0",
     "files": 346,
     "sampled": [
-     "SOURCE-ocp-build-system-8.0.1.1.0.tar.gz",
-     "ezdxf-1.4.5-cp312-cp312-win_amd64.whl",
-     "mapbox_earcut-2.1.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+     "SOURCE-libraw-0.19.5-6.el8_10.src.rpm",
+     "LICENCE-pycollada-0.9.3.txt",
+     "cpython-3.12.16-20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
     ],
     "bad": []
    },
@@ -183,9 +183,9 @@
     "tag": "modules-1.1.0",
     "files": 430,
     "sampled": [
-     "ElegooSlicer_Mac_x86_64_V1.5.3.5.dmg",
-     "LICENCE-Jinja2-3.1.6.txt",
-     "netgen_mesher-6.2.2608-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+     "ocp_gordon-0.3.1-py3-none-any.whl",
+     "pyamg-5.4.1-cp312-cp312-macosx_11_0_arm64.whl",
+     "OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz"
     ],
     "bad": []
    },
@@ -193,9 +193,9 @@
     "tag": "modules-1.1.1",
     "files": 430,
     "sampled": [
-     "ezdxf-1.4.5-cp312-cp312-win_amd64.whl",
-     "trianglesolver-1.2-py3-none-any.whl",
-     "ptyprocess-0.7.0-py2.py3-none-any.whl"
+     "packaging-26.4-py3-none-any.whl",
+     "Bambu_Studio_mac-v02.09.02.62-20261124164959.dmg",
+     "filelock-4.3.2-py3-none-any.whl"
     ],
     "bad": []
    },
@@ -203,9 +203,9 @@
     "tag": "modules-1.1.2",
     "files": 429,
     "sampled": [
-     "uv-aarch64-apple-darwin.tar.gz",
-     "trimesh-5.2.2-py3-none-any.whl",
-     "huggingface_hub-0.36.2-py3-none-any.whl"
+     "qwen2-1.5b-8a16abf-vocab.json",
+     "LICENCE-typing-extensions-4.16.0.txt",
+     "LICENCE-threejs-materials-1.2.5.txt"
     ],
     "bad": []
    },
@@ -213,20 +213,30 @@
     "tag": "modules-1.1.3",
     "files": 431,
     "sampled": [
-     "torch-2.11.0-cp312-cp312-win_amd64.whl",
-     "OpenSCAD-2026.12.02-x86-64.zip",
-     "ezdxf-1.4.5-cp312-cp312-macosx_10_13_x86_64.whl"
+     "freerouting-2.6.0.jar",
+     "stack_data-0.6.3-py3-none-any.whl",
+     "LICENCE-svg.path-7.1.txt"
+    ],
+    "bad": []
+   },
+   {
+    "tag": "modules-1.1.4",
+    "files": 431,
+    "sampled": [
+     "websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
+     "shapely-2.2.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
+     "wrapt-2.5.2-cp312-cp312-macosx_10_13_x86_64.whl"
     ],
     "bad": []
    }
   ],
   "assets": 860,
   "resolved": 860,
-  "sampled": 15,
-  "verified": 15,
+  "sampled": 18,
+  "verified": 18,
   "index": "ok",
   "compat": "ok",
   "problems": [],
-  "run_url": "https://github.com/kaizensx/form-studio/actions/runs/47661864130"
+  "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49158011956"
  }
 }
