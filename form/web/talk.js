@@ -79,7 +79,8 @@ export function renderTalk() {
     h('div.talk-foot', null, input,
       h('div.btns', null,
         h('span.fine', null, T.busy ? ag.label + ' is working. Watch the model change on the right.' : 'Enter to send · Shift+Enter for a new line'),
-        h('button.btn', { disabled: T.busy || !c.available, onclick: () => send(input.value) }, T.busy ? 'Working…' : 'Send'))));
+        h('span.send', null, planRing(),
+          h('button.btn', { disabled: T.busy || !c.available, onclick: () => send(input.value) }, T.busy ? 'Working…' : 'Send')))));
   feed.scrollTop = feed.scrollHeight;
 }
 
@@ -98,6 +99,37 @@ function intro(c) {
     h('h3', null, 'Describe the part you need.'),
     h('p', null, agentNow().label + ' designs it in the CAD kernel. You watch it appear here, with checks, fit and a real slice. Nothing prints or uploads.'),
     c.available ? h('div.ideas', null, IDEAS.map(t => h('button.idea', { onclick: () => send(t) }, t))) : h('div.note.amber', null, c.note))];
+}
+
+// the plan's usage as a ring by Send, from the newest reply: the windows its agent reported (form/agents/limits.py:
+// Claude Code, Codex), filled by the fullest, or, for any agent, a usage limit it hit in that reply
+function planRing() {
+  let l = null;
+  for (let i = T.items.length - 1; i >= 0 && !l; i--) {
+    const e = T.items[i];
+    if (e.t === 'error' && e.kind === 'usage_limit') l = { reached: e.again || '' };
+    else if (e.t === 'end') {
+      l = e.limits || null;
+      for (let j = i - 1; !l && j >= 0 && T.items[j].t !== 'user'; j--)
+        if (T.items[j].t === 'error' && T.items[j].kind === 'usage_limit') l = { reached: T.items[j].again || '' };
+      break;
+    }
+  }
+  if (!l) return null;
+  const used = 'reached' in l ? 1 : Math.min(1, Math.max(...Object.values(l).map(w => w.used || 0)));
+  return h('span.planring', { title: limitsText(l), class: used >= 0.8 ? 'high' : null, style: `--p:${Math.round(used * 100)}` });
+}
+
+// "Plan usage\n49% of 5 h, resets 14:30\n88% of week, resets Fri 09:00", or the limit that was hit
+function limitsText(l) {
+  if ('reached' in l) return 'Usage limit reached\nIt can work again ' + (l.reached || 'once the limit resets');
+  const names = { five_hour: '5 h', seven_day: 'week' };
+  return 'Plan usage\n' + Object.entries(l).map(([k, w]) => {
+    const r = w.resets_at ? new Date(w.resets_at * 1000) : null;
+    const when = !r ? '' : ', resets ' + r.toLocaleString([], r.toDateString() === new Date().toDateString()
+      ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    return `${Math.round(w.used * 100)}% of ${names[k] || k.replace(/_/g, ' ')}${when}`;
+  }).join('\n');
 }
 
 function item(it) {

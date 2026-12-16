@@ -300,6 +300,10 @@ body.talk-open .talk { display: flex; }
 .talk-foot textarea { width: 100%; box-sizing: border-box; resize: none; font: 13px/1.4 var(--text); padding: 9px 10px; border: 1px solid var(--ink);
   border-radius: var(--r); background: var(--paper); }
 .talk-foot .btns { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.talk-foot .send { display: flex; align-items: center; gap: 10px; }
+.planring { --c: var(--ink-3); width: 16px; height: 16px; border-radius: 50%; background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--rule-2) 0);
+  -webkit-mask: radial-gradient(closest-side, transparent 64%, #000 66%); mask: radial-gradient(closest-side, transparent 64%, #000 66%); }
+.planring.high { --c: var(--warn); }
 @media (max-width: 1280px) {
   body.talk-open { grid-template-columns: 0 360px minmax(0, 1fr) 360px; }
   body.talk-open .rail { display: none; }

@@ -6,6 +6,8 @@
 
 - **Anonymous statistics now say how app updates end.** If you share usage statistics, the first start after an in-app update counts how it went: whether the new version runs, or the update failed, was undone or never finished, by system, with the versions it went from and to, the installer's exit code and how many agents' tool servers had to be closed for it. Offered, downloaded and started updates are counted too. No path, folder or program name is sent. Settings › Privacy and the privacy page list it, and the statistics dashboard shows success per system and per version, so an update that breaks on one system is seen within hours.
 
+- **Plan usage beside Send.** A small ring next to the send button fills with how much of your plan's usage limit the agent has used (the fuller of its windows, such as 5 hours and a week), and turns amber from 80%. Point at it to see each window and when it resets, for example "49% of 5 h, resets 14:30" and "88% of week, resets Fri 09:00". Claude Code reports the windows with each reply, and Codex saves them in its session log, where Form Studio reads them after the reply. For every agent, when it hits its usage limit, the ring is full and says when it can work again. An agent that reports neither shows no ring.
+
 ### Fixed
 
 - **Conversation in the side menu.** The menu with Home and Bench has a Conversation row (Ctrl+J) that shows or hides the conversation beside the part.

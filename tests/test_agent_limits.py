@@ -89,6 +89,39 @@ class Limits(unittest.TestCase):
         self.assertEqual(card["agent"], "Codex")
 
 
+class PlanWindows(unittest.TestCase):
+    """The plan's usage windows on a reply's end event, one shape for every agent that reports them."""
+
+    def test_window_names(self):
+        self.assertEqual([limits.window_key(m) for m in (300, 10080, 1440, 90)],
+                         ["five_hour", "seven_day", "24_hour", "90_minute"])
+
+    def test_codex_reads_them_from_its_session_log(self):
+        # `codex exec --json` prints only token usage; Codex 0.177 writes the windows to the thread's session log
+        import json
+        import tempfile
+        from unittest import mock
+        from form.agents.codex import CodexParser, plan_limits
+        thread = "01a2806b-b1ad-7b03-93fc-1ad4d3a71866"
+        with tempfile.TemporaryDirectory() as home:
+            day = Path(home) / "sessions" / "2026" / "12" / "16"
+            day.mkdir(parents=True)
+            rl = {"limit_id": "codex", "primary": {"used_percent": 8.0, "window_minutes": 300, "resets_at": 1796965676},
+                  "secondary": {"used_percent": 5.0, "window_minutes": 10080, "resets_at": 1797328289}}
+            (day / f"rollout-2026-12-16T20-54-32-{thread}.jsonl").write_text("\n".join(json.dumps(x) for x in (
+                {"type": "session_meta", "payload": {"id": thread}},
+                {"type": "event_msg", "payload": {"type": "token_count", "info": None, "rate_limits": rl}})), encoding="utf-8")
+            want = {"five_hour": {"used": 0.08, "resets_at": 1796965676}, "seven_day": {"used": 0.05, "resets_at": 1797328289}}
+            self.assertEqual(plan_limits(thread, Path(home)), want)
+            self.assertIsNone(plan_limits("another-thread", Path(home)))
+            self.assertIsNone(plan_limits("../x", Path(home)))
+            with mock.patch.dict(os.environ, {"CODEX_HOME": home}):
+                p = CodexParser()
+                p.feed(json.dumps({"type": "thread.started", "thread_id": thread}))
+                end = p.feed(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 1}}))[0]
+            self.assertEqual(end["limits"], want)
+
+
 class Effort(unittest.TestCase):
     def test_hard_tasks_are_raised_never_lowered(self):
         lv = ["low", "medium", "high"]
