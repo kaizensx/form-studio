@@ -85,3 +85,12 @@ def usage_limit(text: str, agent: str, saved: list[str] | None = None, others: l
            "Switch to another agent in the agent menu to carry on now")
     hint = alt + (f", or send the message again {again}." if when else ", or send the message again later.")
     return {"kind": "usage_limit", "agent": agent, "until": when, "again": again, "message": msg, "hint": hint}
+
+
+# The plan's usage windows an agent reports while it works, one shape for every agent, on its reply's end event:
+# {"five_hour": {"used": 0.49, "resets_at": 1797437400}, "seven_day": {...}} (used: 0 to 1; resets_at: epoch seconds).
+# The app shows them as the ring beside Send (Talk.qml planUsageRing).
+def window_key(minutes) -> str:
+    """A window's name from its length: 300 -> "five_hour", 10080 -> "seven_day", 1440 -> "24_hour"."""
+    m = int(minutes or 0)
+    return {300: "five_hour", 10080: "seven_day"}.get(m) or (f"{m // 60}_hour" if m and m % 60 == 0 else f"{m}_minute")

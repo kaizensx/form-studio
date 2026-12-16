@@ -13,6 +13,7 @@ TMP = tempfile.mkdtemp(prefix="form-v8-")
 atexit.register(shutil.rmtree, TMP, True)
 
 from form import chat, config, documents  # noqa: E402
+from form.agents.claude import ClaudeParser  # noqa: E402
 from form.design_guide import EXAMPLE  # noqa: E402
 from form.studio import Studio, StudioError  # noqa: E402
 
@@ -98,6 +99,28 @@ class ChatStream(unittest.TestCase):
         self.assertEqual(kinds, ["user", "start", "tool", "result", "end"])
         self.assertEqual(j.session, "s1")
         self.assertIn("source=<3 lines>", j.events[2]["input"])
+
+    def test_plan_usage_limits_reach_the_end_event(self):
+        # a rate_limit_event as Claude Code 2.x prints it in stream-json, before the result
+        info = {"status": "allowed_warning", "resetsAt": 1797580800, "rateLimitType": "seven_day", "utilization": 0.88,
+                "unifiedWindows": {"five_hour": {"utilization": 0.49, "resetsAt": 1797437400, "status": "allowed"},
+                                   "seven_day": {"utilization": 0.88, "resetsAt": 1797580800, "status": "allowed_warning"}}}
+        c = chat.Chat({"chat": {}, "_path": "/nonexistent"}, Path(TMP), "/bin/false")
+        j = chat.ChatJob("hi", None, None)
+        for e in ({"type": "system", "subtype": "init", "session_id": "s1"},
+                  {"type": "rate_limit_event", "rate_limit_info": info},
+                  {"type": "result", "total_cost_usd": 0.5, "num_turns": 1, "session_id": "s1"}):
+            c._event(j, json.dumps(e))
+        self.assertEqual(j.events[-1]["limits"], {"five_hour": {"used": 0.49, "resets_at": 1797437400},
+                                                  "seven_day": {"used": 0.88, "resets_at": 1797580800}})
+        # an older CLI that names one window only, and a run with no such event: nothing is made up
+        p = ClaudeParser()
+        p.feed(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"rateLimitType": "five_hour",
+                                                                           "utilization": 0.2, "resetsAt": 5}}))
+        self.assertEqual(p.feed(json.dumps({"type": "result"}))[0]["limits"], {"five_hour": {"used": 0.2, "resets_at": 5}})
+        p = ClaudeParser()
+        p.feed(json.dumps({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "resetsAt": 5}}))
+        self.assertNotIn("limits", p.feed(json.dumps({"type": "result"}))[0])
 
 
 if __name__ == "__main__":
