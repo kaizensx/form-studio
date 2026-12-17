@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import html
 import re
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 from .. import cite
 
@@ -52,6 +54,29 @@ _INLINE = re.compile(
     r"|(?P<br>(?: {2,}|\\)\n)"
     r"|(?P<rev>(?<![\w/.#-])r(?P<revn>\d{1,4})(?![\w-]))",       # a revision ("r04"): a link only when style["revs"]
     re.S)
+
+
+def print_file(href: str, data_dir: str) -> Path | None:
+    """Only reveal existing local print outputs within Form Studio's data directory."""
+    try:
+        url = urlsplit(href)
+        if url.scheme not in ("", "file", "sandbox") or url.netloc:
+            return None
+        name = unquote(url.path)
+        if not name.startswith("/") or name.startswith("//") or "\\" in name:
+            return None
+        if len(name) > 3 and name[2:4] == ":/":
+            name = name[1:]
+        path = Path(name)
+        if not path.is_absolute() or path.suffix.lower() not in (".3mf", ".gcode"):
+            return None
+        target = path.resolve()
+        if (target.is_relative_to(Path(data_dir).resolve())
+                and target.suffix.lower() == path.suffix.lower() and target.is_file()):
+            return target
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return None
 
 
 def _link(href: str, label: str, st: dict) -> str:

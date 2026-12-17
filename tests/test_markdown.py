@@ -2,12 +2,38 @@
 Pure text: no Qt, no display."""
 import re
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from form.app import markdown as md
 
 
 def strip(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html)).strip()
+
+
+class PrintLinks(unittest.TestCase):
+    def test_local_slice_outputs(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            for name in ("test plate.3mf", "test.gcode"):
+                output = root / name
+                output.touch()
+                uri = output.as_uri()
+                for href in (uri, uri[7:], "sandbox:" + uri[7:]):
+                    self.assertEqual(md.print_file(href, folder), output)
+
+    def test_reject_other_targets(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            data = root / "projects"
+            data.mkdir()
+            (data / "other.txt").touch()
+            (root / "outside.3mf").touch()
+            for href in ((data / "other.txt").as_uri(), (data / "missing.gcode").as_uri(),
+                         data.as_uri() + "/%2e%2e/outside.3mf", "file://host/a.3mf",
+                         "https://example.org/a.3mf", "file://[bad", "/bad%00.gcode"):
+                self.assertIsNone(md.print_file(href, str(data)))
 
 
 class Parse(unittest.TestCase):
