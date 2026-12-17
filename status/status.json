@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-16T15:03:10Z",
+ "generated": "2026-12-17T09:38:33Z",
  "versions": {
   "stable": {
    "version": "1.2.1",
@@ -16,10 +16,10 @@
  },
  "nightly": {
   "last": {
-   "date": "2026-12-16T15:02:26Z",
+   "date": "2026-12-17T09:37:25Z",
    "commit": "71bc875d0cfc4dd2afd1ce25d822e26d64c60f81",
    "version": "1.2.1",
-   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49796538920",
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49999760774",
    "result": "failed",
    "release": "passed",
    "release_parts": [
@@ -62,53 +62,53 @@
     "unit:linux": "passed",
     "unit:macos": "passed",
     "unit:windows": "passed",
-    "journeys:macOS arm64:1/6": "passed",
-    "essentials:Windows x64": "passed",
-    "essentials:macOS arm64": "passed",
-    "journeys:Linux x64:1/6": "passed",
-    "journeys:Linux x64:2/6": "passed",
-    "journeys:Linux x64:4/6": "passed",
-    "journeys:Linux x64:3/6": "passed",
-    "journeys:Linux x64:6/6": "passed",
-    "journeys:macOS arm64:2/6": "passed",
     "journeys:macOS arm64:3/6": "passed",
-    "journeys:macOS arm64:6/6": "passed",
-    "journeys:Linux x64:5/6": "passed",
-    "journeys:macOS arm64:5/6": "passed",
-    "journeys:Windows x64:3/6": "passed",
+    "journeys:macOS arm64:2/6": "passed",
+    "journeys:Linux x64:1/6": "passed",
+    "essentials:macOS arm64": "passed",
+    "journeys:Linux x64:4/6": "passed",
+    "journeys:Linux x64:2/6": "passed",
+    "essentials:Linux x64": "passed",
+    "essentials:Windows x64": "passed",
     "journeys:macOS arm64:4/6": "passed",
     "journeys:Windows x64:1/6": "passed",
+    "journeys:Linux x64:5/6": "passed",
+    "journeys:Windows x64:5/6": "failed",
+    "journeys:macOS arm64:5/6": "passed",
+    "journeys:Linux x64:3/6": "passed",
+    "journeys:macOS arm64:1/6": "passed",
     "journeys:Windows x64:2/6": "passed",
     "journeys:Windows x64:4/6": "passed",
-    "journeys:Windows x64:5/6": "passed",
-    "essentials:Linux x64": "passed",
-    "journeys:Windows x64:6/6": "failed"
+    "journeys:macOS arm64:6/6": "passed",
+    "journeys:Windows x64:3/6": "passed",
+    "journeys:Windows x64:6/6": "passed",
+    "journeys:Linux x64:6/6": "passed"
    }
   },
   "systems": {
    "linux": {
-    "date": "2026-12-16T15:02:26Z",
+    "date": "2026-12-17T09:37:25Z",
     "commit": "71bc875d0cfc4dd2afd1ce25d822e26d64c60f81",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49796538920",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49999760774",
     "unit": "passed",
     "essentials": "passed",
     "journeys": "passed"
    },
    "macos": {
-    "date": "2026-12-16T15:02:26Z",
+    "date": "2026-12-17T09:37:25Z",
     "commit": "71bc875d0cfc4dd2afd1ce25d822e26d64c60f81",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49796538920",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49999760774",
     "unit": "passed",
     "essentials": "passed",
     "journeys": "passed"
    },
    "windows": {
-    "date": "2026-12-16T15:02:26Z",
+    "date": "2026-12-17T09:37:25Z",
     "commit": "71bc875d0cfc4dd2afd1ce25d822e26d64c60f81",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49796538920",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49999760774",
     "unit": "passed",
     "essentials": "passed",
     "journeys": "failed"
@@ -116,22 +116,22 @@
   }
  },
  "compat": {
-  "date": "2026-12-16T01:05:15Z",
+  "date": "2026-12-16T16:00:23Z",
   "apps": {
    "1.2.0": {
-    "works": 43,
+    "works": 42,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "1.2.1": {
-    "works": 43,
+    "works": 42,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "dev": {
-    "works": 130,
+    "works": 129,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "retired-1.1.0": {
     "works": 39,
