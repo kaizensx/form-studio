@@ -642,6 +642,12 @@ class Bridge(QObject):
     def openLink(self, url: str):
         if self._outside("link", url):
             return
+        # Agent replies can link to local slicer output. Reveal it without launching a file handler.
+        from .markdown import print_file
+        target = print_file(url, self._data)
+        if target:
+            self.reveal(QUrl.fromLocalFile(str(target)))
+            return
         # an app's own install link for Form Studio's tools (Cursor, VS Code): the app shows it for review first
         if url.startswith(("https://", "http://", "cursor://anysphere.cursor-deeplink/mcp/install?", "vscode:mcp/install?")):
             QDesktopServices.openUrl(QUrl(url))
