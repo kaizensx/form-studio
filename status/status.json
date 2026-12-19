@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-18T09:02:42Z",
+ "generated": "2026-12-19T08:44:20Z",
  "versions": {
   "stable": {
    "version": "1.2.1",
@@ -16,11 +16,11 @@
  },
  "nightly": {
   "last": {
-   "date": "2026-12-18T09:02:03Z",
+   "date": "2026-12-19T08:43:46Z",
    "commit": "71bc875d0cfc4dd2afd1ce25d822e26d64c60f81",
    "version": "1.2.1",
-   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50241735726",
-   "result": "failed",
+   "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50453304341",
+   "result": "passed",
    "release": "passed",
    "release_parts": [
     "unit",
@@ -30,7 +30,7 @@
     "linux": {
      "unit": "passed",
      "essentials": "passed",
-     "journeys": "failed",
+     "journeys": "passed",
      "required": [
       "essentials",
       "journeys",
@@ -40,7 +40,7 @@
     "macos": {
      "unit": "passed",
      "essentials": "passed",
-     "journeys": "failed",
+     "journeys": "passed",
      "required": [
       "essentials",
       "journeys",
@@ -63,52 +63,52 @@
     "unit:macos": "passed",
     "unit:windows": "passed",
     "journeys:Linux x64:3/6": "passed",
-    "journeys:macOS arm64:4/6": "passed",
-    "journeys:macOS arm64:6/6": "passed",
-    "journeys:Windows x64:1/6": "passed",
-    "journeys:Linux x64:1/6": "failed",
-    "journeys:Windows x64:3/6": "passed",
-    "journeys:Linux x64:2/6": "passed",
-    "essentials:macOS arm64": "passed",
-    "journeys:Linux x64:6/6": "passed",
-    "journeys:macOS arm64:2/6": "passed",
-    "journeys:Windows x64:6/6": "passed",
     "journeys:macOS arm64:5/6": "passed",
-    "journeys:Linux x64:5/6": "passed",
-    "essentials:Linux x64": "passed",
-    "journeys:Windows x64:5/6": "passed",
-    "journeys:macOS arm64:1/6": "failed",
     "journeys:Windows x64:4/6": "passed",
-    "journeys:Windows x64:2/6": "passed",
-    "journeys:macOS arm64:3/6": "passed",
+    "journeys:Linux x64:1/6": "passed",
+    "journeys:macOS arm64:4/6": "passed",
+    "essentials:Windows x64": "passed",
+    "journeys:Linux x64:5/6": "passed",
+    "journeys:Windows x64:1/6": "passed",
+    "essentials:macOS arm64": "passed",
+    "journeys:macOS arm64:1/6": "passed",
+    "journeys:Windows x64:6/6": "passed",
+    "journeys:macOS arm64:6/6": "passed",
     "journeys:Linux x64:4/6": "passed",
-    "essentials:Windows x64": "passed"
+    "journeys:macOS arm64:3/6": "passed",
+    "journeys:Windows x64:3/6": "passed",
+    "journeys:Linux x64:6/6": "passed",
+    "journeys:Windows x64:5/6": "passed",
+    "essentials:Linux x64": "passed",
+    "journeys:Windows x64:2/6": "passed",
+    "journeys:Linux x64:2/6": "passed",
+    "journeys:macOS arm64:2/6": "passed"
    }
   },
   "systems": {
    "linux": {
-    "date": "2026-12-18T09:02:03Z",
+    "date": "2026-12-19T08:43:46Z",
     "commit": "71bc875d0cfc4dd2afd1ce25d822e26d64c60f81",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50241735726",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50453304341",
     "unit": "passed",
     "essentials": "passed",
-    "journeys": "failed"
+    "journeys": "passed"
    },
    "macos": {
-    "date": "2026-12-18T09:02:03Z",
+    "date": "2026-12-19T08:43:46Z",
     "commit": "71bc875d0cfc4dd2afd1ce25d822e26d64c60f81",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50241735726",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50453304341",
     "unit": "passed",
     "essentials": "passed",
-    "journeys": "failed"
+    "journeys": "passed"
    },
    "windows": {
-    "date": "2026-12-18T09:02:03Z",
+    "date": "2026-12-19T08:43:46Z",
     "commit": "71bc875d0cfc4dd2afd1ce25d822e26d64c60f81",
     "version": "1.2.1",
-    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50241735726",
+    "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50453304341",
     "unit": "passed",
     "essentials": "passed",
     "journeys": "passed"
@@ -116,22 +116,22 @@
   }
  },
  "compat": {
-  "date": "2026-12-17T11:34:29Z",
+  "date": "2026-12-18T11:26:50Z",
   "apps": {
    "1.2.0": {
-    "works": 43,
+    "works": 46,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "1.2.1": {
-    "works": 43,
+    "works": 46,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "dev": {
-    "works": 130,
+    "works": 133,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "retired-1.1.0": {
     "works": 39,
