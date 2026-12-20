@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "generated": "2026-12-20T08:29:59Z",
+ "generated": "2026-12-20T11:05:57Z",
  "versions": {
   "stable": {
    "version": "1.2.1",
@@ -116,22 +116,22 @@
   }
  },
  "compat": {
-  "date": "2026-12-19T10:43:18Z",
+  "date": "2026-12-20T10:46:15Z",
   "apps": {
    "1.2.0": {
-    "works": 51,
+    "works": 50,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "1.2.1": {
-    "works": 51,
+    "works": 50,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "dev": {
-    "works": 138,
+    "works": 137,
     "not_working": 2,
-    "untested": 12
+    "untested": 13
    },
    "retired-1.1.0": {
     "works": 39,
@@ -166,16 +166,16 @@
   }
  },
  "mirror": {
-  "date": "2026-12-13T20:14:03Z",
+  "date": "2026-12-20T11:04:28Z",
   "result": "passed",
   "tags": [
    {
     "tag": "modules-1.0.0",
     "files": 346,
     "sampled": [
-     "SOURCE-libraw-0.19.5-6.el8_10.src.rpm",
-     "LICENCE-pycollada-0.9.3.txt",
-     "cpython-3.12.16-20261026-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+     "pycollada-0.9.3-py3-none-any.whl",
+     "LICENCE-mapbox-earcut-2.1.0.txt",
+     "xxhash-4.1.0-cp312-cp312-win_amd64.whl"
     ],
     "bad": []
    },
@@ -183,9 +183,9 @@
     "tag": "modules-1.1.0",
     "files": 430,
     "sampled": [
-     "ocp_gordon-0.3.1-py3-none-any.whl",
-     "pyamg-5.4.1-cp312-cp312-macosx_11_0_arm64.whl",
-     "OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz"
+     "netgen_occt-7.8.1-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+     "LICENCE-huggingface-hub-0.36.2.txt",
+     "SOURCE-7zip-26.06.tar.xz"
     ],
     "bad": []
    },
@@ -193,9 +193,9 @@
     "tag": "modules-1.1.1",
     "files": 430,
     "sampled": [
-     "packaging-26.4-py3-none-any.whl",
-     "Bambu_Studio_mac-v02.09.02.62-20261124164959.dmg",
-     "filelock-4.3.2-py3-none-any.whl"
+     "LICENCE-bd-materials-0.2.6.txt",
+     "scikit_fem-12.0.2-py3-none-any.whl",
+     "uv-x86_64-unknown-linux-gnu.tar.gz"
     ],
     "bad": []
    },
@@ -203,9 +203,9 @@
     "tag": "modules-1.1.2",
     "files": 429,
     "sampled": [
-     "qwen2-1.5b-8a16abf-vocab.json",
-     "LICENCE-typing-extensions-4.16.0.txt",
-     "LICENCE-threejs-materials-1.2.5.txt"
+     "SOURCE-freecad-1.1.4.tar.gz",
+     "OpenJDK25U-jre_x64_windows_hotspot_25.0.5.1_2.zip",
+     "scipy-1.18.1-cp312-cp312-win_amd64.whl"
     ],
     "bad": []
    },
@@ -213,9 +213,9 @@
     "tag": "modules-1.1.3",
     "files": 431,
     "sampled": [
-     "freerouting-2.6.0.jar",
-     "stack_data-0.6.3-py3-none-any.whl",
-     "LICENCE-svg.path-7.1.txt"
+     "LICENCE-mypy-extensions-1.2.0.txt",
+     "pillow-13.0.0-cp312-cp312-macosx_11_0_arm64.whl",
+     "httpcore-1.0.9-py3-none-any.whl"
     ],
     "bad": []
    },
@@ -223,9 +223,9 @@
     "tag": "modules-1.1.4",
     "files": 431,
     "sampled": [
-     "websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
-     "shapely-2.2.0-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl",
-     "wrapt-2.5.2-cp312-cp312-macosx_10_13_x86_64.whl"
+     "ATTRIBUTION-CAD-Recode-1e070ab.md",
+     "torch-2.11.0-cp312-cp312-macosx_11_0_arm64.whl",
+     "manifold3d-3.5.5-cp312-cp312-macosx_11_0_arm64.whl"
     ],
     "bad": []
    }
@@ -237,6 +237,6 @@
   "index": "ok",
   "compat": "ok",
   "problems": [],
-  "run_url": "https://github.com/kaizensx/form-studio/actions/runs/49158011956"
+  "run_url": "https://github.com/kaizensx/form-studio/actions/runs/50616425694"
  }
 }
