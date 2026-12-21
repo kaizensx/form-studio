@@ -2,6 +2,7 @@ import QtQuick
 import QtCore
 import QtQuick.Controls
 import QtQuick.Dialogs
+import QtQuick.Shapes as QS
 import FormNative
 import "F.js" as F
 
@@ -168,6 +169,39 @@ Rectangle {
         if (m.stopped) return ""
         var t = talk.tokens(m.usage)
         return t ? " · " + t : " · cost not reported"
+    }
+    // the plan's usage for the ring by the send button, from the newest reply: the windows its agent reported
+    // (form/agents/limits.py: Claude Code, Codex), or, for any agent, a usage limit it hit in that reply
+    readonly property var planLimits: {
+        var items = Store.chatItems
+        for (var i = items.length - 1; i >= 0; i--) {
+            var e = items[i]
+            if (e.t === "error" && e.kind === "usage_limit") return { reached: Store.usageLimit(e).again }
+            if (e.t !== "end") continue
+            if (e.limits) return e.limits
+            for (var j = i - 1; j >= 0 && items[j].t !== "user"; j--)
+                if (items[j].t === "error" && items[j].kind === "usage_limit") return { reached: Store.usageLimit(items[j]).again }
+            return null
+        }
+        return null
+    }
+    // the fullest window: the one that stops the agent first
+    readonly property real planUsed: {
+        if (!planLimits) return 0
+        if (planLimits.reached !== undefined) return 1
+        var m = 0; for (var k in planLimits) m = Math.max(m, planLimits[k].used || 0); return m
+    }
+    // "Plan usage\n49% of 5 h, resets 14:30\n88% of week, resets Fri 09:00", or the limit that was hit
+    function limitsText(l) {
+        if (!l) return ""
+        if (l.reached !== undefined) return "Usage limit reached\nIt can work again " + (l.reached || "once the limit resets")
+        var names = { five_hour: "5 h", seven_day: "week" }, out = []
+        for (var k in l) {
+            var r = l[k].resets_at ? new Date(l[k].resets_at * 1000) : null
+            var when = !r ? "" : ", resets " + Qt.formatDateTime(r, r.toDateString() === new Date().toDateString() ? "HH:mm" : "ddd HH:mm")
+            out.push(Math.round(l[k].used * 100) + "% of " + (names[k] || k.replace(/_/g, " ")) + when)
+        }
+        return out.length ? "Plan usage\n" + out.join("\n") : ""
     }
     Connections { target: Store; function onModelPickWanted() { Qt.callLater(function () { mchip.open() }) } }
     function tryAnother() { Store.retryAfterPick = true; Qt.callLater(function () { mchip.open() }) }   // after the click ends: the menu may open under the pointer
@@ -1005,6 +1039,16 @@ Rectangle {
                             popX: -34; popW: Math.min(380, talk.width - 24); popMaxH: talk.popRoom - 70; upOnly: true
                             tipText: "Agent and model for this conversation" }
                     }
+                    // the plan's usage as a ring left of send, filled by the fullest window; the tip says each window and its reset
+                    Item { id: planRing; objectName: "planUsageRing"; visible: !!talk.planLimits; width: 20; height: 20
+                        anchors.right: sendBtn.left; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                        QS.Shape { anchors.fill: parent; preferredRendererType: QS.Shape.CurveRenderer
+                            QS.ShapePath { strokeColor: Theme.rule2; strokeWidth: 2.5; fillColor: "transparent"
+                                PathAngleArc { centerX: 10; centerY: 10; radiusX: 8; radiusY: 8; startAngle: 0; sweepAngle: 360 } }
+                            QS.ShapePath { strokeColor: talk.planUsed >= 0.8 ? Theme.amber : Theme.ink3; strokeWidth: 2.5; fillColor: "transparent"; capStyle: QS.ShapePath.RoundCap
+                                PathAngleArc { centerX: 10; centerY: 10; radiusX: 8; radiusY: 8; startAngle: -90; sweepAngle: 360 * Math.min(1, talk.planUsed) } } }
+                        MouseArea { id: prm; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true }
+                        Tip { show: prm.containsMouse; text: talk.limitsText(talk.planLimits) } }
                     // send, or stop while a reply is being written: one round button in one place
                     Rectangle { id: sendBtn; objectName: "sendBtn"
                         readonly property bool answering: !!Store.chatAsking && !!Store.chatAsking.free && Store.chatAsking.kind !== "measure" && ta.text.trim() !== ""
@@ -1035,7 +1079,7 @@ Rectangle {
             }
         }
         Txt { id: hint; kind: "fine"; elide: Text.ElideRight; wrapMode: Text.NoWrap; tone: 3
-            x: talk.bar ? comp.x + footRow.x + footRow.width + 14 : 16; width: talk.bar ? comp.width - (footRow.x + footRow.width + 14) - 56 : parent.width - 2 * x
+            x: talk.bar ? comp.x + footRow.x + footRow.width + 14 : 16; width: talk.bar ? comp.width - (footRow.x + footRow.width + 14) - 56 - (planRing.visible ? 30 : 0) : parent.width - 2 * x
             y: talk.bar ? comp.y + comp.height - 23 - height / 2 : comp.y + comp.height + 7; horizontalAlignment: talk.bar ? Text.AlignRight : Text.AlignLeft
             visible: !talk.slim && (!talk.bar || width > 150)
             color: Store.chatAsking ? Theme.amber : Theme.ink3

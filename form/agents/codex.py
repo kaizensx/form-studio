@@ -15,6 +15,7 @@ from pathlib import Path
 
 from ..isolation import host_home
 
+from . import limits
 from .base import Adapter, Parser, Run, opening, short, tool_name
 
 
@@ -35,12 +36,40 @@ def _toml(v) -> str:
     return json.dumps(str(v), ensure_ascii=False)
 
 
+def plan_limits(thread: str | None, home: Path | None = None) -> dict | None:
+    """The plan's usage windows Codex saved for this thread (limits.py shape), or None. `codex exec --json` does not
+    print them; Codex writes them to the thread's session log (sessions/YYYY/MM/DD/rollout-<time>-<thread>.jsonl) as
+    token_count events: rate_limits.primary / .secondary with used_percent, window_minutes and resets_at."""
+    if not thread or not re.fullmatch(r"[0-9A-Za-z-]+", thread):
+        return None
+    for f in sorted(((home or _home()) / "sessions").glob(f"*/*/*/rollout-*-{thread}.jsonl"), reverse=True):
+        for line in reversed(_text(f).splitlines()):
+            if '"rate_limits"' not in line:
+                continue
+            try:
+                rl = (json.loads(line).get("payload") or {}).get("rate_limits") or {}
+            except (ValueError, AttributeError):
+                continue
+            out = {limits.window_key(w.get("window_minutes")): {"used": w["used_percent"] / 100, "resets_at": w.get("resets_at")}
+                   for w in (rl.get("primary"), rl.get("secondary"))
+                   if isinstance(w, dict) and isinstance(w.get("used_percent"), (int, float))}
+            if out:
+                return out
+    return None
+
+
 class CodexParser(Parser):
     def __init__(self):
         self.session: str | None = None
         self.turns = 0
         self.error: str | None = None
         self.started = False
+
+    def _limits(self, end: dict) -> dict:
+        lim = plan_limits(self.session)
+        if lim:
+            end["limits"] = lim
+        return end
 
     def _item(self, it: dict, done: bool) -> list[dict]:
         kind, iid = it.get("type"), it.get("id")
@@ -99,12 +128,13 @@ class CodexParser(Parser):
                 pass
             return out
         if t == "turn.completed":
-            return [{"t": "end", "cost_usd": None, "turns": self.turns, "session": self.session, "error": self.error,
-                     "usage": e.get("usage")}]
+            return [self._limits({"t": "end", "cost_usd": None, "turns": self.turns, "session": self.session,
+                                  "error": self.error, "usage": e.get("usage")})]
         if t == "turn.failed":
             err = e.get("error") or {}
             self.error = err.get("message", str(err)) if isinstance(err, dict) else str(err)
-            return [{"t": "end", "cost_usd": None, "turns": self.turns, "session": self.session, "error": self.error}]
+            return [self._limits({"t": "end", "cost_usd": None, "turns": self.turns, "session": self.session,
+                                  "error": self.error})]
         if t == "error":
             self.error = str(e.get("message", ""))
             return []

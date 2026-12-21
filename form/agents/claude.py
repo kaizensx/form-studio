@@ -51,6 +51,7 @@ class ClaudeParser(Parser):
         self.live: dict | None = None
         self.session: str | None = None
         self.version: str | None = None
+        self.limits: dict | None = None
 
     def feed(self, line: str) -> list[dict]:
         try:
@@ -103,11 +104,20 @@ class ClaudeParser(Parser):
                     out.append({"t": "result", "id": c.get("tool_use_id"), "ok": not c.get("is_error"),
                                 "image": any(isinstance(x, dict) and x.get("type") == "image" for x in cont),
                                 "text": txt[:300], "full": txt})
+        elif t == "rate_limit_event":
+            # the plan's usage windows ("five_hour", "seven_day"): the share used and when each resets (epoch seconds)
+            info = e.get("rate_limit_info") or {}
+            wins = info.get("unifiedWindows") or ({info["rateLimitType"]: info} if info.get("rateLimitType") else {})
+            limits = {k: {"used": w["utilization"], "resets_at": w.get("resetsAt")} for k, w in wins.items()
+                      if isinstance(w, dict) and isinstance(w.get("utilization"), (int, float))}
+            self.limits = limits or self.limits
         elif t == "result":
             self.session = e.get("session_id") or self.session
             err = (e.get("result") or e.get("subtype")) if e.get("is_error") else None
             end = {"t": "end", "cost_usd": e.get("total_cost_usd"), "turns": e.get("num_turns"),
                    "session": self.session, "error": err}
+            if self.limits:
+                end["limits"] = self.limits
             if self.session_totals and e.get("total_cost_usd") is not None:
                 # form/chat.py turns a session total into this run's own spend (cost_usd) with the total it saw before
                 end.update(cost_total_usd=e["total_cost_usd"], cost_scope=cost_scope(self.version))
