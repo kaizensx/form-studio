@@ -1,1 +1,1 @@
-flaky retry: test_gaps (gaps.py) passed on the retry; the first run: 
+flaky retry: test_sheets_palette_shortcuts (shell.py) passed on the retry; the first run:     raise UIError("QML warnings:\n  " + "\n  ".join(bad))
