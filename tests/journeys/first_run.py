@@ -65,6 +65,8 @@ def run(ui):
     ui.wait_until(lambda: ui.store.get("screen") == "home", 30, "Home")
     ui.wait_until(lambda: ui.api("/setup/state")["first_run"] is False, 5, "the engine to remember that setup was seen")
     first_steps(ui)
+    # Store.home() changes the screen before the asynchronous Home loader finishes.
+    ui.wait_until(lambda: ui.exists("startComposer"), 10, "Home's composer after the tour")
     ui.settle(400)
     ui.shot("first-run-home-empty")
     ui.check(ui.exists("startComposer"), "the empty Home is the composer")

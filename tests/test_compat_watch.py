@@ -732,6 +732,75 @@ class Publish(unittest.TestCase):
         self.assertEqual(base64.b64decode(bodies[0]["content"]), big.read_bytes())
         self.assertEqual((bodies[0]["branch"], bodies[0]["sha"]), ("compat", "abc"))
 
+    def _publish_fixture(self):
+        import argparse
+
+        d = Path(tempfile.mkdtemp(prefix="compat-publish-"))
+        self.addCleanup(shutil.rmtree, d, True)
+        f = d / "compat.json"
+        f.write_text('{"schema": 1}', encoding="utf-8")
+        (d / "compat.json.sha256").write_text(hashlib.sha256(f.read_bytes()).hexdigest() + "  compat.json\n",
+                                              encoding="ascii")
+        return argparse.Namespace(file=str(f), repo="o/r", branch="compat", yes=True)
+
+    def test_bad_credentials_fail_before_branch_lookup_and_preserve_diagnostic(self):
+        import subprocess as sp
+        from unittest.mock import patch
+
+        args = self._publish_fixture()
+        response = sp.CompletedProcess([], 1, "", "gh: Bad credentials (HTTP 401) token=secret-example")
+        with patch.dict(os.environ, {"GH_TOKEN": "secret-example"}), \
+                patch.object(watch.subprocess, "run", return_value=response) as run:
+            with self.assertRaisesRegex(RuntimeError, r"repos/o/r.*HTTP 401") as err:
+                watch.cmd_publish(args)
+        self.assertNotIn("secret-example", str(err.exception))
+        self.assertEqual(run.call_count, 1)
+        self.assertEqual(run.call_args.args[0], ["gh", "api", "repos/o/r"])
+
+    def test_forbidden_branch_or_file_lookup_is_not_treated_as_missing(self):
+        import subprocess as sp
+        from unittest.mock import patch
+
+        args = self._publish_fixture()
+        for endpoint in ("repos/o/r/branches/compat", "repos/o/r/contents/compat.json?ref=compat"):
+            with self.subTest(endpoint=endpoint):
+                def run(cmd, **kw):
+                    if cmd[2] == endpoint:
+                        return sp.CompletedProcess(cmd, 1, "", "gh: Forbidden (HTTP 403)")
+                    return sp.CompletedProcess(cmd, 0, '{"default_branch":"main"}', "")
+
+                with patch.object(watch.subprocess, "run", side_effect=run) as calls:
+                    with self.assertRaisesRegex(RuntimeError, r"HTTP 403"):
+                        watch.cmd_publish(args)
+                self.assertFalse(any("-X" in call.args[0] for call in calls.call_args_list))
+
+    def test_explicit_404_allows_creating_the_missing_branch_and_files(self):
+        import subprocess as sp
+        from unittest.mock import patch
+
+        args = self._publish_fixture()
+        writes = []
+
+        def run(cmd, **kw):
+            endpoint = cmd[2]
+            if "-X" in cmd:
+                if "--input" in cmd:
+                    body = json.loads(Path(cmd[cmd.index("--input") + 1]).read_text(encoding="utf-8"))
+                    self.assertNotIn("sha", body)
+                writes.append((endpoint, cmd[cmd.index("-X") + 1]))
+                return sp.CompletedProcess(cmd, 0, "{}", "")
+            if endpoint == "repos/o/r":
+                return sp.CompletedProcess(cmd, 0, '{"default_branch":"main"}', "")
+            if endpoint == "repos/o/r/git/ref/heads/main":
+                return sp.CompletedProcess(cmd, 0, '{"object":{"sha":"abc"}}', "")
+            return sp.CompletedProcess(cmd, 1, "", "gh: Not Found (HTTP 404)")
+
+        with patch.object(watch.subprocess, "run", side_effect=run):
+            self.assertEqual(watch.cmd_publish(args), 0)
+        self.assertEqual(writes, [("repos/o/r/git/refs", "POST"),
+                                  ("repos/o/r/contents/compat.json", "PUT"),
+                                  ("repos/o/r/contents/compat.json.sha256", "PUT")])
+
 
 class Retire(unittest.TestCase):
     """D6b: the verdicts of a deleted release are re-keyed, never inherited by a later release of the same number."""

@@ -190,6 +190,7 @@ jobs:
           if [ -z "$GH_TOKEN" ]; then echo "FORM_OPS_TOKEN is not set: compat.json stays an artifact of this run."; exit 0; fi
           python scripts/compat/watch.py publish --file "$RUNNER_TEMP/out/compat.json" --yes
       - name: Report what does not work (private operations repository and this run's summary)
+        if: ${{ !cancelled() && steps.promote.outcome == 'success' }}
         env:
           # private repository only: without the token, or when it is refused, the summary keeps the reports and a
           # warning says so; never an issue on this public repository (scripts/ci/ops_report.py)

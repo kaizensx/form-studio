@@ -552,19 +552,35 @@ def cmd_publish(a) -> int:
         print("dry run: would commit " + ", ".join(f.name for f in files) + f" to {a.repo}@{a.branch}")
         return 0
 
-    def gh(*args, check=True):
-        return subprocess.run(["gh", "api", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", check=check)
-    r = gh(f"repos/{a.repo}/branches/{a.branch}", check=False)
-    if r.returncode != 0:
-        head = json.loads(gh(f"repos/{a.repo}").stdout)["default_branch"]
+    def gh(*args, missing_ok=False):
+        r = subprocess.run(["gh", "api", *args], capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", check=False)
+        if r.returncode == 0:
+            return r
+        # Never echo arbitrary stderr, request bodies or credentials in a public job.
+        status = re.search(r"\(HTTP (\d{3})\)", r.stderr)
+        code = status.group(1) if status else None
+        if missing_ok and code == "404":
+            return None
+        hint = {"401": "check FORM_OPS_TOKEN credentials",
+                "403": "check mirror permissions and rate limits",
+                "404": "check repository name and access"}.get(code, "check GitHub API and network access")
+        reason = f"HTTP {code}" if code else f"gh exit {r.returncode}"
+        raise RuntimeError(f"GitHub API {args[0]} failed ({reason}): {hint}")
+
+    # Check the repository first, with the same credential we use to publish.
+    repo = json.loads(gh(f"repos/{a.repo}").stdout)
+    r = gh(f"repos/{a.repo}/branches/{a.branch}", missing_ok=True)
+    if r is None:
+        head = repo["default_branch"]
         sha = json.loads(gh(f"repos/{a.repo}/git/ref/heads/{head}").stdout)["object"]["sha"]
         gh(f"repos/{a.repo}/git/refs", "-X", "POST", "-f", f"ref=refs/heads/{a.branch}", "-f", f"sha={sha}")
     for f in files:
         name = "compat.json" + f.name[len(Path(a.file).name):]
-        cur = gh(f"repos/{a.repo}/contents/{name}?ref={a.branch}", check=False)
+        cur = gh(f"repos/{a.repo}/contents/{name}?ref={a.branch}", missing_ok=True)
         body = {"message": f"Compatibility list {_now()[:10]}", "branch": a.branch,
                 "content": base64.b64encode(f.read_bytes()).decode()}
-        if cur.returncode == 0:
+        if cur is not None:
             body["sha"] = json.loads(cur.stdout)["sha"]
         # the body goes in a file (--input), never on the command line: one argument holds at most 128 KB on Linux
         # (MAX_ARG_STRLEN), and the list is larger than that ("Argument list too long: 'gh'")

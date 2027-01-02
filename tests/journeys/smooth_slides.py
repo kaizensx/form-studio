@@ -19,8 +19,6 @@ import os
 import sys
 import time
 
-from PySide6.QtCore import QPointF
-
 from _lib import make
 
 DATA = "fresh"
@@ -39,16 +37,19 @@ def _gpu_mac() -> bool:
         return False
 
 
-def measure(ui, press, moving_ms, done=None, timeout=8.0):
-    """Run press() and time every frame until `moving_ms` after the press and done() (when given) is true."""
+def measure(ui, press, moving_ms, done=None, timeout=8.0, started=None):
+    """Time frames from the press, not the lead-in; started(t0) shares that clock with any frame observer."""
     frames = []
 
     def tick():
         frames.append(time.perf_counter())
+    lead_start = time.perf_counter()
     ui._pump(int(os.environ.get("FORM_SLIDES_LEAD", "120")))
     ui.win.afterAnimating.connect(tick)
     try:
         t0 = time.perf_counter()
+        if started is not None:
+            started(t0)
         press()
         pressed = time.perf_counter()
         end = t0 + moving_ms / 1000.0
@@ -57,14 +58,17 @@ def measure(ui, press, moving_ms, done=None, timeout=8.0):
             if time.perf_counter() >= end and (done is None or done()):
                 break
             ui._pump(10)
+        else:
+            ui.check(False, "transition did not finish within its measurement deadline")
         stop = time.perf_counter()
     finally:
         ui.win.afterAnimating.disconnect(tick)
     span = [t0] + [f for f in frames if t0 <= f <= stop]
     gaps = sorted((b - a) * 1000 for a, b in zip(span, span[1:]))
-    p95 = gaps[min(len(gaps) - 1, int(round(0.95 * (len(gaps) - 1))))] if gaps else 0.0
-    return {"press": round((pressed - t0) * 1000, 1), "first": round((span[1] - t0) * 1000, 1) if len(span) > 1 else -1.0, "p95": round(p95, 1),
-            "worst": round(gaps[-1], 1) if gaps else 0.0, "frames": len(span) - 1}
+    ui.check(bool(gaps), "no frames observed after the press")
+    p95 = gaps[min(len(gaps) - 1, int(round(0.95 * (len(gaps) - 1))))]
+    return {"press": round((pressed - t0) * 1000, 1), "first": round((span[1] - t0) * 1000, 1), "p95": round(p95, 1),
+            "worst": round(gaps[-1], 1), "frames": len(span) - 1, "lead": round((t0 - lead_start) * 1000, 1)}
 
 
 def med(rows, k):
@@ -83,6 +87,8 @@ def report(ui, name, rows):
 
 
 def home_point(ui):
+    from PySide6.QtCore import QPointF
+
     it = ui.item("homeButton")
     return it.mapToScene(QPointF(it.width() / 2, it.height() / 2)).toPoint()
 
@@ -129,17 +135,28 @@ def open_design(ui):
 
 
 def journey_back(ui):
+    from PySide6.QtCore import QPointF
+
     rows, paths = [], []
     for i in range(RUNS):
         open_design(ui)
         if i % 2:                                      # half the runs with the column folded to the bar
             ui.run_js("Store.talkOpen = false")
             ui.settle(700)
-        talk, path, t0, found = ui.item("talk"), [], [0.0], {}
+        talk, path, t0, found = ui.item("talk"), [], [None], {}
+
+        def start(at):
+            t0[0] = at
+            # Keep the pre-click geometry as a baseline, but not the lead-in frames.
+            path.append((0.0, talk.x(), talk.y(), talk.width(), talk.height(), talk.opacity(), None, None))
 
         def pane():                                    # the conversation pane, and Home's menu, on every frame of Back
             # (Home's items are looked up only until they exist: walking the item tree on every frame is itself a
             # long frame)
+            if t0[0] is None:
+                return
+            at = time.perf_counter()
+            state = (talk.x(), talk.y(), talk.width(), talk.height(), talk.opacity())
             if "rail" not in found and ui.store.get("screen") == "home" and ui.js("!!Store.studio"):
                 r = ui.find_all(name="homeHistoryRail", shown=False)
                 h = ui.find_all(name="homeView", shown=False)
@@ -148,15 +165,15 @@ def journey_back(ui):
             rail, home = found.get("rail"), found.get("home")
             seen_home = home is not None and home.isVisible() and home.opacity() > 0.05      # (drawn: past its first frames)
             rx = rail.mapToScene(QPointF(0, 0)).x() if rail is not None and rail.isVisible() and seen_home else None
-            path.append(((time.perf_counter() - t0[0]) * 1000, talk.x(), talk.y(), talk.width(), talk.height(), talk.opacity(), rx,
+            path.append(((at - t0[0]) * 1000, *state, rx,
                          ui.js("Store.screen")
                          if os.environ.get("FORM_SLIDES_REPORT") == "2" else None))
         hold = press_home(ui)
         ui.win.afterAnimating.connect(pane)
-        t0[0] = time.perf_counter()
         try:
             rows.append(measure(ui, lambda: release_home(ui, hold), 450,
-                                lambda: ui.store.get("screen") == "home" and not ui.js("Store.workHeld")))
+                                lambda: ui.store.get("screen") == "home" and not ui.js("Store.workHeld"),
+                                started=start))
             # the timing ends as Home takes over; where its menu is drawn is watched until Home's first frames are on
             # screen (on a slow runner Home arrives after the 450 ms, and the timing ended before its first frame:
             # no frame of the menu at all, "None"). A still window draws no frames: each look asks for one
@@ -173,12 +190,14 @@ def journey_back(ui):
     S["back"], S["back_paths"] = rows, paths
     report(ui, "back", rows)
     # where the conversation went: gone within its fade, and never reshaped or moved while it could be seen
-    for path in paths:
+    for i, (row, path) in enumerate(zip(rows, paths), 1):
         seen = [p for p in path if p[5] > 0.02 and p[1] + p[3] > 0]       # faded out, or slid out of the window
         gone = next((p[0] for p in path if p[5] <= 0.02 or p[1] + p[3] <= 0), None)
         moved = {(round(p[1]), round(p[2]), round(p[3]), round(p[4])) for p in seen}
-        S.setdefault("lines", []).append(f"  back: the conversation pane faded by {gone and round(gone)} ms; "
-                                         f"{len(moved)} place and shape while it could be seen")
+        line = (f"  back #{i}: lead {row['lead']} ms (excluded), pane gone at {gone} ms "
+                f"(limit {400 * ui.slow:.1f} ms); {len(moved)} place and shape while it could be seen")
+        S.setdefault("lines", []).append(line)
+        print("measure " + line, flush=True)
         S.setdefault("pane", []).append((gone, len(moved)))
         # Home's menu (the history rail at the left) arrives in its place: it never waits to the right of it and slides
         # left (it stood right of the leaving pane before, and followed it)
